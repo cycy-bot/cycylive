@@ -1,6 +1,7 @@
 // Miniatures illustrées des jeux (SVG, aucune image à charger).
 // Une petite scène par jeu, dans les couleurs de sa fiche (lib/jeux.ts).
 import { jeuParId } from "@/lib/jeux";
+import { GratterSaison, CoffresSaison, GrappinSaison, CapsulesSaison } from "@/components/arcade/MiniaturesSaison";
 
 type Props = { id: string; className?: string; anime?: boolean };
 
@@ -301,49 +302,6 @@ function CycyWord({ accent }: { accent: string }) {
   );
 }
 
-function Gratter({ k, accent }: { k: string; accent: string }) {
-  // Le vrai ticket galactique, à moitié gratté : on devine le gain sous la couche argentée
-  return (
-    <>
-      <defs>
-        <radialGradient id={`${k}-halo`} cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor={accent} stopOpacity="0.5" />
-          <stop offset="1" stopColor={accent} stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${k}-argent`} x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" stopColor="#cfc6ea" /><stop offset=".45" stopColor="#f4effc" /><stop offset=".6" stopColor="#dccff0" /><stop offset="1" stopColor="#b9addb" />
-        </linearGradient>
-        <clipPath id={`${k}-zone`}><rect x="69" y="55" width="157" height="88" rx="6" /></clipPath>
-      </defs>
-      <ellipse cx="160" cy="100" rx="150" ry="95" fill={`url(#${k}-halo)`} />
-      <g transform="rotate(-6 160 100)">
-        <image href="/ticket/ticket.webp" x="44" y="26" width="232" height="148" preserveAspectRatio="xMidYMid meet" />
-        {/* le gain sous la couche */}
-        <g clipPath={`url(#${k}-zone)`}>
-          <rect x="69" y="55" width="157" height="88" fill="#fbf3ee" />
-          <path transform="translate(184 92) scale(1.25)" d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3 Z" fill="#f5c46b" stroke="#c98f2a" strokeWidth="1" />
-          <text x="184" y="124" textAnchor="middle" fontSize="14.5" fontWeight="900" fill="#4a2a6e" fontFamily="system-ui, sans-serif">+50 Éclats</text>
-          {/* couche argentée encore là à gauche, bord gratté irrégulier */}
-          <path d="M69 55 H132 L138 66 L128 76 L140 88 L126 100 L139 112 L127 124 L136 134 L130 143 H69 Z" fill={`url(#${k}-argent)`} />
-          {[[84, 70], [110, 128], [96, 98], [118, 64]].map(([x, y], i) => (
-            <path key={i} transform={`translate(${x} ${y}) scale(.6)`} d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z" fill="#d6aa5a" opacity=".7" />
-          ))}
-          {/* copeaux de grattage */}
-          {[[146, 70, 20], [150, 112, -30], [143, 132, 50], [158, 60, -10]].map(([x, y, r], i) => (
-            <rect key={i} x={x} y={y} width="6" height="2.5" rx="1" fill="#d9cdf0" transform={`rotate(${r} ${x} ${y})`} />
-          ))}
-        </g>
-      </g>
-      {/* une pièce qui gratte */}
-      <g transform="translate(250 146) rotate(18)">
-        <circle r="17" fill="#f5c46b" stroke="#fff3c8" strokeWidth="2.5" />
-        <circle r="11" fill="none" stroke="#c98f2a" strokeWidth="2" />
-        <path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="#c98f2a" />
-      </g>
-    </>
-  );
-}
-
 function Compagnon({ accent }: { accent: string }) {
   // Les nouveaux compagnons illustrés dans leur Cocon nébuleux
   return (
@@ -355,108 +313,6 @@ function Compagnon({ accent }: { accent: string }) {
       <image href="/compagnon/dragon-b-content.webp" x="208" y="76" width="104" height="100" />
       {[[232, 40, 1], [86, 46, 0.8], [160, 24, 0.7]].map(([x, y, s2], i) => (
         <path key={i} transform={`translate(${x} ${y}) scale(${s2})`} d="M0 6 C-10 -4 -18 4 -10 12 L0 20 L10 12 C18 4 10 -4 0 6 Z" fill={i ? accent : "#ff7ad9"} />
-      ))}
-    </>
-  );
-}
-
-function Coffres({ k, accent }: { k: string; accent: string }) {
-  // La salle des coffres : une alcôve voûtée ouverte sur la nébuleuse, des colonnes dorées, une estrade
-  // de marbre violet, un rayon de lumière sur le coffre ouvert, et des pièces et gemmes qui flottent.
-  const pieces: [number, number, number, number][] = [[60, 58, 7, -20], [262, 64, 6, 25], [82, 120, 5, 10], [248, 118, 5, -15], [120, 30, 4, 0], [206, 34, 4.5, 30]];
-  const gemmes: [number, number, number, string][] = [[42, 96, 6, "#7ad7ff"], [282, 100, 6, "#ff8fd6"], [104, 74, 4.5, "#c9a8ff"], [222, 78, 4.5, "#7ad7ff"]];
-  return (
-    <>
-      <defs>
-        <linearGradient id={`${k}-salle`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2a1450" />
-          <stop offset="1" stopColor="#0f0820" />
-        </linearGradient>
-        <radialGradient id={`${k}-ciel`} cx="50%" cy="35%" r="75%">
-          <stop offset="0" stopColor="#5b2f9c" />
-          <stop offset=".55" stopColor="#2a1660" />
-          <stop offset="1" stopColor="#120a30" />
-        </radialGradient>
-        <linearGradient id={`${k}-or`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff0b8" />
-          <stop offset=".5" stopColor="#e9b65a" />
-          <stop offset="1" stopColor="#9a6424" />
-        </linearGradient>
-        <linearGradient id={`${k}-col`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#2b1652" />
-          <stop offset=".45" stopColor="#6a45a8" />
-          <stop offset="1" stopColor="#1e0f3c" />
-        </linearGradient>
-        <linearGradient id={`${k}-marbre`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7a52bf" />
-          <stop offset="1" stopColor="#2e1860" />
-        </linearGradient>
-        <linearGradient id={`${k}-rayon`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff1c4" stopOpacity=".6" />
-          <stop offset="1" stopColor={accent} stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={`${k}-lueur`} cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#bcd8ff" stopOpacity=".95" />
-          <stop offset=".45" stopColor="#8fb6ff" stopOpacity=".35" />
-          <stop offset="1" stopColor="#8fb6ff" stopOpacity="0" />
-        </radialGradient>
-        <filter id={`${k}-flou`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9" /></filter>
-        <clipPath id={`${k}-arche`}><path d="M64 168 V70 Q64 14 160 14 Q256 14 256 70 V168 Z" /></clipPath>
-      </defs>
-      {/* la salle */}
-      <rect width="320" height="200" fill={`url(#${k}-salle)`} />
-      {/* l'alcôve ouverte sur la nébuleuse */}
-      <g clipPath={`url(#${k}-arche)`}>
-        <rect width="320" height="200" fill={`url(#${k}-ciel)`} />
-        <ellipse cx="110" cy="58" rx="46" ry="22" fill="#ff7fd6" opacity=".35" filter={`url(#${k}-flou)`} />
-        <ellipse cx="214" cy="80" rx="52" ry="24" fill="#6bc4ff" opacity=".3" filter={`url(#${k}-flou)`} />
-        <ellipse cx="170" cy="40" rx="30" ry="14" fill="#ffd27a" opacity=".25" filter={`url(#${k}-flou)`} />
-        {[[86, 36], [118, 24], [150, 52], [196, 28], [232, 46], [100, 92], [226, 104], [176, 70], [140, 82], [210, 60]].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r={i % 3 ? 0.8 : 1.3} fill="#fff" opacity={0.5 + (i % 3) * 0.2} />
-        ))}
-        <path d="M128 14 L192 14 L236 168 L84 168 Z" fill={`url(#${k}-rayon)`} />
-      </g>
-      <path d="M64 168 V70 Q64 14 160 14 Q256 14 256 70 V168" fill="none" stroke={`url(#${k}-or)`} strokeWidth="3" />
-      <path d="M71 168 V72 Q71 22 160 22 Q249 22 249 72 V168" fill="none" stroke="#e9b65a" strokeOpacity=".45" strokeWidth="1" />
-      <path d="M152 9 L160 1 L168 9 L160 17 Z" fill={`url(#${k}-or)`} />
-      {/* colonnes */}
-      {[18, 272].map((x) => (
-        <g key={x}>
-          <rect x={x} y="20" width="30" height="150" fill={`url(#${k}-col)`} />
-          {[0, 1, 2].map((r) => <rect key={r} x={x + 6 + r * 8} y="26" width="2" height="138" fill="#000" opacity=".18" />)}
-          <rect x={x - 4} y="12" width="38" height="9" rx="2" fill={`url(#${k}-or)`} />
-          <rect x={x - 4} y="166" width="38" height="8" rx="2" fill={`url(#${k}-or)`} />
-        </g>
-      ))}
-      {/* estrade de marbre */}
-      <ellipse cx="160" cy="186" rx="150" ry="18" fill="#000" opacity=".45" />
-      <path d="M22 176 Q160 154 298 176 L298 200 L22 200 Z" fill={`url(#${k}-marbre)`} />
-      <path d="M22 176 Q160 154 298 176" fill="none" stroke={`url(#${k}-or)`} strokeWidth="2" />
-      <path d="M60 186 Q160 172 260 186" fill="none" stroke="#e9b65a" strokeOpacity=".35" strokeWidth="1" />
-      {/* lueur du coffre ouvert */}
-      <ellipse cx="163" cy="92" rx="70" ry="62" fill={`url(#${k}-lueur)`} />
-      {/* ombres et coffres */}
-      <ellipse cx="66" cy="182" rx="48" ry="6" fill="#000" opacity=".4" />
-      <ellipse cx="254" cy="182" rx="48" ry="6" fill="#000" opacity=".4" />
-      <ellipse cx="163" cy="176" rx="62" ry="7" fill="#000" opacity=".45" />
-      <image href="/coffres/comete-ferme.webp" x="8" y="76" width="116" height="111" />
-      <image href="/coffres/nebuleuse-ferme.webp" x="196" y="76" width="116" height="111" />
-      <image href="/coffres/lune-ouvert.webp" x="90" y="38" width="146" height="140" />
-      {/* pièces et gemmes qui flottent */}
-      {pieces.map(([x, y, r, a], i) => (
-        <g key={`p${i}`} transform={`rotate(${a} ${x} ${y})`}>
-          <ellipse cx={x} cy={y} rx={r} ry={r * 0.82} fill={`url(#${k}-or)`} />
-          <ellipse cx={x} cy={y} rx={r * 0.6} ry={r * 0.48} fill="none" stroke="#fff3c9" strokeOpacity=".7" strokeWidth=".8" />
-        </g>
-      ))}
-      {gemmes.map(([x, y, r, c], i) => (
-        <g key={`g${i}`}>
-          <path d={`M${x} ${y - r} L${x + r * 0.8} ${y - r * 0.2} L${x} ${y + r} L${x - r * 0.8} ${y - r * 0.2} Z`} fill={c} />
-          <path d={`M${x} ${y - r} L${x + r * 0.8} ${y - r * 0.2} L${x} ${y - r * 0.05} Z`} fill="#fff" opacity=".55" />
-        </g>
-      ))}
-      {[[116, 46, 0.9], [214, 50, 0.75], [150, 26, 0.6], [190, 22, 0.8], [36, 140, 0.6], [292, 142, 0.6]].map(([x, y, s2], i) => (
-        <path key={i} transform={`translate(${x} ${y}) scale(${s2})`} d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z" fill="#fff3d0" />
       ))}
     </>
   );
@@ -523,60 +379,6 @@ function Flipper({ k, accent }: { k: string; accent: string }) {
   );
 }
 
-function Grappin({ accent }: { accent: string }) {
-  // La vraie borne du Grappin cosmique, pleine de peluches, avec quelques peluches qui s'en échappent
-  const peluches: [string, number, number, number, number][] = [["chat-nuit", 280, 92, 56, -8], ["dragon", 292, 152, 48, 6], ["etoile", 36, 150, 42, -12], ["soucoupe", 34, 76, 44, 8]];
-  return (
-    <>
-      <defs>
-        <radialGradient id="gp-halo" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor={accent} stopOpacity="0.6" />
-          <stop offset="1" stopColor={accent} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <image href="/grappin/salle.webp" x="0" y="0" width="320" height="200" preserveAspectRatio="xMidYMid slice" opacity="0.45" />
-      <ellipse cx="160" cy="102" rx="96" ry="100" fill="url(#gp-halo)" />
-      <ellipse cx="160" cy="191" rx="84" ry="7" fill="#000" opacity="0.45" />
-      <image href="/grappin/machine-pleine.webp" x="62" y="6" width="196" height="186" preserveAspectRatio="xMidYMid meet" />
-      {peluches.map(([f, x, y, t, r]) => (
-        <image key={f} href={`/grappin/peluches/${f}.webp`} x={x - t / 2} y={y - t / 2} width={t} height={t} transform={`rotate(${r} ${x} ${y})`} preserveAspectRatio="xMidYMid meet" />
-      ))}
-      {[[90, 30, 1], [236, 30, 0.8], [292, 104, 0.7], [24, 118, 0.7]].map(([x, y, k], i) => (
-        <path key={i} transform={`translate(${x} ${y}) scale(${k})`} d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z" fill="#ffe7a8" />
-      ))}
-    </>
-  );
-}
-
-function Capsules({ accent }: { accent: string }) {
-  // La vraie machine Cosmo-Capsules, avec quelques figurines sorties de leur capsule
-  const figs: [string, number, number, number, number][] = [
-    ["fig25", 196, 64, 62, -6], ["nibi03", 252, 92, 64, 7], ["fig64", 210, 130, 70, 0],
-  ];
-  return (
-    <>
-      <defs>
-        <radialGradient id="cc-halo" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor={accent} stopOpacity="0.55" />
-          <stop offset="1" stopColor={accent} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <ellipse cx="96" cy="104" rx="88" ry="96" fill="url(#cc-halo)" />
-      <ellipse cx="240" cy="120" rx="90" ry="78" fill="url(#cc-halo)" opacity="0.8" />
-      <ellipse cx="96" cy="194" rx="56" ry="7" fill="#000" opacity="0.35" />
-      <image href="/figurines/machine.webp" x="30" y="8" width="132" height="192" preserveAspectRatio="xMidYMid meet" />
-      <image href="/figurines/boule-doree.webp" x="150" y="150" width="34" height="34" />
-      <image href="/figurines/boule-rose.webp" x="282" y="150" width="28" height="28" />
-      {figs.map(([f, x, y, t, r]) => (
-        <image key={f} href={`/figurines/${f}.webp`} x={x - t / 2} y={y - t / 2} width={t} height={t} transform={`rotate(${r} ${x} ${y})`} preserveAspectRatio="xMidYMid meet" />
-      ))}
-      {[[176, 34, 1], [298, 52, 0.8], [282, 178, 0.7], [168, 112, 0.6]].map(([x, y, k], i) => (
-        <path key={i} transform={`translate(${x} ${y}) scale(${k})`} d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z" fill="#ffe7a8" />
-      ))}
-    </>
-  );
-}
-
 export default function MiniatureJeu({ id, className = "", anime = false }: Props) {
   const fiche = jeuParId(id);
   if (!fiche) return null;
@@ -595,12 +397,12 @@ export default function MiniatureJeu({ id, className = "", anime = false }: Prop
         {id === "astrododge" && <AstroDodge k={k} accent={accent} />}
         {id === "starcatcher" && <StarCatcher accent={accent} />}
         {id === "cycyword" && <CycyWord accent={accent} />}
-        {id === "gratter" && <Gratter k={k} accent={accent} />}
+        {id === "gratter" && <GratterSaison k={k} accent={accent} />}
         {id === "compagnon" && <Compagnon accent={accent} />}
-        {id === "coffres" && <Coffres k={k} accent={accent} />}
-        {id === "grappin" && <Grappin accent={accent} />}
+        {id === "coffres" && <CoffresSaison k={k} />}
+        {id === "grappin" && <GrappinSaison accent={accent} />}
         {id === "flipper" && <Flipper k={k} accent={accent} />}
-        {id === "capsules" && <Capsules accent={accent} />}
+        {id === "capsules" && <CapsulesSaison accent={accent} />}
       </g>
     </svg>
   );
