@@ -4,9 +4,11 @@
 // ticket, coffres, grappin et Cosmo-Capsules prennent le décor de Noël, d'Halloween ou de Pâques,
 // puis redeviennent astraux. Les Cosmo-Capsules ne montrent jamais de figurine (pas de spoiler).
 import { useSaison } from "@/lib/saison";
+import { useVisuels, visuel as V } from "@/lib/visuels";
 
 type Theme = "astral" | "noel" | "halloween" | "paques";
 function useTheme(): Theme {
+  useVisuels();
   const e = useSaison();
   const c = e?.apercu ? e.decor : e?.saison?.cle;
   return c === "noel" || c === "halloween" || c === "paques" ? c : "astral";
@@ -50,7 +52,7 @@ export function GratterSaison({ k, accent }: { k: string; accent: string }) {
       </defs>
       <ellipse cx="160" cy="100" rx="150" ry="95" fill={`url(#${k}-halo)`} />
       <g transform="rotate(-6 160 100)">
-        {!t.dessus && <image href={t.img} x={x0} y={y0} width={w} height={h} preserveAspectRatio="xMidYMid meet" />}
+        {!t.dessus && <image href={V(t.img)} x={x0} y={y0} width={w} height={h} preserveAspectRatio="xMidYMid meet" />}
         <g clipPath={`url(#${k}-zone)`}>
           <rect x={zx} y={zy} width={zW} height={zH} fill={t.fond} />
           <path transform={`translate(${gx} ${gy}) scale(1.25)`} d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3 Z" fill="#f5c46b" stroke="#c98f2a" strokeWidth="1" />
@@ -64,7 +66,7 @@ export function GratterSaison({ k, accent }: { k: string; accent: string }) {
           ))}
         </g>
         {/* cadre ajouré des tickets de fête, posé par-dessus la zone */}
-        {t.dessus && <image href={t.img} x={x0} y={y0} width={w} height={h} preserveAspectRatio="xMidYMid meet" />}
+        {t.dessus && <image href={V(t.img)} x={x0} y={y0} width={w} height={h} preserveAspectRatio="xMidYMid meet" />}
       </g>
       <g transform="translate(250 148) rotate(18)">
         <circle r="17" fill="#f5c46b" stroke="#fff3c8" strokeWidth="2.5" />
@@ -103,15 +105,15 @@ export function CoffresSaison({ k }: { k: string }) {
         </linearGradient>
       </defs>
       {/* le fond de la salle des coffres du thème */}
-      <image href={`/coffres/fonds/${th}-mobile.webp`} x="-10" y="-8" width="340" height="216" preserveAspectRatio="xMidYMax slice" />
+      <image href={V(`/coffres/fonds/${th}.webp`) === `/coffres/fonds/${th}.webp` ? `/coffres/fonds/${th}-mobile.webp` : V(`/coffres/fonds/${th}.webp`)} x="-10" y="-8" width="340" height="216" preserveAspectRatio="xMidYMax slice" />
       <rect width="320" height="200" fill={`url(#${k}-voile)`} />
       <ellipse cx="163" cy="96" rx="74" ry="64" fill={`url(#${k}-lueur)`} />
       <ellipse cx="66" cy="184" rx="46" ry="6" fill="#000" opacity=".4" />
       <ellipse cx="254" cy="184" rx="46" ry="6" fill="#000" opacity=".4" />
       <ellipse cx="163" cy="180" rx="60" ry="7" fill="#000" opacity=".45" />
-      <image href={`/coffres/${c.g}-ferme.webp`} x="8" y="80" width="116" height="111" />
-      <image href={`/coffres/${c.d}-ferme.webp`} x="196" y="80" width="116" height="111" />
-      <image href={`/coffres/${c.centre}-ouvert.webp`} x="90" y="42" width="146" height="140" />
+      <image href={V(`/coffres/${c.g}-ferme.webp`)} x="8" y="80" width="116" height="111" />
+      <image href={V(`/coffres/${c.d}-ferme.webp`)} x="196" y="80" width="116" height="111" />
+      <image href={V(`/coffres/${c.centre}-ouvert.webp`)} x="90" y="42" width="146" height="140" />
       {pieces.map(([x, y, r, a], i) => (
         <g key={i} transform={`rotate(${a} ${x} ${y})`}>
           <ellipse cx={x} cy={y} rx={r} ry={r * 0.82} fill={`url(#${k}-or)`} />
@@ -146,7 +148,7 @@ export function GrappinSaison({ accent }: { accent: string }) {
       <ellipse cx="160" cy="191" rx="84" ry="7" fill="#000" opacity="0.45" />
       <image href="/grappin/machine-pleine.webp" x="62" y="6" width="196" height="186" preserveAspectRatio="xMidYMid meet" />
       {places.map(([x, y, t, r], i) => (
-        <image key={p[i]} href={`/grappin/peluches/${p[i]}.webp`} x={x - t / 2} y={y - t / 2} width={t} height={t} transform={`rotate(${r} ${x} ${y})`} preserveAspectRatio="xMidYMid meet" />
+        <image key={p[i]} href={V(`/grappin/peluches/${p[i]}.webp`)} x={x - t / 2} y={y - t / 2} width={t} height={t} transform={`rotate(${r} ${x} ${y})`} preserveAspectRatio="xMidYMid meet" />
       ))}
       {[[90, 30, 1], [236, 30, 0.8], [292, 104, 0.7], [24, 118, 0.7]].map(([x, y, s], i) => etoile(x, y, s, "#ffe7a8", i))}
     </>
@@ -176,11 +178,11 @@ export function CapsulesSaison({ accent }: { accent: string }) {
           <stop offset="1" stopColor={accent} stopOpacity="0" />
         </radialGradient>
       </defs>
-      {m.fond && <image href={m.fond} x="0" y="-60" width="320" height="320" preserveAspectRatio="xMidYMid slice" opacity="0.55" />}
+      {m.fond && <image href={V(m.fond)} x="0" y="-60" width="320" height="320" preserveAspectRatio="xMidYMid slice" opacity="0.55" />}
       <ellipse cx="104" cy="104" rx="92" ry="98" fill="url(#cc-halo)" />
       <ellipse cx="246" cy="120" rx="84" ry="74" fill="url(#cc-halo)" opacity="0.7" />
       <ellipse cx="104" cy="194" rx="56" ry="7" fill="#000" opacity="0.35" />
-      <image href={m.src} x={104 - w / 2} y="6" width={w} height={h} preserveAspectRatio="xMidYMid meet" />
+      <image href={V(m.src)} x={104 - w / 2} y="6" width={w} height={h} preserveAspectRatio="xMidYMid meet" />
       {boules.map(([b, x, y, t], i) => (
         <image key={i} href={`/figurines/boule-${b}.webp`} x={x - t / 2} y={y - t / 2} width={t} height={t} />
       ))}

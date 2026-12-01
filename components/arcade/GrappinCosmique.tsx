@@ -13,6 +13,7 @@
 // La machine (public/grappin/machine-pres.webp) sert de décor : toutes les
 // positions sont en fractions de sa largeur (W) et de sa hauteur (H).
 
+import { useVisuels, visuel } from "@/lib/visuels";
 import Icone from "@/components/icones/Icone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
@@ -90,7 +91,7 @@ const fichier = (look: Look) => {
   for (const c of String(look)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PELUCHES[h % PELUCHES.length];
 };
-const src = (look: Look) => `/grappin/peluches/${fichier(look)}.webp`;
+const src = (look: Look) => visuel(`/grappin/peluches/${fichier(look)}.webp`);
 const echelle = (look: Look) => (look === "porte-bonheur" ? 0.7 : PETITES.has(fichier(look)) ? 0.62 : MOYENNES.has(fichier(look)) ? 0.8 : 1);
 
 // ── Géométrie de la borne (fractions de la largeur W / hauteur H de l'image) ──
@@ -205,6 +206,7 @@ function Peluche({ look, taille, className = "", style }: { look: Look; taille: 
 type Phase = "viser" | "descente" | "remontee" | "retour" | "lot";
 
 export default function GrappinCosmique() {
+  useVisuels(); // images remplacées depuis l'admin
   const compte = useCompteDiscord();
   const [partie, setPartie] = useState<Partie | null>(null);
   const [erreur, setErreur] = useState("");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useVisuels } from "@/lib/visuels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icone, { Pastille } from "@/components/icones/Icone";
 import { idAppareil } from "@/components/arcade/appareil";
@@ -69,6 +70,7 @@ export function Coffre({ m, ouvert, terne, suspense, survol }: { m: ModeleCoffre
   const lueur = m.lueur;
   const filtre = terne ? "grayscale(.65) brightness(.7)" : undefined;
   const ombre = "drop-shadow-[0_10px_16px_rgba(0,0,0,.55)]";
+  const v = useVisuels();
   return (
     <div className={`relative w-full ${suspense && !ouvert ? "cf-tremble" : ""}`} style={{ aspectRatio: "500 / 480" }}>
       {/* lueur et rayons qui sortent du coffre ouvert */}
@@ -83,9 +85,9 @@ export function Coffre({ m, ouvert, terne, suspense, survol }: { m: ModeleCoffre
       {/* éclair de lumière au moment où le couvercle saute */}
       {ouvert && !terne ? <span className="cf-flash pointer-events-none absolute left-1/2 top-[52%] aspect-square w-[70%] rounded-full" style={{ background: `radial-gradient(circle, #fff, ${lueur}aa 40%, transparent 70%)` }} aria-hidden /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ferme-part" : ""}`} style={{ opacity: ouvert ? 0 : 1 }} />
+      <img src={v(`/coffres/${m.cle}-ferme.webp`)} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ferme-part" : ""}`} style={{ opacity: ouvert ? 0 : 1 }} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/coffres/${m.cle}-ouvert.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ouvre" : ""}`} style={{ opacity: ouvert ? 1 : 0, filter: filtre }} />
+      <img src={v(`/coffres/${m.cle}-ouvert.webp`)} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ouvre" : ""}`} style={{ opacity: ouvert ? 1 : 0, filter: filtre }} />
       {/* paillettes à l'ouverture */}
       {ouvert && !terne ? (
         <span className="pointer-events-none absolute left-1/2 top-[45%]" aria-hidden>
@@ -160,14 +162,15 @@ const FONDS: Record<string, { voile: string; paillette: string }> = {
 const themeSalle = (cle?: string | null) => (cle && cle in FONDS ? cle : "astral");
 
 export function DecorSalle({ theme }: { theme: string }) {
+  const vis = useVisuels();
   const f = FONDS[theme] || FONDS.astral;
   const v = f.voile;
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/coffres/fonds/${theme}.webp`}
-        srcSet={`/coffres/fonds/${theme}-mobile.webp 960w, /coffres/fonds/${theme}.webp 1672w`}
+        src={vis(`/coffres/fonds/${theme}.webp`)}
+        srcSet={vis(`/coffres/fonds/${theme}.webp`) === `/coffres/fonds/${theme}.webp` ? `/coffres/fonds/${theme}-mobile.webp 960w, /coffres/fonds/${theme}.webp 1672w` : undefined}
         sizes="(min-width: 1024px) 900px, 100vw"
         alt=""
         draggable={false}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useVisuels } from "@/lib/visuels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icone, { Pastille } from "@/components/icones/Icone";
 import { idAppareil } from "@/components/arcade/appareil";
@@ -237,6 +238,7 @@ export default function TicketAGratter() {
   }, [ticket]);
 
   const saison = useSaison();
+  const v = useVisuels();
   const modele = TICKETS[saison?.saison?.cle || ""] || TICKETS.astral;
   const [zl, zt, zw, zh] = modele.zone;
   const [nl, nt, nw, nh] = modele.numero;
@@ -283,7 +285,7 @@ export default function TicketAGratter() {
                 le numéro dans la pastille « N° ». Les positions sont en % de l'image (1349 × 864). */}
             <div className="tk-ticket relative mx-auto w-full max-w-2xl" style={{ aspectRatio: modele.ratio, containerType: "inline-size" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {!modele.cadreDessus && <img src={modele.img} alt="Ticket galactique" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" />}
+              {!modele.cadreDessus && <img src={v(modele.img)} alt="Ticket galactique" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" />}
               {/* numéro du ticket, dans la pastille */}
               <p
                 className="absolute flex items-center overflow-hidden whitespace-nowrap font-mono font-bold text-[#4a2a6e]"
@@ -326,7 +328,7 @@ export default function TicketAGratter() {
               {/* cadre ajouré (Noël) : posé par-dessus la zone, il en cache les bords */}
               {modele.cadreDessus && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={modele.img} alt="Ticket à gratter" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" style={{ zIndex: 2 }} />
+                <img src={v(modele.img)} alt="Ticket à gratter" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" style={{ zIndex: 2 }} />
               )}
             </div>
             <style>{`

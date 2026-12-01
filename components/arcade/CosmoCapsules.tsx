@@ -10,6 +10,7 @@
 // Le site anime la machine, la chute de la capsule (la figurine se
 // devine à travers), son ouverture, et l'album des collections.
 
+import { useVisuels } from "@/lib/visuels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Icone from "@/components/icones/Icone";
 import { COULEUR_RARETE, NOM_RARETE, FigurineVisuel, type Rarete } from "@/components/arcade/CosmoFigurine";
@@ -135,7 +136,9 @@ export default function CosmoCapsules() {
   const noelLocal = saisonSite?.saison?.cle === "noel" || saisonSite?.decor === "noel";
   const saison = etat?.saison || null;
   const noel = Boolean(saison) || (!etat && noelLocal);
-  const M = noel ? MACHINE_NOEL : MACHINE;
+  const vis = useVisuels();
+  const M0 = noel ? MACHINE_NOEL : MACHINE;
+  const M = { ...M0, src: vis(M0.src) };
   // l'album s'ouvre sur les collections de Noël pendant la saison
   const [albumOuvert, setAlbumOuvert] = useState(false);
   useEffect(() => {
@@ -219,7 +222,7 @@ export default function CosmoCapsules() {
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
       <div className="min-w-0">
         {/* ── La machine ── */}
-        <div className={`cc-scene ${noel ? "cc-noel" : ""} relative overflow-hidden rounded-[28px] px-4 pb-6 pt-5`}>
+        <div className={`cc-scene ${noel ? "cc-noel" : ""} relative overflow-hidden rounded-[28px] px-4 pb-6 pt-5`} style={noel ? { backgroundImage: `url(${vis("/figurines/fond-machine-419436a00b.webp")})`, backgroundColor: "#1c1040" } : undefined}>
           <div className="cc-etoiles" aria-hidden />
           <p className="cc-titre relative text-center text-2xl sm:text-3xl font-black tracking-wide">Cosmo-Capsules</p>
           {noel ? (
@@ -432,7 +435,7 @@ export default function CosmoCapsules() {
       </aside>
 
       <style>{`
-        .cc-noel{background:#1c1040 url(/figurines/fond-machine-419436a00b.webp) center bottom/cover no-repeat!important}.cc-noel .cc-etoiles{opacity:.3}
+        .cc-noel{background-color:#1c1040!important;background-position:center bottom!important;background-size:cover!important;background-repeat:no-repeat!important}.cc-noel .cc-etoiles{opacity:.3}
         .cc-scene{background:radial-gradient(ellipse at 50% 0%,#fff1fa 0%,#f3e6ff 45%,#e3d6ff 100%);box-shadow:0 0 0 3px #ffffffaa,0 30px 80px -30px #c9a8ff}
         .cc-etoiles{position:absolute;inset:0;background-image:radial-gradient(#ffffff 1.5px,transparent 2px),radial-gradient(#ffd23f 1.2px,transparent 1.8px),radial-gradient(#ffb3d6 1.5px,transparent 2px);background-size:90px 90px,140px 140px,60px 60px;background-position:10px 20px,60px 70px,30px 40px;opacity:.8;animation:cc-scintille 4s ease-in-out infinite alternate}
         @keyframes cc-scintille{to{opacity:.4}}
