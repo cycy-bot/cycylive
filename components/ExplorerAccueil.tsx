@@ -10,6 +10,7 @@ import { PALIERS, rangActuel, type Rang } from "@/lib/rangValorant";
 import { lireProfilValorant } from "@/lib/valorantStore";
 import { lireClassement, type LigneClassement } from "@/lib/cycybot";
 import { lireRecords } from "@/lib/recordsJeux";
+import VisuelLeaderboard from "@/components/VisuelLeaderboard";
 import { jeuParId, jeuxArcade, jeuxQuotidiens } from "@/lib/jeux";
 
 // Une source lente ne doit jamais retarder l'accueil : 3 s au plus, sinon on dessine sans elle
@@ -18,21 +19,21 @@ const auPlus = <T,>(p: Promise<T>, ms = 3000): Promise<T | null> =>
 
 type RecordVedette = { jeu: string; nom: string; score: number } | null;
 
-async function donneesVivantes(): Promise<{ rang: Rang | null; podium: LigneClassement[]; record: RecordVedette }> {
+async function donneesVivantes(): Promise<{ rang: Rang | null; podium: LigneClassement[]; semaine: boolean; record: RecordVedette }> {
   const [rang, classement, records] = await Promise.all([
     auPlus(lireProfilValorant().then((p) => rangActuel(p.riotName, p.riotTag, p.riotRegion, p.rankActuel))),
-    auPlus(lireClassement("messages", "week")),
+    auPlus(lireClassement("messages", "week").then(async (c) => ((c?.entries?.length ?? 0) >= 3 ? { ...c!, period: "week" as const } : await lireClassement("messages", "global")))),
     auPlus(lireRecords()),
   ]);
   // Un record à mettre en avant : Cycy Runner en priorité, sinon le premier jeu qui en a un
   const ids = ["runner", ...Object.keys(records ?? {}).filter((k) => k !== "runner")];
   const id = ids.find((k) => records?.[k]);
   const r = id ? records![id] : null;
-  return { rang, podium: (classement?.entries ?? []).slice(0, 3), record: r && id ? { jeu: jeuParId(id)?.nom ?? id, nom: r.nom, score: r.score } : null };
+  return { rang, podium: (classement?.entries ?? []).slice(0, 5), semaine: classement?.period === "week", record: r && id ? { jeu: jeuParId(id)?.nom ?? id, nom: r.nom, score: r.score } : null };
 }
 
 // ── Les jeux : une mosaïque de bornes (vraies miniatures des jeux) et le record du moment ──
-function VisuelJeux({ record }: { record: RecordVedette }) {
+function VisuelJeux() {
   const tuiles: [string, string][] = [["capsules", "rotate-[-5deg] left-[3%] top-[10%]"], ["runner", "rotate-[3deg] left-[34%] top-[4%] z-10"], ["grappin", "rotate-[6deg] left-[65%] top-[12%]"], ["astrododge", "rotate-[4deg] left-[10%] top-[50%]"], ["starcatcher", "rotate-[-4deg] left-[52%] top-[52%]"]];
   return (
     <div className="relative aspect-[16/10] overflow-hidden" style={{ background: "radial-gradient(ellipse 70% 70% at 50% 40%, rgba(181,124,255,.35), transparent 65%), linear-gradient(160deg, #241245, #0d0a17)" }} aria-hidden>
@@ -46,11 +47,6 @@ function VisuelJeux({ record }: { record: RecordVedette }) {
         <span className="rounded-full bg-violet/85 px-2 py-0.5 text-white">{jeuxArcade().length} jeux à records</span>
         <span className="hidden min-[420px]:inline rounded-full bg-black/50 px-2 py-0.5 text-lilac backdrop-blur-sm">{jeuxQuotidiens().length} récompenses du jour</span>
       </div>
-      {record && (
-        <span className="absolute right-2 top-2 hidden sm:inline-flex max-w-[60%] items-center gap-1 truncate rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-amber-100 backdrop-blur-sm">
-          🏆 {record.score.toLocaleString("fr-FR")} · {record.nom}
-        </span>
-      )}
     </div>
   );
 }
@@ -134,56 +130,6 @@ function VisuelValorant({ rang }: { rang: Rang | null }) {
   );
 }
 
-// ── Leaderboard : le vrai podium de la semaine ──
-function Avatar({ l, taille }: { l: LigneClassement | undefined; taille: string }) {
-  if (l?.avatar) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={l.avatar} alt="" className={`${taille} rounded-full object-cover ring-2 ring-white/70`} loading="lazy" />;
-  }
-  return (
-    <span className={`${taille} grid place-items-center rounded-full bg-gradient-to-br from-violet-light to-violet font-display font-bold text-white ring-2 ring-white/50`}>
-      {l ? l.name.slice(0, 1).toUpperCase() : "?"}
-    </span>
-  );
-}
-
-function VisuelLeaderboard({ podium }: { podium: LigneClassement[] }) {
-  const places = [
-    { l: podium[1], h: "h-[26%]", fond: "from-slate-300/50 to-slate-300/5", txt: "text-slate-100", n: 2, av: "h-7 w-7 sm:h-9 sm:w-9" },
-    { l: podium[0], h: "h-[38%]", fond: "from-amber-300/60 to-amber-300/5", txt: "text-amber-100", n: 1, av: "h-8 w-8 sm:h-11 sm:w-11" },
-    { l: podium[2], h: "h-[18%]", fond: "from-orange-400/50 to-orange-400/5", txt: "text-orange-100", n: 3, av: "h-6 w-6 sm:h-8 sm:w-8" },
-  ];
-  return (
-    <div
-      className="relative flex aspect-[16/10] items-end justify-center gap-1 sm:gap-2 overflow-hidden px-3 sm:px-6"
-      style={{ background: "radial-gradient(ellipse 60% 60% at 50% 30%, rgba(252,211,77,.28), transparent 65%), radial-gradient(ellipse 50% 50% at 10% 90%, rgba(181,124,255,.25), transparent 60%), linear-gradient(160deg, #241a3a, #0d0a17)" }}
-      aria-hidden
-    >
-      {/* confettis et étoiles */}
-      <svg viewBox="0 0 320 200" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
-        {[[40, 30, "#ffd23f", 12], [282, 40, "#ff6bd6", -18], [70, 80, "#7fd0ff", 30], [250, 92, "#b57cff", 8], [120, 22, "#ff9d5c", -30], [205, 26, "#7dffb0", 20]].map(([x, y, c, r], i) => (
-          <rect key={i} x={x as number} y={y as number} width="7" height="3" rx="1" fill={c as string} transform={`rotate(${r} ${x} ${y})`} opacity=".85" />
-        ))}
-        {[[24, 60, 1], [296, 70, 0.8], [160, 14, 0.7]].map(([x, y, k], i) => (
-          <path key={i} transform={`translate(${x} ${y}) scale(${k})`} d="M0 -7 L1.8 -1.8 L7 0 L1.8 1.8 L0 7 L-1.8 1.8 L-7 0 L-1.8 -1.8 Z" fill="#ffe7a8" />
-        ))}
-      </svg>
-      {places.map((p) => (
-        <div key={p.n} className={`relative flex w-1/4 flex-col items-center justify-end ${p.n === 1 ? "h-full" : "h-full"}`}>
-          <div className="relative mb-1 flex flex-col items-center transition-transform duration-500 group-hover:-translate-y-1">
-            {p.n === 1 && (
-              <svg viewBox="0 0 24 16" className="mb-0.5 h-4 w-6 drop-shadow-[0_0_8px_rgba(252,211,77,.8)]"><path d="M2 14 L4 4 L9 9 L12 2 L15 9 L20 4 L22 14 Z" fill="#ffd23f" /></svg>
-            )}
-            <Avatar l={p.l} taille={p.av} />
-            <span className="mt-0.5 max-w-full truncate text-[10px] font-semibold text-white/90">{p.l?.name ?? "Toi ?"}</span>
-          </div>
-          <span className={`${p.h} w-full rounded-t-xl bg-gradient-to-b ${p.fond} flex justify-center pt-1 font-display font-bold ${p.txt}`}>{p.n}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const carte = "group relative flex flex-col overflow-hidden rounded-3xl border border-violet/15 bg-card/80 transition-all duration-300 hover:-translate-y-1 hover:border-violet/45 hover:shadow-glow-sm";
 
 function Pied({ titre, texte, icone }: { titre: string; texte: string; icone: NomIcone }) {
@@ -200,14 +146,14 @@ function Pied({ titre, texte, icone }: { titre: string; texte: string; icone: No
 }
 
 export default async function ExplorerAccueil() {
-  const { rang, podium, record } = await donneesVivantes();
+  const { rang, podium, semaine } = await donneesVivantes();
   return (
     <section aria-labelledby="explorer-titre" className="mx-auto max-w-6xl px-5 md:px-8 py-6 md:py-10">
       <h2 id="explorer-titre" className="text-2xl md:text-3xl font-semibold text-ink mb-6">À explorer</h2>
       <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
         <Link href="/jeux" className={carte}>
-          <VisuelJeux record={record} />
-          <Pied icone="joystick" titre="Les jeux" texte="Neuf jeux à records et cinq récompenses du jour pour le Discord : figurines, grappin, ticket à gratter…" />
+          <VisuelJeux />
+          <Pied icone="joystick" titre="Les jeux" texte={`${jeuxArcade().length} jeux à records et ${jeuxQuotidiens().length} récompenses du jour pour le Discord : figurines, grappin, ticket à gratter…`} />
         </Link>
 
         <Link href="/cycybot" className={carte}>
@@ -221,13 +167,11 @@ export default async function ExplorerAccueil() {
         </Link>
 
         <Link href="/cycybot/leaderboard" className={carte}>
-          <VisuelLeaderboard podium={podium} />
+          <VisuelLeaderboard podium={podium} semaine={semaine} />
           <Pied
             icone="trophee"
             titre="Leaderboard"
-            texte={podium.length >= 3
-              ? `Le podium de la semaine : ${podium[0].name}, ${podium[1].name} et ${podium[2].name}. Et toi, tu es où ?`
-              : "Les Cycyliens les plus présents, les plus bavards et les plus généreux. Le podium t'attend !"}
+            texte="Les Cycyliens les plus présents, les plus bavards et les plus généreux. Et toi, tu es où ?"
           />
         </Link>
       </div>
