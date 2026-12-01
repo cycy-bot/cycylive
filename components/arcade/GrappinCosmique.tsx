@@ -66,8 +66,15 @@ const PELUCHES_HALLOWEEN = [
   "chat-noir-sorcier", "fantome-bonbons", "citrouille-sorciere", "chauve-souris", "lapin-vaudou", "chaudron-potion", "hibou-balai", "chien-fantome",
   "chat-frankenstein", "fantome-sorcier", "squelette", "docteur-peste", "fantome-lanterne", "cercueil", "bougie-crane", "faucheuse-citrouille", "loup-vampire",
 ].map((n) => `hal-${n}`);
+// Les peluches de Pâques (public/grappin/peluches/paq-*.webp), pendant Pâques
+const PELUCHES_PAQUES = [
+  "lapin-carotte", "poussin-oeuf", "lapin-clin-oeil", "agneau-oeuf", "lapin-brun", "canard-chapeau", "panier-oeufs", "lapin-grosse-carotte", "oeuf-fleuri",
+  "poussin-oreilles", "lapin-dos", "carotte", "lapin-violet", "lapin-chocolat", "lapin-chapeau", "lapin-gris", "lapin-tasse", "agneau-dodo", "oeuf-chocolat",
+  "pingouin-lapin", "bocal-bonbons", "oeuf-noeud", "chiot-oeuf", "panier-carottes", "chat-oeuf", "lapin-lunettes",
+].map((n) => `paq-${n}`);
 // Tailles : grosses peluches (animaux), moyennes (lunes, planètes, nuages…), petites (orbes, cœurs, breloques)
 const MOYENNES = new Set([
+  ...["panier-oeufs", "oeuf-fleuri", "carotte", "oeuf-chocolat", "oeuf-noeud", "panier-carottes", "bocal-bonbons"].map((n) => `paq-${n}`),
   ...["chaudron-grimoire", "chaudron-potion", "citrouille-ailee", "citrouille-sorciere", "cercueil", "bougie-crane"].map((n) => `hal-${n}`),
   ...["sapin", "cadeau-rieur", "etoile-bonnet", "chaussette", "boule-neige", "lune-noel", "chocolat-chaud", "lanterne", "pain-epices", "maison-pain-epices", "boule-renne", "traineau", "hotte",
     "lanterne-doree", "livres", "cacao", "paquet-cadeau", "cheval-bascule", "casse-noisette", "couronne", "sapin-neige", "train", "bougie", "bonhomme-chaussette"].map((n) => `noel-${n}`),"lune", "chat-sorcier", "nuage-rose", "arc-en-ciel", "comete", "lune-bonnet", "lune-cristal", "etoile", "etoile-rose", "etoile-mer", "planete", "planete-donut", "poulpe", "fusee", "sac", "mouton", "escargot", "tortue"]);
@@ -75,7 +82,7 @@ const PETITES = new Set([
   ...["boule-sapin", "flocon-cristal", "flocon", "sucre-orge", "clochettes", "etoile-doree", "bocal-etoiles"].map((n) => `noel-${n}`),"lune-breloque", "etoile-cristal", "orbe", "boule-velours", "soucoupe-bulle", "bocal", "boule-etoiles", "coeur-planete", "coeur", "coeur-ailes", "macaron"]);
 const fichier = (look: Look) => {
   if (look === "porte-bonheur") return "etoile";
-  if (PELUCHES.includes(look) || PELUCHES_NOEL.includes(look) || PELUCHES_HALLOWEEN.includes(look)) return look;
+  if (PELUCHES.includes(look) || PELUCHES_NOEL.includes(look) || PELUCHES_HALLOWEEN.includes(look) || PELUCHES_PAQUES.includes(look)) return look;
   // ancienne apparence : une peluche choisie d'après son nom (toujours la même)
   let h = 0;
   for (const c of String(look)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -162,10 +169,11 @@ const melange = (l: string[]) => l.map((p, i) => [p, hasard(i * 17 + 5)] as cons
 const PAQUET = melange(PELUCHES);
 const PAQUET_NOEL = melange(PELUCHES_NOEL);
 const PAQUET_HALLOWEEN = melange(PELUCHES_HALLOWEEN);
+const PAQUET_PAQUES = melange(PELUCHES_PAQUES);
 
 /** Les peluches de décor : elles comblent chaque rang d'un bord à l'autre, entre les lots. */
 function decorDe(lots: Place[], fete = "") {
-  const paquet = fete === "noel" ? PAQUET_NOEL : fete === "hal" ? PAQUET_HALLOWEEN : PAQUET;
+  const paquet = fete === "noel" ? PAQUET_NOEL : fete === "hal" ? PAQUET_HALLOWEEN : fete === "paq" ? PAQUET_PAQUES : PAQUET;
   const out: (Place & { look: Look })[] = [];
   let n = 0;
   RANGS.forEach((R, r) => {
@@ -394,8 +402,8 @@ export default function GrappinCosmique() {
   const objets = partie ? partie.objets : [];
   if (partie && partie.jour !== jourPlaces.current) { places.current = new Map(); jourPlaces.current = partie.jour; }
   placerLots(objets, places.current);
-  // vitrine de fête (les lots sont des peluches de Noël ou d'Halloween) : le décor aussi
-  const fete = objets.find((o) => /^(noel|hal)-/.test(o.look))?.look.split("-")[0] || "";
+  // vitrine de fête (peluches de Noël, d'Halloween ou de Pâques) : le décor aussi
+  const fete = objets.find((o) => /^(noel|hal|paq)-/.test(o.look))?.look.split("-")[0] || "";
   const decor = useMemo(() => decorDe(objets.map((o) => places.current.get(o.id)!).filter(Boolean), fete), [objets, fete]);
   const enCours = Boolean(partie && !partie.fini);
   const courbe = "cubic-bezier(.45,.05,.35,1)";
