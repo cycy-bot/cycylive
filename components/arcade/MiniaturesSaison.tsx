@@ -158,17 +158,18 @@ export function GrappinSaison({ accent }: { accent: string }) {
 // ── Cosmo-Capsules : la machine (décorée selon la fête), des capsules, jamais de figurine ──
 const MACHINES: Record<Theme, { src: string; ratio: number; fond?: string }> = {
   astral: { src: "/figurines/machine.webp", ratio: 932 / 640 },
-  noel: { src: "/figurines/machine-6741bb8e72.webp", ratio: 1000 / 663, fond: "/figurines/fond-machine-419436a00b.webp" },
+  noel: { src: "/figurines/machine-noel.webp", ratio: 1073 / 700, fond: "/figurines/fond-machine-419436a00b.webp" },
   halloween: { src: "/figurines/machine-halloween.webp", ratio: 936 / 700, fond: "/figurines/fond-machine-halloween.webp" },
-  // machine de Pâques : à venir (la machine habituelle en attendant)
-  paques: { src: "/figurines/machine.webp", ratio: 932 / 640 },
+  paques: { src: "/figurines/machine-paques.webp", ratio: 1040 / 700, fond: "/figurines/fond-machine-paques.webp" },
 };
 
 export function CapsulesSaison({ accent }: { accent: string }) {
   const th = useTheme();
   const m = MACHINES[th];
   const hal = th === "halloween";
-  const boule = (b: string) => (hal ? `/figurines/boule-hal-${({ doree: "lune", rose: "citrouille", bleue: "etoile", violette: "chauvesouris", irisee: "fantome", turquoise: "toile" } as Record<string, string>)[b]}.webp` : `/figurines/boule-${b}.webp`);
+  const HAL: Record<string, string> = { doree: "lune", rose: "citrouille", bleue: "etoile", violette: "chauvesouris", irisee: "fantome", turquoise: "toile" };
+  const NOEL: Record<string, string> = { doree: "etoile", rose: "sucre", bleue: "sapin", violette: "cadeau", irisee: "bonhomme", turquoise: "traineau" };
+  const boule = (b: string) => (hal ? `/figurines/boule-hal-${HAL[b]}.webp` : th === "noel" ? `/figurines/boule-noel-${NOEL[b]}.webp` : `/figurines/boule-${b}.webp`);
   const h = 192, w = h / m.ratio;
   const boules: [string, number, number, number][] = [
     ["doree", 214, 150, 40], ["rose", 262, 162, 32], ["bleue", 236, 108, 30], ["violette", 286, 118, 26], ["irisee", 204, 70, 26], ["turquoise", 258, 62, 22],
