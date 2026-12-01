@@ -51,12 +51,23 @@ const PELUCHES = [
   "boule-etoiles", "coeur-planete", "coeur", "coeur-ailes", "chauve-chat", "pingouin", "baleine", "meduse",
   "axolotl", "renard", "mouton", "escargot", "licorne", "macaron", "tortue",
 ];
+// Les peluches de Noël (public/grappin/peluches/noel-*.webp) : CycyBot en remplit la vitrine pendant Noël
+const PELUCHES_NOEL = [
+  "chat-noel", "renne", "pingouin-noel", "pain-epices", "ours-polaire", "sapin", "bonhomme-neige", "cadeau-rieur", "lapin-sucre",
+  "etoile-bonnet", "chaussette", "boule-neige", "lune-noel", "chocolat-chaud", "lanterne", "dragon-noel", "boule-sapin", "flocon-cristal",
+  "renne-aviateur", "chouette", "husky", "renard-houx", "chat-noir", "bonhomme-chaussette", "bonhomme-coeur", "maison-pain-epices",
+  "boule-renne", "traineau", "hotte", "etoile-doree", "lanterne-doree", "livres", "sucre-orge", "cacao", "paquet-cadeau", "cheval-bascule",
+  "casse-noisette", "ourson-noel", "clochettes", "couronne", "train", "yeti", "pingouin-cache-oreilles", "flocon", "sapin-neige", "bocal-etoiles", "bougie",
+].map((n) => `noel-${n}`);
 // Tailles : grosses peluches (animaux), moyennes (lunes, planètes, nuages…), petites (orbes, cœurs, breloques)
-const MOYENNES = new Set(["lune", "chat-sorcier", "nuage-rose", "arc-en-ciel", "comete", "lune-bonnet", "lune-cristal", "etoile", "etoile-rose", "etoile-mer", "planete", "planete-donut", "poulpe", "fusee", "sac", "mouton", "escargot", "tortue"]);
-const PETITES = new Set(["lune-breloque", "etoile-cristal", "orbe", "boule-velours", "soucoupe-bulle", "bocal", "boule-etoiles", "coeur-planete", "coeur", "coeur-ailes", "macaron"]);
+const MOYENNES = new Set([
+  ...["sapin", "cadeau-rieur", "etoile-bonnet", "chaussette", "boule-neige", "lune-noel", "chocolat-chaud", "lanterne", "pain-epices", "maison-pain-epices", "boule-renne", "traineau", "hotte",
+    "lanterne-doree", "livres", "cacao", "paquet-cadeau", "cheval-bascule", "casse-noisette", "couronne", "sapin-neige", "train", "bougie", "bonhomme-chaussette"].map((n) => `noel-${n}`),"lune", "chat-sorcier", "nuage-rose", "arc-en-ciel", "comete", "lune-bonnet", "lune-cristal", "etoile", "etoile-rose", "etoile-mer", "planete", "planete-donut", "poulpe", "fusee", "sac", "mouton", "escargot", "tortue"]);
+const PETITES = new Set([
+  ...["boule-sapin", "flocon-cristal", "flocon", "sucre-orge", "clochettes", "etoile-doree", "bocal-etoiles"].map((n) => `noel-${n}`),"lune-breloque", "etoile-cristal", "orbe", "boule-velours", "soucoupe-bulle", "bocal", "boule-etoiles", "coeur-planete", "coeur", "coeur-ailes", "macaron"]);
 const fichier = (look: Look) => {
   if (look === "porte-bonheur") return "etoile";
-  if (PELUCHES.includes(look)) return look;
+  if (PELUCHES.includes(look) || PELUCHES_NOEL.includes(look)) return look;
   // ancienne apparence : une peluche choisie d'après son nom (toujours la même)
   let h = 0;
   for (const c of String(look)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -139,10 +150,13 @@ function placerLots(objets: Objet[], deja: Map<number, Place>) {
 }
 
 // toutes les peluches dans un ordre mélangé (toujours le même) : le décor les fait toutes défiler
-const PAQUET = PELUCHES.map((p, i) => [p, hasard(i * 17 + 5)] as const).sort((a, b) => a[1] - b[1]).map(([p]) => p);
+const melange = (l: string[]) => l.map((p, i) => [p, hasard(i * 17 + 5)] as const).sort((a, b) => a[1] - b[1]).map(([p]) => p);
+const PAQUET = melange(PELUCHES);
+const PAQUET_NOEL = melange(PELUCHES_NOEL);
 
 /** Les peluches de décor : elles comblent chaque rang d'un bord à l'autre, entre les lots. */
-function decorDe(lots: Place[]) {
+function decorDe(lots: Place[], noel = false) {
+  const paquet = noel ? PAQUET_NOEL : PAQUET;
   const out: (Place & { look: Look })[] = [];
   let n = 0;
   RANGS.forEach((R, r) => {
@@ -151,7 +165,7 @@ function decorDe(lots: Place[]) {
     const remplir = (fin: number) => {
       while (fin - cur > 0.03) {
         n++;
-        const look = PAQUET[(n * 5 + r * 11) % PAQUET.length];
+        const look = paquet[(n * 5 + r * 11) % paquet.length];
         let t = tailleDe(look, r * 31 + n, R.k);
         if (t * 0.76 > fin - cur) t = Math.max(0.05, (fin - cur) / 0.76);
         out.push({ look, x: cur + t * 0.38, t, bas: R.bas + (hasard(r * 7 + n) - 0.5) * 0.02, a: (hasard(n * 3 + r) - 0.5) * 16, rang: r });
@@ -371,7 +385,8 @@ export default function GrappinCosmique() {
   const objets = partie ? partie.objets : [];
   if (partie && partie.jour !== jourPlaces.current) { places.current = new Map(); jourPlaces.current = partie.jour; }
   placerLots(objets, places.current);
-  const decor = useMemo(() => decorDe(objets.map((o) => places.current.get(o.id)!).filter(Boolean)), [objets]);
+  // vitrine de Noël (les lots sont des peluches de Noël) : le décor aussi
+  const decor = useMemo(() => decorDe(objets.map((o) => places.current.get(o.id)!).filter(Boolean), objets.some((o) => o.look.startsWith("noel-"))), [objets]);
   const enCours = Boolean(partie && !partie.fini);
   const courbe = "cubic-bezier(.45,.05,.35,1)";
   const transition = `${duree}ms ${courbe}`;
