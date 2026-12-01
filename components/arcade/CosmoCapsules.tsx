@@ -286,7 +286,7 @@ export default function CosmoCapsules() {
             <p className="relative mb-2 text-center text-sm text-[#7a5aa8]">Une capsule par jour · une figurine à collectionner · un cadeau sur Discord</p>
           )}
 
-          <div className="relative mx-auto w-full max-w-[420px]">
+          <div className="relative mx-auto mt-4 sm:mt-6 w-full max-w-[420px]">
             <div className={`cc-machine relative w-full ${anim === "tourne" ? "cc-secoue" : ""}`} style={M.marge ? { marginTop: `${M.marge}%` } : undefined} role="img" aria-label="Machine gatchapon Cosmo-Capsules">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={M.src} alt="" className="block w-full select-none" draggable={false} />

@@ -14,6 +14,7 @@
 // positions sont en fractions de sa largeur (W) et de sa hauteur (H).
 
 import { useVisuels, visuel } from "@/lib/visuels";
+import { useSaison } from "@/lib/saison";
 import Icone from "@/components/icones/Icone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
@@ -204,6 +205,14 @@ function Peluche({ look, taille, className = "", style }: { look: Look; taille: 
 }
 
 type Phase = "viser" | "descente" | "remontee" | "retour" | "lot";
+
+// « Que cache la vitrine ? » : un aperçu des peluches du moment (habituelles, Noël, Halloween ou Pâques)
+const APERCU: Record<string, { texte: string; peluches: string[] }> = {
+  "": { texte: "Chats de minuit, bébés dragons, planètes, soucoupes…", peluches: ["chat-nuit", "lapin", "dragon", "astronaute", "lune", "planete-rose", "soucoupe", "poulpe", "sac", "fusee", "coeur", "comete"] },
+  noel: { texte: "Rennes, bonshommes de neige, sapins, pains d'épices… c'est Noël dans la vitrine !", peluches: ["chat-noel", "renne", "bonhomme-neige", "sapin", "pain-epices", "pingouin-noel", "ours-polaire", "chaussette", "cadeau-rieur", "husky", "traineau", "boule-sapin"].map((n) => `noel-${n}`) },
+  hal: { texte: "Citrouilles, fantômes, chauves-souris, petits sorciers… la vitrine est hantée !", peluches: ["chat-citrouille", "fantome-noeud", "chauve-souris", "chat-noir-sorcier", "citrouille-sorciere", "chat-momie", "araignee-sorciere", "ourson-frankenstein", "faucheuse", "chaudron-potion", "loup-vampire", "fantome-lanterne"].map((n) => `hal-${n}`) },
+  paq: { texte: "Lapins, poussins, agneaux, œufs décorés… la vitrine fête Pâques !", peluches: ["lapin-carotte", "poussin-oeuf", "agneau-dodo", "lapin-chocolat", "chat-oeuf", "oeuf-fleuri", "lapin-tasse", "canard-chapeau", "herisson", "panier-oeufs", "tulipe", "lapin-lunettes"].map((n) => `paq-${n}`) },
+};
 
 export default function GrappinCosmique() {
   useVisuels(); // images remplacées depuis l'admin
@@ -407,7 +416,10 @@ export default function GrappinCosmique() {
   if (partie && partie.jour !== jourPlaces.current) { places.current = new Map(); jourPlaces.current = partie.jour; }
   placerLots(objets, places.current);
   // vitrine de fête (peluches de Noël, d'Halloween ou de Pâques) : le décor aussi
-  const fete = objets.find((o) => /^(noel|hal|paq)-/.test(o.look))?.look.split("-")[0] || "";
+  // la fête en cours : d'après la vitrine du jour, sinon d'après le calendrier des saisons (avant la partie)
+  const saisonSite = useSaison();
+  const cleSite = saisonSite?.apercu ? saisonSite.decor : saisonSite?.saison?.cle;
+  const fete = objets.find((o) => /^(noel|hal|paq)-/.test(o.look))?.look.split("-")[0] || (partie ? "" : ({ noel: "noel", halloween: "hal", paques: "paq" } as Record<string, string>)[cleSite || ""] || "");
   const decor = useMemo(() => decorDe(objets.map((o) => places.current.get(o.id)!).filter(Boolean), fete), [objets, fete]);
   const enCours = Boolean(partie && !partie.fini);
   const courbe = "cubic-bezier(.45,.05,.35,1)";
@@ -656,9 +668,9 @@ export default function GrappinCosmique() {
           <li>Tu gagnes <strong className="text-ink">la somme des lots que tu as attrapés</strong>, écrite sous chaque peluche. Si aucune ne contenait de booster, <strong className="text-ink">1 booster garanti</strong> s&apos;ajoute (c&apos;est indiqué dans le calcul). Tout arrive sur ton compte Discord.</li>
         </ol>
         <h3 className="mb-2 text-sm font-semibold text-ink">Que cache la vitrine ?</h3>
-        <p className="text-sm text-ink-soft">Chats de minuit, bébés dragons, planètes, soucoupes… <strong className="text-ink">chaque peluche cache un lot mystère</strong>, et son apparence ne dit rien de ce qu&apos;il y a dedans ! Des Éclats, un booster, un fragment… ou peut-être le <strong className="text-ink">JACKPOT</strong>.</p>
+        <p className="text-sm text-ink-soft">{APERCU[fete]?.texte || APERCU[""].texte} <strong className="text-ink">chaque peluche cache un lot mystère</strong>, et son apparence ne dit rien de ce qu&apos;il y a dedans ! Des Éclats, un booster, un fragment… ou peut-être le <strong className="text-ink">JACKPOT</strong>.</p>
         <div className="mt-3 grid grid-cols-6 gap-1.5" aria-hidden>
-          {["chat-nuit", "lapin", "dragon", "astronaute", "lune", "planete-rose", "soucoupe", "poulpe", "sac", "fusee", "coeur", "comete"].map((t) => (
+          {(APERCU[fete] || APERCU[""]).peluches.map((t) => (
             <Peluche key={t} look={t} taille={40} className="mx-auto" />
           ))}
         </div>
