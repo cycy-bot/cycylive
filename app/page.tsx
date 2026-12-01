@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Hero from "@/components/Hero";
 import StatutTwitch from "@/components/StatutTwitch";
+import BandeauAvent from "@/components/BandeauAvent";
 import StatsRapides from "@/components/StatsRapides";
 import Planning from "@/components/Planning";
 import AProposCourt from "@/components/AProposCourt";
@@ -51,6 +52,7 @@ export default function AccueilPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Hero />
       <StatutTwitch />
+      <BandeauAvent />
       <StatsRapides />
       <Planning />
       <ExplorerAccueil />

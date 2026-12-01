@@ -9,6 +9,7 @@ import { IconTwitch } from "@/components/Icons";
 import Icone from "@/components/icones/Icone";
 import type { NomIcone } from "@/components/icones/banque";
 import { jeuxArcade, jeuxQuotidiens } from "@/lib/jeux";
+import { AVENT, useAventOuvert } from "@/lib/avent";
 
 type SousLien = { label: string; href: string; icone?: NomIcone; note?: string };
 type LienNav = { type: "lien"; label: string; href: string };
@@ -126,6 +127,7 @@ export default function Header() {
   const [groupeOuvert, setGroupeOuvert] = useState<string | null>(null);
   const [groupeMobileOuvert, setGroupeMobileOuvert] = useState<string | null>(null);
   const { enLigne } = useTwitchStatus();
+  const avent = useAventOuvert();
   const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -200,6 +202,17 @@ export default function Header() {
                         )}
                       </div>
                     ))}
+                    {/* événement du moment (calendrier de l'Avent en décembre) : une ligne à part, sous les deux colonnes */}
+                    {item.label === "Jeux" && avent && (
+                      <div className="col-span-2 mt-1 border-t border-violet/15 pt-2">
+                        <p className="px-3 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">Événement spécial</p>
+                        <Link href={AVENT.href} onClick={() => setGroupeOuvert(null)} className="flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm text-ink hover:bg-amber-300/10 transition-colors">
+                          <Icone nom="calendrier" className="w-4 h-4 shrink-0 text-amber-300" />
+                          <span className="flex-1 truncate">{AVENT.nom}</span>
+                          <span className="text-[10px] text-ink-soft/50 shrink-0">{AVENT.note}</span>
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 )}
                 {groupeOuvert === item.label && !item.colonnes && (
@@ -282,6 +295,15 @@ export default function Header() {
                         ))}
                       </div>
                     ))}
+                    {item.label === "Jeux" && avent && (
+                      <div className="col-span-2 mt-1 flex flex-col">
+                        <p className="pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">Événement spécial</p>
+                        <Link href={AVENT.href} onClick={() => { setOuvert(false); setGroupeMobileOuvert(null); }} className="py-1.5 text-sm text-ink hover:text-amber-200 transition-colors">
+                          <Icone nom="calendrier" className="w-3.5 h-3.5 mr-1.5 text-amber-300" />
+                          {AVENT.nom}
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 )}
                 {groupeMobileOuvert === item.label && !item.colonnes && (

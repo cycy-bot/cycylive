@@ -18,6 +18,11 @@ export default function VitrineJeux({ records = {}, avent = false }: { records?:
           </p>
         </div>
         <nav aria-label="Aller à" className="flex flex-wrap gap-2 text-sm">
+          {avent && (
+            <a href="#evenement" className="rounded-full border border-amber-300/50 bg-amber-300/10 px-5 py-2.5 font-semibold text-amber-200 hover:bg-amber-300/20 transition-colors">
+              <Icone nom="calendrier" className="w-4 h-4 mr-1.5" />Calendrier de l&apos;Avent
+            </a>
+          )}
           <a href="#quotidien" className="rounded-full bg-violet px-5 py-2.5 font-semibold text-ink shadow-glow-sm hover:bg-violet-light transition-colors">
             <Icone nom="cadeau" className="w-4 h-4 mr-1.5" />{quotidiens.length} récompenses du jour
           </a>
@@ -28,14 +33,19 @@ export default function VitrineJeux({ records = {}, avent = false }: { records?:
       </header>
 
       {avent && (
-        <a href="/jeux/avent" className="group mb-10 flex flex-wrap items-center gap-4 rounded-3xl border border-amber-300/40 bg-gradient-to-r from-[#3a0f2e] via-[#2a1250] to-[#132a4a] px-6 py-5 shadow-glow-sm transition hover:border-amber-300/80">
-          <span className="text-4xl" aria-hidden="true">🎄</span>
-          <span className="flex-1 min-w-[14rem]">
-            <span className="block text-xl md:text-2xl font-semibold text-ink">Le calendrier de l&apos;Avent est ouvert !</span>
-            <span className="block text-sm text-ink-soft">Une case par jour jusqu&apos;au 24 décembre, et son cadeau arrive sur ton profil Discord. Attention : une case oubliée reste fermée.</span>
-          </span>
-          <span className="rounded-full bg-amber-300/90 px-5 py-2.5 font-semibold text-[#2a1250] group-hover:bg-amber-200 transition-colors">Ouvrir la case du jour</span>
-        </a>
+        <section id="evenement" aria-labelledby="titre-evenement" className="scroll-mt-24 mb-14">
+          <h2 id="titre-evenement" className="mb-5 text-2xl md:text-3xl font-semibold text-ink">
+            <Icone nom="calendrier" className="w-6 h-6 mr-2 text-amber-300" />Événement spécial
+          </h2>
+          <a href="/jeux/avent" className="group flex flex-wrap items-center gap-4 rounded-3xl border border-amber-300/40 bg-gradient-to-r from-[#3a0f2e] via-[#2a1250] to-[#132a4a] px-6 py-5 shadow-glow-sm transition hover:border-amber-300/80">
+            <span className="text-4xl" aria-hidden="true">🎄</span>
+            <span className="flex-1 min-w-[14rem]">
+              <span className="block text-xl md:text-2xl font-semibold text-ink">Le calendrier de l&apos;Avent est ouvert !</span>
+              <span className="block text-sm text-ink-soft">Une case par jour jusqu&apos;au 24 décembre, et son cadeau arrive sur ton profil Discord. Attention : une case oubliée reste fermée.</span>
+            </span>
+            <span className="rounded-full bg-amber-300/90 px-5 py-2.5 font-semibold text-[#2a1250] group-hover:bg-amber-200 transition-colors">Ouvrir la case du jour</span>
+          </a>
+        </section>
       )}
 
       <section id="quotidien" aria-labelledby="titre-quotidien" className="scroll-mt-24 mb-14">
