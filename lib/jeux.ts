@@ -204,7 +204,7 @@ export const JEUX: FicheJeu[] = [
     duree: "1 capsule / jour",
     controles: "Souris · tactile",
     teinte: { de: "#7a3a6a", a: "#1a0b24", accent: "#ffb3d6" },
-    badge: "Nouveau",
+    badge: "Récompense Discord",
   },
   {
     id: "grappin",
@@ -218,7 +218,7 @@ export const JEUX: FicheJeu[] = [
     duree: "3 tirages / jour",
     controles: "◀ ▶ · Espace · tactile",
     teinte: { de: "#7a1d6a", a: "#12062a", accent: "#ff4f9a" },
-    badge: "Nouveau",
+    badge: "Récompense Discord",
   },
   {
     id: "coffres",

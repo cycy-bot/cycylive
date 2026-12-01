@@ -207,8 +207,8 @@ const COMPAGNONS: Pose[] = [
 const HABITATS: Record<Theme, { fond: string; tenues: string[][] }> = {
   astral: { fond: "/compagnon/habitats/nebuleuse.webp", tenues: [[], [], []] },
   noel: { fond: "/compagnon/habitats/noel-rose.webp", tenues: [["echarpenoel", "bonnettricot"], ["bonnetnoel"], ["collierclochette", "serretete"]] },
-  halloween: { fond: "/compagnon/habitats/nebuleuse.webp", tenues: [[], [], []] },
-  paques: { fond: "/compagnon/habitats/nebuleuse.webp", tenues: [[], [], []] },
+  halloween: { fond: "/compagnon/habitats/hal-violet.webp", tenues: [["hlunchauve", "hsorciere"], ["hcitrouille"], ["hnoeudaraignee", "hdiable"]] },
+  paques: { fond: "/compagnon/habitats/paq-peche.webp", tenues: [["pecharpe", "ppaille"], ["pserrelapin"], ["pnoeudcloche", "poreilles"]] },
 };
 
 export function CompagnonSaison({ accent }: { accent: string }) {

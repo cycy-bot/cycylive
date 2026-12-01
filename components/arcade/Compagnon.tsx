@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icone from "@/components/icones/Icone";
 import type { NomIcone } from "@/components/icones/banque";
 import { DECOS, RAYONS_DECO, FONDS, DecorScene, DecoApercu, migrerHabitat, placesDe, placeDe, type EmplacementDeco, type RayonDeco, type Habitat } from "@/components/arcade/Habitat";
-import Creature, { ESPECES, ACCESSOIRES, AccessoireApercu, Oeuf, especeInfo, editionNoelOuverte, type Emplacement, type Espece, type Humeur, type Tenue } from "@/components/arcade/Creature";
+import Creature, { ESPECES, ACCESSOIRES, AccessoireApercu, Oeuf, especeInfo, editionNoelOuverte, NOM_LIMITE, type Limite, type Emplacement, type Espece, type Humeur, type Tenue } from "@/components/arcade/Creature";
 import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
@@ -216,6 +216,10 @@ export default function Compagnon() {
   // Collection de Noël (accessoires et meubles) : en boutique tout le mois de décembre
   const [noelOuvert, setNoelOuvert] = useState(false);
   useEffect(() => { setNoelOuvert(editionNoelOuverte() || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("apercu-noel"))); }, []);
+  // Halloween et Pâques : en boutique pendant la saison (calendrier des saisons de CycyBot)
+  const saisonSite = useSaison();
+  const cleSaison = saisonSite?.apercu ? saisonSite.decor : saisonSite?.saison?.cle;
+  const enVente = (l?: Limite) => !l || (l === "noel" ? noelOuvert : cleSaison === l);
   const objet = OBJETS_JEU[saisonJeu?.compagnon || "etoiles"] || OBJETS_JEU.etoiles;
   const [envoi, setEnvoi] = useState<{ etat: "libre" | "envoi" | "erreur"; texte: string }>({ etat: "libre", texte: "" });
   const [copie, setCopie] = useState(false);
@@ -439,7 +443,7 @@ export default function Compagnon() {
     const a = ACCESSOIRES.find((x) => x.key === k);
     if (!a || !etat) return;
     if (etat.possedes.includes(k)) return;
-    if (a.limite && !noelOuvert) return dire("Cette édition limitée de Noël n'est plus en boutique ❄️");
+    if (a.limite && !enVente(a.limite)) return dire("Cette édition limitée n'est plus en boutique ✨");
     if ((etat.bonbons || 0) < a.prix) return dire(`Il te manque ${a.prix - (etat.bonbons || 0)} 🍬 pour ${a.nom.toLowerCase()}…`);
     setEtat((x) => (x.possedes.includes(k) || (x.bonbons || 0) < a.prix ? x : { ...x, bonbons: x.bonbons - a.prix, possedes: [...x.possedes, k], tenue: { ...x.tenue, [a.emplacement]: k } }));
     effet("etincelle", "coeur");
@@ -459,12 +463,12 @@ export default function Compagnon() {
   const acheterDeco = (k: string) => {
     const d = DECOS.find((x) => x.key === k);
     if (!d || !etat || etat.decos.includes(k)) return;
-    if (d.limite && !noelOuvert) return dire("Cette édition limitée de Noël n'est plus en boutique ❄️");
+    if (d.limite && !enVente(d.limite)) return dire("Cette édition limitée n'est plus en boutique ✨");
     if ((etat.bonbons || 0) < d.prix) return dire(`Il te manque ${d.prix - (etat.bonbons || 0)} 🍬 pour ${d.nom.toLowerCase()}…`);
     setEtat((x) => (x.decos.includes(k) || (x.bonbons || 0) < d.prix ? x : { ...x, bonbons: x.bonbons - d.prix, decos: [...x.decos, k], habitat: (() => { const h: Habitat = { ...x.habitat }; const em = placeLibre(h, k); if (em) h[em] = k; return h; })() }));
     effet("maison", "coeur");
     sauter();
-    dire(d.prix === 0 ? `Un cadeau de Noël : ${d.nom.toLowerCase()} ! Ma chambre est trop belle 💜` : `Ouaaah, ${d.nom.toLowerCase()} ! Ma chambre est trop belle 💜`);
+    dire(d.prix === 0 ? `Un cadeau de fête : ${d.nom.toLowerCase()} ! Ma chambre est trop belle 💜` : `Ouaaah, ${d.nom.toLowerCase()} ! Ma chambre est trop belle 💜`);
   };
   /** Installe un objet à un emplacement (gauche / droite…), le range s'il y est déjà. L'objet déjà posé à cet
    *  endroit est rangé ; un objet ne peut être qu'à un seul endroit à la fois. */
@@ -833,7 +837,7 @@ export default function Compagnon() {
           ) : null}
           {boutique === "habitat" ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {DECOS.filter((d) => d.rayon === rayonDeco && (!d.limite || noelOuvert || etat.decos.includes(d.key))).map((d) => {
+              {DECOS.filter((d) => d.rayon === rayonDeco && (enVente(d.limite) || etat.decos.includes(d.key))).map((d) => {
                 const possede = etat.decos.includes(d.key);
                 const ou = placeDe(etat.habitat || {}, d.key);
                 const installe = Boolean(ou);
@@ -845,7 +849,7 @@ export default function Compagnon() {
                       <DecoApercu k={d.key} />
                     </div>
                     <p className="text-xs font-semibold text-ink mt-1 leading-tight min-h-[2rem] flex items-center">{d.nom}</p>
-                    {d.limite && <p className="-mt-1 mb-1 text-[10px] font-semibold text-amber-200/90">❄️ Édition limitée Noël</p>}
+                    {d.limite && <p className="-mt-1 mb-1 text-[10px] font-semibold text-amber-200/90">{NOM_LIMITE[d.limite]}</p>}
                     {possede && cotes ? (
                       <div className="mt-1 grid w-full grid-cols-2 gap-1" role="group" aria-label={`Placer ${d.nom.toLowerCase()}`}>
                         {cotes.map((em) => {
@@ -873,7 +877,7 @@ export default function Compagnon() {
             </div>
           ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {ACCESSOIRES.filter((a) => a.emplacement === rayon && (!a.limite || noelOuvert || etat.possedes.includes(a.key))).map((a) => {
+            {ACCESSOIRES.filter((a) => a.emplacement === rayon && (enVente(a.limite) || etat.possedes.includes(a.key))).map((a) => {
               const possede = etat.possedes.includes(a.key);
               const porte = etat.tenue[a.emplacement] === a.key;
               const assez = (etat.bonbons || 0) >= a.prix;
@@ -886,7 +890,7 @@ export default function Compagnon() {
                     <AccessoireApercu k={a.key} taille={66} />
                   </div>
                   <p className="text-xs font-semibold text-ink mt-1 leading-tight min-h-[2rem] flex items-center">{a.nom}</p>
-                  {a.limite && <p className="-mt-1 mb-1 text-[10px] font-semibold text-amber-200/90">❄️ Édition limitée Noël</p>}
+                  {a.limite && <p className="-mt-1 mb-1 text-[10px] font-semibold text-amber-200/90">{NOM_LIMITE[a.limite]}</p>}
                   {possede ? (
                     <button
                       type="button"

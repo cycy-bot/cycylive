@@ -26,7 +26,7 @@ export const RAYONS_DECO: { key: RayonDeco; label: string; places: EmplacementDe
 export const EMPLACEMENTS_DECO = RAYONS_DECO;
 
 // (les clés des ambiances restent celles des anciens fonds : les achats déjà faits sont gardés)
-export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche" | "droite"; prix: number; limite?: "noel" }[] = [
+export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche" | "droite"; prix: number; limite?: "noel" | "halloween" | "paques" }[] = [
   { key: "nebuleuse", nom: "Cocon nébuleux", rayon: "fond", prix: 60 },
   { key: "ocean", nom: "Station lunaire", rayon: "fond", prix: 70 },
   { key: "couchant", nom: "Refuge martien", rayon: "fond", prix: 80 },
@@ -42,6 +42,11 @@ export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche
   { key: "noelgivre", nom: "Palais de givre", rayon: "fond", prix: 110, limite: "noel" },
   { key: "noelrouge", nom: "Salon de Noël", rayon: "fond", prix: 110, limite: "noel" },
   { key: "noelsapin", nom: "Refuge des sapins", rayon: "fond", prix: 110, limite: "noel" },
+  { key: "halviolet", nom: "Manoir des brumes", rayon: "fond", prix: 0, limite: "halloween" },
+  { key: "halorange", nom: "Veillée des citrouilles", rayon: "fond", prix: 110, limite: "halloween" },
+  { key: "paqpeche", nom: "Cocon arc-en-ciel", rayon: "fond", prix: 0, limite: "paques" },
+  { key: "paqlilas", nom: "Jardin des lapins", rayon: "fond", prix: 110, limite: "paques" },
+  { key: "paqrose", nom: "Salon des rubans", rayon: "fond", prix: 110, limite: "paques" },
   { key: "guirlande", nom: "Guirlande d'étoiles", rayon: "plafond", cote: "droite", prix: 35 },
   { key: "mobile", nom: "Mobile de planètes", rayon: "plafond", cote: "gauche", prix: 50 },
   { key: "lune", nom: "Lampe lune", rayon: "plafond", cote: "droite", prix: 60 },
@@ -93,7 +98,7 @@ export function migrerHabitat(brut: Record<string, unknown>, possedes: string[])
 }
 
 // Ambiance → image de la pièce ; les variantes de couleur reprennent la vue des fenêtres de leur pièce d'origine (teintée)
-const AMBIANCE: Record<string, string> = { nebuleuse: "nebuleuse", ocean: "lune", couchant: "mars", aurore: "aurore", bonbon: "bonbon", menthe: "menthe", amethyste: "amethyste", glace: "glace", soleil: "soleil", sakura: "sakura", noelrose: "noel-rose", noelgivre: "noel-givre", noelrouge: "noel-rouge", noelsapin: "noel-sapin" };
+const AMBIANCE: Record<string, string> = { nebuleuse: "nebuleuse", ocean: "lune", couchant: "mars", aurore: "aurore", bonbon: "bonbon", menthe: "menthe", amethyste: "amethyste", glace: "glace", soleil: "soleil", sakura: "sakura", noelrose: "noel-rose", noelgivre: "noel-givre", noelrouge: "noel-rouge", noelsapin: "noel-sapin", halviolet: "hal-violet", halorange: "hal-orange", paqpeche: "paq-peche", paqlilas: "paq-lilas", paqrose: "paq-rose" };
 const VARIANTE: Record<string, { base: string; teinte: number }> = { bonbon: { base: "nebuleuse", teinte: 48 }, menthe: { base: "nebuleuse", teinte: -128 }, amethyste: { base: "lune", teinte: 55 }, glace: { base: "mars", teinte: 180 }, soleil: { base: "mars", teinte: 22 }, sakura: { base: "aurore", teinte: 140 } };
 const img = (k: string) => `url(/compagnon/habitats/${AMBIANCE[k]}.webp)`;
 

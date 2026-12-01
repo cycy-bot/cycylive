@@ -35,7 +35,10 @@ export function editionNoelOuverte(d = new Date()): boolean {
   return m === "12";
 }
 
-export const ACCESSOIRES: { key: string; nom: string; emplacement: Emplacement; prix: number; limite?: "noel" }[] = [
+/** Éditions limitées : en boutique seulement pendant leur fête (gardées pour toujours une fois achetées). */
+export type Limite = "noel" | "halloween" | "paques";
+export const NOM_LIMITE: Record<Limite, string> = { noel: "❄️ Édition limitée Noël", halloween: "🎃 Édition limitée Halloween", paques: "🐣 Édition limitée Pâques" };
+export const ACCESSOIRES: { key: string; nom: string; emplacement: Emplacement; prix: number; limite?: Limite }[] = [
   { key: "fleur", nom: "Fleur des étoiles", emplacement: "tete", prix: 40 },
   { key: "noeud", nom: "Gros nœud", emplacement: "tete", prix: 50 },
   { key: "casquette", nom: "Casquette gamer", emplacement: "tete", prix: 70 },
@@ -59,6 +62,45 @@ export const ACCESSOIRES: { key: string; nom: string; emplacement: Emplacement; 
   { key: "collierclochette", nom: "Collier à clochette", emplacement: "cou", prix: 90, limite: "noel" },
   { key: "colliernoeud", nom: "Ruban de Noël", emplacement: "cou", prix: 80, limite: "noel" },
   { key: "echarpenoel", nom: "Écharpe de laine", emplacement: "cou", prix: 90, limite: "noel" },
+  // Halloween et Pâques (éditions limitées)
+  { key: "hsorciere", nom: "Chapeau de sorcière étoilé", emplacement: "tete", prix: 120, limite: "halloween" },
+  { key: "hfantome", nom: "Capuche fantôme", emplacement: "tete", prix: 100, limite: "halloween" },
+  { key: "hcitrouille", nom: "Casque citrouille", emplacement: "tete", prix: 110, limite: "halloween" },
+  { key: "hchauvesouris", nom: "Serre-tête chauve-souris", emplacement: "tete", prix: 90, limite: "halloween" },
+  { key: "hchat", nom: "Capuche chat noir", emplacement: "tete", prix: 100, limite: "halloween" },
+  { key: "hdiable", nom: "Cornes de diablotin", emplacement: "tete", prix: 90, limite: "halloween" },
+  { key: "hmomie", nom: "Bandages de momie", emplacement: "tete", prix: 100, limite: "halloween" },
+  { key: "hhautdeforme", nom: "Haut-de-forme macabre", emplacement: "tete", prix: 120, limite: "halloween" },
+  { key: "htoile", nom: "Diadème toile d’araignée", emplacement: "tete", prix: 110, limite: "halloween" },
+  { key: "hlune", nom: "Capuche de lune", emplacement: "tete", prix: 100, limite: "halloween" },
+  { key: "hroses", nom: "Couronne de roses", emplacement: "tete", prix: 110, limite: "halloween" },
+  { key: "hlunfantome", nom: "Lunettes fantômes", emplacement: "yeux", prix: 80, limite: "halloween" },
+  { key: "hlunchauve", nom: "Lunettes chauve-souris", emplacement: "yeux", prix: 80, limite: "halloween" },
+  { key: "hluncitrouille", nom: "Lunettes citrouille", emplacement: "yeux", prix: 80, limite: "halloween" },
+  { key: "hlunflammes", nom: "Lunettes flammes", emplacement: "yeux", prix: 90, limite: "halloween" },
+  { key: "hlunetoiles", nom: "Lunettes étoiles maudites", emplacement: "yeux", prix: 80, limite: "halloween" },
+  { key: "hlunpixel", nom: "Lunettes pixel", emplacement: "yeux", prix: 70, limite: "halloween" },
+  { key: "hfoulard", nom: "Foulard chauve-souris", emplacement: "cou", prix: 80, limite: "halloween" },
+  { key: "hecharpe", nom: "Écharpe tête de mort", emplacement: "cou", prix: 80, limite: "halloween" },
+  { key: "hcollier", nom: "Collier citrouille", emplacement: "cou", prix: 70, limite: "halloween" },
+  { key: "hnoeudcrane", nom: "Nœud tête de mort", emplacement: "cou", prix: 70, limite: "halloween" },
+  { key: "hchaine", nom: "Pendentif chauve-souris", emplacement: "cou", prix: 90, limite: "halloween" },
+  { key: "hnoeudaraignee", nom: "Nœud araignée", emplacement: "cou", prix: 70, limite: "halloween" },
+  { key: "pserrelapin", nom: "Serre-tête lapin", emplacement: "tete", prix: 90, limite: "paques" },
+  { key: "ppaille", nom: "Chapeau de paille fleuri", emplacement: "tete", prix: 100, limite: "paques" },
+  { key: "pcoquille", nom: "Coquille de poussin", emplacement: "tete", prix: 110, limite: "paques" },
+  { key: "poreilles", nom: "Couronne oreilles de lapin", emplacement: "tete", prix: 100, limite: "paques" },
+  { key: "phautdeforme", nom: "Haut-de-forme de Pâques", emplacement: "tete", prix: 120, limite: "paques" },
+  { key: "plunlapin", nom: "Lunettes lapin", emplacement: "yeux", prix: 80, limite: "paques" },
+  { key: "pluncarotte", nom: "Lunettes carotte", emplacement: "yeux", prix: 80, limite: "paques" },
+  { key: "pluncoquille", nom: "Lunettes coquille", emplacement: "yeux", prix: 80, limite: "paques" },
+  { key: "pluncoeurs", nom: "Lunettes cœurs fleuris", emplacement: "yeux", prix: 80, limite: "paques" },
+  { key: "plunetoiles", nom: "Lunettes étoiles irisées", emplacement: "yeux", prix: 80, limite: "paques" },
+  { key: "pbandana", nom: "Bandana vichy", emplacement: "cou", prix: 70, limite: "paques" },
+  { key: "pnoeudcloche", nom: "Nœud à clochette", emplacement: "cou", prix: 80, limite: "paques" },
+  { key: "pfleurs", nom: "Collier de fleurs", emplacement: "cou", prix: 80, limite: "paques" },
+  { key: "pecharpe", nom: "Écharpe lapin", emplacement: "cou", prix: 80, limite: "paques" },
+  { key: "pcollier", nom: "Collier lapin", emplacement: "cou", prix: 70, limite: "paques" },
 ];
 
 
@@ -81,7 +123,7 @@ type Place =
   | { m: "chapeau"; bx: number; by: number; bw: number; f: number; fw?: number; ety?: number; rot?: number }
   | { m: "contour"; bx: number; by: number; k: number; phi: number; ins?: number; rot?: number }
   | { m: "cou"; bx: number; by: number; k: number }
-  | { m: "yeux"; gx: number; dx: number; by: number }
+  | { m: "yeux"; gx: number; dx: number; by: number; e?: number }
   | { m: "monocle"; bx: number; by: number; k: number };
 const PLACE: Record<string, Place> = {
   bonnet: { m: "chapeau", bx: 0.5, by: 0.93, bw: 0.92, f: 0.42 },
@@ -106,9 +148,47 @@ const PLACE: Record<string, Place> = {
   echarpe: { m: "cou", bx: 0.5, by: 0.15, k: 1.3 },
   echarpenoel: { m: "cou", bx: 0.5, by: 0.15, k: 1.25 },
   papillon: { m: "cou", bx: 0.5, by: 0.45, k: 0.8 },
+  hsorciere: { m: "chapeau", bx: 0.45, by: 0.82, bw: 0.64, f: 0.38 },
+  hfantome: { m: "chapeau", bx: 0.5, by: 0.94, bw: 0.8, f: 0.5 },
+  hcitrouille: { m: "chapeau", bx: 0.5, by: 0.92, bw: 0.74, f: 0.56 },
+  hchauvesouris: { m: "chapeau", bx: 0.5, by: 0.55, bw: 0.62, f: 0.05, fw: 0.5, ety: 0.95 },
+  hchat: { m: "chapeau", bx: 0.5, by: 0.95, bw: 0.82, f: 0.62 },
+  hdiable: { m: "chapeau", bx: 0.5, by: 0.42, bw: 0.85, f: 0.05, fw: 0.45, ety: 0.62 },
+  hmomie: { m: "chapeau", bx: 0.5, by: 0.78, bw: 0.85, f: 0.45 },
+  hhautdeforme: { m: "chapeau", bx: 0.5, by: 0.85, bw: 0.6, f: 0.15 },
+  htoile: { m: "chapeau", bx: 0.5, by: 0.45, bw: 0.9, f: 0.05, fw: 0.5, ety: 0.75 },
+  hlune: { m: "chapeau", bx: 0.5, by: 0.95, bw: 0.84, f: 0.62 },
+  hroses: { m: "chapeau", bx: 0.5, by: 0.85, bw: 0.9, f: 0.2 },
+  hlunfantome: { m: "yeux", gx: 0.25, dx: 0.75, by: 0.42 },
+  hlunchauve: { m: "yeux", gx: 0.37, dx: 0.63, by: 0.52, e: 0.78 },
+  hluncitrouille: { m: "yeux", gx: 0.27, dx: 0.73, by: 0.52, e: 0.82 },
+  hlunflammes: { m: "yeux", gx: 0.28, dx: 0.72, by: 0.55, e: 0.82 },
+  hlunetoiles: { m: "yeux", gx: 0.25, dx: 0.75, by: 0.5, e: 0.86 },
+  hlunpixel: { m: "yeux", gx: 0.27, dx: 0.73, by: 0.5 },
+  hfoulard: { m: "cou", bx: 0.5, by: 0.15, k: 1.3 },
+  hecharpe: { m: "cou", bx: 0.5, by: 0.15, k: 1.3 },
+  hcollier: { m: "cou", bx: 0.5, by: 0.15, k: 1.15 },
+  hnoeudcrane: { m: "cou", bx: 0.5, by: 0.35, k: 1.1 },
+  hchaine: { m: "cou", bx: 0.5, by: 0.25, k: 1.35 },
+  hnoeudaraignee: { m: "cou", bx: 0.5, by: 0.35, k: 0.85 },
+  pserrelapin: { m: "chapeau", bx: 0.5, by: 0.82, bw: 0.62, f: 0.28 },
+  ppaille: { m: "chapeau", bx: 0.5, by: 0.88, bw: 0.72, f: 0.45 },
+  pcoquille: { m: "chapeau", bx: 0.5, by: 0.93, bw: 0.92, f: 0.5 },
+  poreilles: { m: "chapeau", bx: 0.5, by: 0.7, bw: 0.75, f: 0.08, fw: 0.45, ety: 0.85 },
+  phautdeforme: { m: "chapeau", bx: 0.5, by: 0.92, bw: 0.6, f: 0.22 },
+  plunlapin: { m: "yeux", gx: 0.3, dx: 0.7, by: 0.65, e: 0.82 },
+  pluncarotte: { m: "yeux", gx: 0.27, dx: 0.73, by: 0.55, e: 0.82 },
+  pluncoquille: { m: "yeux", gx: 0.27, dx: 0.73, by: 0.6, e: 0.86 },
+  pluncoeurs: { m: "yeux", gx: 0.25, dx: 0.75, by: 0.5, e: 0.9 },
+  plunetoiles: { m: "yeux", gx: 0.25, dx: 0.75, by: 0.5, e: 0.86 },
+  pbandana: { m: "cou", bx: 0.5, by: 0.15, k: 1.25 },
+  pnoeudcloche: { m: "cou", bx: 0.5, by: 0.3, k: 0.9 },
+  pfleurs: { m: "cou", bx: 0.5, by: 0.3, k: 1.2 },
+  pecharpe: { m: "cou", bx: 0.5, by: 0.15, k: 1.25 },
+  pcollier: { m: "cou", bx: 0.5, by: 0.2, k: 1.15 },
 };
 // proportions (hauteur / largeur) des images portées
-const RATIO: Record<string, number> = { fleur: 350 / 328, noeud: 313 / 378, casquette: 502 / 728, bonnet: 383 / 321, hautdeforme: 312 / 375, sorciere: 342 / 374, couronne: 250 / 364, aureole: 450 / 640, monocle: 370 / 306, soleil: 192 / 517, coeurs: 197 / 505, papillon: 241 / 433, echarpe: 396 / 404, collier: 333 / 445, bonnetnoel: 305 / 461, bonnettricot: 345 / 345, serretete: 301 / 426, cacheoreilles: 222 / 520, lunettesnoel: 206 / 520, collierclochette: 227 / 422, colliernoeud: 255 / 371, echarpenoel: 291 / 384 };
+const RATIO: Record<string, number> = { fleur: 350 / 328, noeud: 313 / 378, casquette: 502 / 728, bonnet: 383 / 321, hautdeforme: 312 / 375, sorciere: 342 / 374, couronne: 250 / 364, aureole: 450 / 640, monocle: 370 / 306, soleil: 192 / 517, coeurs: 197 / 505, papillon: 241 / 433, echarpe: 396 / 404, collier: 333 / 445, bonnetnoel: 305 / 461, bonnettricot: 345 / 345, serretete: 301 / 426, cacheoreilles: 222 / 520, lunettesnoel: 206 / 520, collierclochette: 227 / 422, colliernoeud: 255 / 371, echarpenoel: 291 / 384, hsorciere: 381 / 520, hfantome: 402 / 520, hcitrouille: 394 / 520, hchauvesouris: 266 / 520, hchat: 463 / 520, hdiable: 453 / 520, hmomie: 434 / 520, hhautdeforme: 403 / 520, htoile: 453 / 520, hlune: 446 / 520, hroses: 360 / 520, hlunfantome: 253 / 520, hlunchauve: 173 / 520, hluncitrouille: 284 / 520, hlunflammes: 253 / 520, hlunetoiles: 245 / 520, hlunpixel: 136 / 520, hfoulard: 451 / 520, hecharpe: 469 / 520, hcollier: 487 / 520, hnoeudcrane: 341 / 520, hchaine: 411 / 520, hnoeudaraignee: 465 / 520, pserrelapin: 610 / 520, ppaille: 458 / 520, pcoquille: 598 / 520, poreilles: 591 / 520, phautdeforme: 488 / 520, plunlapin: 342 / 520, pluncarotte: 339 / 520, pluncoquille: 270 / 520, pluncoeurs: 199 / 520, plunetoiles: 251 / 520, pbandana: 515 / 520, pnoeudcloche: 450 / 520, pfleurs: 468 / 520, pecharpe: 558 / 520, pcollier: 366 / 520 };
 const DOSSIER: Record<Emplacement, string> = { tete: "tetes", yeux: "yeux", cou: "yeux" };
 // Le cou par rapport au crâne : hauteur du menton (en rayons sous le centre) et largeur du cou
 // (la bulle du chat est bien plus large que son cou, le casque du robot s'arrête au cou…).
@@ -145,7 +225,7 @@ function poseAccessoire(k: string, rep: Repere, espece: Espece) {
     const [gx, gy] = [(rep.oeilG[0] * TW) / 100, (rep.oeilG[1] * TH) / 100];
     const [dx, dy] = [(rep.oeilD[0] * TW) / 100, (rep.oeilD[1] * TH) / 100];
     const ecart = Math.hypot(dx - gx, dy - gy);
-    w = (ecart / (p.dx - p.gx)) * 1.05; h = w * (RATIO[k] || 1);
+    w = (ecart / (p.dx - p.gx)) * 1.05 * (p.e ?? 1); h = w * (RATIO[k] || 1);
     bx = (p.gx + p.dx) / 2; by = p.by;
     x = (gx + dx) / 2; y = (gy + dy) / 2;
     rot = (Math.atan2(dy - gy, dx - gx) * 180) / Math.PI;
