@@ -63,6 +63,14 @@ const TICKETS: Record<string, ModeleTicket> = {
     img: "/ticket/noel.webp", ratio: "1549 / 1015", zone: [10.975, 21.084, 78.115, 56.158], masque: "/ticket/zone-noel.png", numero: [76.6, 10.3, 14.6, 6.0], taille: "2.4cqw", encre: "#6b1420",
     fond: "radial-gradient(ellipse 80% 80% at 50% 45%, #fffdf8, #fbeedd 70%, #f3dcc4)", cadreDessus: true,
   },
+  halloween: {
+    img: "/ticket/halloween.webp", ratio: "1549 / 1015", zone: [11.62, 21.675, 76.436, 53.892], masque: "/ticket/zone-halloween.png", numero: [76.89, 10.64, 14.59, 6.4], taille: "2.4cqw", encre: "#4a1650",
+    fond: "radial-gradient(ellipse 80% 80% at 50% 45%, #fffaf2, #fde9d2 70%, #f5d3b0)", cadreDessus: true,
+  },
+  paques: {
+    img: "/ticket/paques.webp", ratio: "1549 / 1015", zone: [11.233, 20.985, 76.953, 55.468], masque: "/ticket/zone-paques.png", numero: [76.44, 9.85, 14.78, 6.5], taille: "2.4cqw", encre: "#5a2a6e",
+    fond: "radial-gradient(ellipse 80% 80% at 50% 45%, #fffafd, #fbeaf4 70%, #f0dcf0)", cadreDessus: true,
+  },
 };
 
 /** Couche argentée à gratter (canvas). onFini() quand assez de surface est grattée. */
@@ -229,7 +237,7 @@ export default function TicketAGratter() {
   }, [ticket]);
 
   const saison = useSaison();
-  const modele = TICKETS[saison?.saison?.cle === "noel" ? "noel" : "astral"];
+  const modele = TICKETS[saison?.saison?.cle || ""] || TICKETS.astral;
   const [zl, zt, zw, zh] = modele.zone;
   const [nl, nt, nw, nh] = modele.numero;
   const couleur = COULEURS[ticket?.prize.rarity || "commune"] || COULEURS.commune;
@@ -318,7 +326,7 @@ export default function TicketAGratter() {
               {/* cadre ajouré (Noël) : posé par-dessus la zone, il en cache les bords */}
               {modele.cadreDessus && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={modele.img} alt="Ticket de Noël" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" style={{ zIndex: 2 }} />
+                <img src={modele.img} alt="Ticket à gratter" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" style={{ zIndex: 2 }} />
               )}
             </div>
             <style>{`
