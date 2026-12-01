@@ -4,7 +4,7 @@ import CarteJeu, { type RecordJeu } from "@/components/arcade/CarteJeu";
 import Icone from "@/components/icones/Icone";
 import { jeuxArcade, jeuxQuotidiens } from "@/lib/jeux";
 
-export default function VitrineJeux({ records = {} }: { records?: Record<string, RecordJeu> }) {
+export default function VitrineJeux({ records = {}, avent = false }: { records?: Record<string, RecordJeu>; avent?: boolean }) {
   const arcade = jeuxArcade();
   const quotidiens = jeuxQuotidiens();
   return (
@@ -26,6 +26,17 @@ export default function VitrineJeux({ records = {} }: { records?: Record<string,
           </a>
         </nav>
       </header>
+
+      {avent && (
+        <a href="/jeux/avent" className="group mb-10 flex flex-wrap items-center gap-4 rounded-3xl border border-amber-300/40 bg-gradient-to-r from-[#3a0f2e] via-[#2a1250] to-[#132a4a] px-6 py-5 shadow-glow-sm transition hover:border-amber-300/80">
+          <span className="text-4xl" aria-hidden="true">🎄</span>
+          <span className="flex-1 min-w-[14rem]">
+            <span className="block text-xl md:text-2xl font-semibold text-ink">Le calendrier de l&apos;Avent est ouvert !</span>
+            <span className="block text-sm text-ink-soft">Une case par jour jusqu&apos;au 24 décembre, et son cadeau arrive sur ton profil Discord. Attention : une case oubliée reste fermée.</span>
+          </span>
+          <span className="rounded-full bg-amber-300/90 px-5 py-2.5 font-semibold text-[#2a1250] group-hover:bg-amber-200 transition-colors">Ouvrir la case du jour</span>
+        </a>
+      )}
 
       <section id="quotidien" aria-labelledby="titre-quotidien" className="scroll-mt-24 mb-14">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">

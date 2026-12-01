@@ -13,12 +13,23 @@ export const metadata: Metadata = {
 
 export const revalidate = 60;
 
+const BOT = (process.env.NEXT_PUBLIC_CYCYBOT_URL || "https://bot.cycylive.fr").replace(/\/+$/, "");
+// Le calendrier de l'Avent n'apparaît dans /jeux que lorsqu'il est publié et ouvert (1er → 24 décembre)
+async function aventOuvert(): Promise<boolean> {
+  try {
+    const r = await fetch(BOT + "/api/avent/statut", { next: { revalidate: 120 }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return false;
+    const d = await r.json();
+    return Boolean(d?.ouvert);
+  } catch { return false; }
+}
+
 export default async function JeuxPage() {
-  const records = await lireRecords().catch(() => ({}));
+  const [records, avent] = await Promise.all([lireRecords().catch(() => ({})), aventOuvert()]);
   return (
     <>
       <RedirectionAncre />
-      <VitrineJeux records={records} />
+      <VitrineJeux records={records} avent={avent} />
     </>
   );
 }

@@ -23,7 +23,7 @@ const NIVEAU: Record<Rarete, number> = { commune: 0, peu: 1, rare: 2, epique: 3,
 
 type Figurine = { id: string; nom: string; rarete: Rarete; rareteLabel: string; collection: string; image: string; description?: string; stock: number; distribues: number; numero?: number; numerotee?: boolean; edition?: string };
 type Collection = { id: string; nom: string; emoji: string; description: string; bonus: string; terminee: boolean; saison?: string };
-type Saison = { cle: string; nom: string; sousTitre: string; edition: string; debut: string; fin: string; machine: string; total: number; possedees: number; joursRestants: number };
+type Saison = { cle: string; nom: string; sousTitre: string; edition: string; debut: string; fin: string; machine: string; total: number; possedees: number; joursRestants: number; rattrapage?: boolean };
 type Resultat = { figurine: string; nom: string; rarete: Rarete; rareteLabel: string; collection: string; collectionNom: string; image: string; description?: string; stock: number; numero: number; nouvelle: boolean; label: string; bonus: { type: string; label: string }[]; garantie: boolean; given: string[] | null; special?: boolean; numerotee?: boolean; edition?: string; evenement?: string };
 type Etat = {
   disponible: boolean;
@@ -228,7 +228,7 @@ export default function CosmoCapsules() {
               <p className="text-sm text-[#efe6ff] drop-shadow">Chaque jour, une figurine de Noël que tu n&apos;as pas encore : jamais de doublon !</p>
               {saison ? (
                 <p className="mt-1 inline-block rounded-full bg-white/80 px-3 py-0.5 text-xs font-bold text-[#7a3a8a]">
-                  {saison.possedees} / {saison.total} figurines de Noël{saison.possedees < saison.total ? ` · encore ${saison.joursRestants} jour${saison.joursRestants > 1 ? "s" : ""}` : " · collection complète 🎉"}
+                  {saison.possedees} / {saison.total} figurines de Noël{saison.possedees < saison.total ? (saison.rattrapage ? ` · rattrapage : ta capsule du jour te donne une figurine qui te manque (encore ${saison.joursRestants} jour${saison.joursRestants > 1 ? "s" : ""})` : ` · encore ${saison.joursRestants} jour${saison.joursRestants > 1 ? "s" : ""}`) : " · collection complète 🎉"}
                 </p>
               ) : null}
             </div>
