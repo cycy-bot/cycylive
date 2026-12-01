@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Icone, { Pastille } from "@/components/icones/Icone";
 import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
+import { useSaison } from "@/lib/saison";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
 
 // Les coffres illustrés (public/coffres/<cle>-ferme|ouvert.webp, même cadrage 500 × 480, pieds alignés).
-// Chaque jour, 3 modèles différents sont tirés au sort (le même tirage pour tout le monde).
-type ModeleCoffre = { cle: string; nom: string; lueur: string; saison?: "noel" | "halloween" };
+// Chaque jour, 3 modèles différents sont tirés au sort (le même tirage pour tout le monde) ;
+// pendant Noël, Halloween et Pâques, ils sont tirés parmi les coffres de la saison.
+type ModeleCoffre = { cle: string; nom: string; lueur: string; saison?: "noel" | "halloween" | "paques" };
 export const COFFRES: ModeleCoffre[] = [
   { cle: "comete", nom: "Coffre de comète", lueur: "#ffcf6b" },
   { cle: "lune", nom: "Coffre de lune", lueur: "#8fd8ff" },
@@ -23,10 +25,29 @@ export const COFFRES: ModeleCoffre[] = [
   { cle: "planete", nom: "Coffre de la planète rouge", lueur: "#f87171" },
   { cle: "astronome", nom: "Coffre de l'astronome", lueur: "#e0e7ff" },
   { cle: "solaire", nom: "Coffre solaire", lueur: "#fde047" },
+  // Noël, Halloween et Pâques : à la place des coffres habituels pendant la saison (calendrier des saisons de CycyBot)
+  { cle: "perenoel", nom: "Coffre du père Noël", lueur: "#fcd34d", saison: "noel" },
+  { cle: "glace", nom: "Coffre de glace", lueur: "#93d8ff", saison: "noel" },
+  { cle: "houx", nom: "Coffre de houx", lueur: "#fde68a", saison: "noel" },
+  { cle: "painepices", nom: "Coffre en pain d'épices", lueur: "#fbbf24", saison: "noel" },
+  { cle: "cadeau", nom: "Coffre-cadeau étoilé", lueur: "#e879f9", saison: "noel" },
+  { cle: "rennes", nom: "Coffre des rennes", lueur: "#f5f3ff", saison: "noel" },
+  { cle: "citrouille", nom: "Coffre citrouille", lueur: "#fb923c", saison: "halloween" },
+  { cle: "vampire", nom: "Coffre du vampire", lueur: "#f87171", saison: "halloween" },
+  { cle: "fantome", nom: "Coffre fantôme", lueur: "#c4b5fd", saison: "halloween" },
+  { cle: "potion", nom: "Coffre à potions", lueur: "#a3e635", saison: "halloween" },
+  { cle: "crypte", nom: "Coffre de la crypte", lueur: "#c084fc", saison: "halloween" },
+  { cle: "chatnoir", nom: "Coffre du chat noir", lueur: "#e879f9", saison: "halloween" },
+  { cle: "lapin", nom: "Coffre du lapin", lueur: "#f9a8d4", saison: "paques" },
+  { cle: "chocolat", nom: "Coffre en chocolat", lueur: "#fbbf24", saison: "paques" },
+  { cle: "nid", nom: "Coffre du nid", lueur: "#93c5fd", saison: "paques" },
+  { cle: "printemps", nom: "Coffre du printemps", lueur: "#bef264", saison: "paques" },
+  { cle: "poussin", nom: "Coffre du poussin", lueur: "#d8b4fe", saison: "paques" },
+  { cle: "panier", nom: "Panier de Pâques", lueur: "#f0abfc", saison: "paques" },
 ];
 
 /** Les 3 coffres du jour (heure de Paris) : tirage mélangé avec la date comme graine. */
-export function coffresDuJour(d = new Date()): ModeleCoffre[] {
+export function coffresDuJour(d = new Date(), saison?: string | null): ModeleCoffre[] {
   const jour = d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   let g = 2166136261;
   for (const c of jour) g = Math.imul(g ^ c.charCodeAt(0), 16777619);
@@ -35,7 +56,8 @@ export function coffresDuJour(d = new Date()): ModeleCoffre[] {
     g = Math.imul(g ^ (g >>> 13), 3266489909);
     return ((g ^= g >>> 16) >>> 0) / 4294967296;
   };
-  const pool = COFFRES.filter((c) => !c.saison);
+  const deSaison = COFFRES.filter((c) => saison && c.saison === saison);
+  const pool = deSaison.length >= 3 ? deSaison : COFFRES.filter((c) => !c.saison);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(alea() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -196,6 +218,8 @@ function DecorSalle() {
 export default function CoffresScelles() {
   const compte = useCompteDiscord();
   const [partie, setPartie] = useState<Partie | null>(null);
+  const saison = useSaison();
+  const modeles = coffresDuJour(undefined, saison?.saison?.cle);
   const [charge, setCharge] = useState(false);
   const [erreur, setErreur] = useState("");
   const [copie, setCopie] = useState(false);
@@ -273,12 +297,12 @@ export default function CoffresScelles() {
         ) : (
           <div>
             <p ref={annonce} tabIndex={-1} className="text-center text-lg md:text-xl font-semibold text-ink mb-1 outline-none" aria-live="polite">
-              {texteEtape(partie, suspense)}
+              {texteEtape(partie, suspense, modeles)}
             </p>
-            <p className="text-center text-sm text-ink-soft mb-6 min-h-[1.25rem]">{sousTexte(partie, suspense)}</p>
+            <p className="text-center text-sm text-ink-soft mb-6 min-h-[1.25rem]">{sousTexte(partie, suspense, modeles)}</p>
 
             <div className="grid grid-cols-3 gap-2 sm:gap-5 max-w-2xl mx-auto">
-              {coffresDuJour().map((t, i) => {
+              {modeles.map((t, i) => {
                 const fin = partie.etape === "fin";
                 const ouvertParBot = partie.ouvert === i;
                 const ouvert = fin || ouvertParBot;
@@ -336,7 +360,7 @@ export default function CoffresScelles() {
                   disabled={charge}
                   className="rounded-full px-6 py-3 border border-violet/40 bg-violet/15 text-ink font-semibold hover:bg-violet/25 disabled:opacity-50"
                 >
-                  Je garde le {coffresDuJour()[partie.choix ?? 0].nom.toLowerCase()}
+                  Je garde le {minus(modeles[partie.choix ?? 0].nom)}
                 </button>
                 <button
                   type="button"
@@ -344,7 +368,7 @@ export default function CoffresScelles() {
                   disabled={charge}
                   className="rounded-full px-6 py-3 bg-violet text-ink font-semibold hover:bg-violet-light hover:shadow-glow disabled:opacity-50"
                 >
-                  Je change pour le {coffresDuJour()[autre(partie) ?? 0].nom.toLowerCase()}
+                  Je change pour le {minus(modeles[autre(partie) ?? 0].nom)}
                 </button>
               </div>
             )}
@@ -418,20 +442,22 @@ function autre(p: Partie): number | null {
   return [0, 1, 2].find((x) => x !== p.choix && x !== p.ouvert) ?? null;
 }
 
-function texteEtape(p: Partie, suspense: number | null): string {
+const minus = (n: string) => n.charAt(0).toLowerCase() + n.slice(1);
+
+function texteEtape(p: Partie, suspense: number | null, modeles: ModeleCoffre[]): string {
   if (p.etape === "choix") return suspense != null ? "CycyBot s'approche des coffres…" : "Un de ces coffres cache le gros lot. Lequel choisis-tu ?";
-  if (p.etape === "decision") return suspense != null ? "Le coffre s'ouvre…" : `CycyBot ouvre le ${coffresDuJour()[p.ouvert ?? 0].nom.toLowerCase()} : ${p.contenuOuvert?.label}.`;
+  if (p.etape === "decision") return suspense != null ? "Le coffre s'ouvre…" : `CycyBot ouvre le ${minus(modeles[p.ouvert ?? 0].nom)} : ${p.contenuOuvert?.label}.`;
   if (p.gain?.tier === "gros") return p.gain.rarity === "mythique" ? "LE TRÉSOR DE CYCY !!!" : "Gros lot ! Bien joué !";
   return p.gain?.tier === "moyen" ? "Un joli lot moyen !" : "Un petit lot, c'est toujours ça !";
 }
 
-function sousTexte(p: Partie, suspense: number | null): string {
+function sousTexte(p: Partie, suspense: number | null, modeles: ModeleCoffre[]): string {
   if (suspense != null) return "";
   if (p.etape === "choix") return "Prends ton temps : tu pourras encore changer d'avis.";
   if (p.etape === "decision") return "Ce coffre ne cachait pas le gros lot. Tu gardes ton coffre, ou tu tentes l'autre ?";
   const gros = p.coffres?.findIndex((c) => c.tier === "gros") ?? -1;
   if (p.gain?.tier === "gros") return p.change ? "Changer de coffre t'a porté chance." : "Ton instinct ne t'a pas trompé·e.";
-  return gros >= 0 ? `Le gros lot était dans le ${coffresDuJour()[gros].nom.toLowerCase()}. Retente ta chance demain !` : "";
+  return gros >= 0 ? `Le gros lot était dans le ${minus(modeles[gros].nom)}. Retente ta chance demain !` : "";
 }
 
 function Resultat({ partie, copie, setCopie, rejouer, charge }: { partie: Partie; copie: boolean; setCopie: (v: boolean) => void; rejouer: () => void; charge: boolean }) {
