@@ -18,7 +18,7 @@ export function useVisuels(): (chemin: string) => string {
     const f = () => maj((n) => n + 1);
     abonnes.add(f);
     charge ||= fetch(`${BOT}/api/visuels`, { signal: AbortSignal.timeout(6000) })
-      .then((r) => (r.ok ? r.json() : {}))
+      .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : ({} as Record<string, string>)))
       .then((d) => {
         if (d && typeof d === "object" && Object.keys(d).length) { carte = d; abonnes.forEach((g) => g()); }
       })
