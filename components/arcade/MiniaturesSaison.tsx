@@ -5,6 +5,7 @@
 // puis redeviennent astraux. Les Cosmo-Capsules ne montrent jamais de figurine (pas de spoiler).
 import { useSaison } from "@/lib/saison";
 import { useVisuels, visuel as V } from "@/lib/visuels";
+import { poseAccessoireImage } from "@/components/arcade/Creature";
 
 type Theme = "astral" | "noel" | "halloween" | "paques";
 function useTheme(): Theme {
@@ -191,6 +192,47 @@ export function CapsulesSaison({ accent }: { accent: string }) {
         <image key={i} href={V(boule(b))} x={x - t / 2} y={y - t / 2} width={t} height={t} />
       ))}
       {[[182, 34, 1], [300, 40, 0.8], [300, 182, 0.7], [186, 120, 0.6]].map(([x, y, s], i) => etoile(x, y, s, "#ffe7a8", i))}
+    </>
+  );
+}
+
+// ── Compagnon : l'habitat de la fête, et les compagnons qui portent ses accessoires ──
+type Pose = { espece: "alien" | "chat" | "dragon"; humeur: string; x: number; y: number; w: number; h: number };
+const COMPAGNONS: Pose[] = [
+  { espece: "chat", humeur: "normal", x: 10, y: 78, w: 100, h: 96 },
+  { espece: "alien", humeur: "content", x: 100, y: 40, w: 125, h: 120 },
+  { espece: "dragon", humeur: "content", x: 208, y: 76, w: 104, h: 100 },
+];
+// par thème : l'habitat et la tenue de chaque compagnon (cou, yeux, tête), dans l'ordre de COMPAGNONS
+const HABITATS: Record<Theme, { fond: string; tenues: string[][] }> = {
+  astral: { fond: "/compagnon/habitats/nebuleuse.webp", tenues: [[], [], []] },
+  noel: { fond: "/compagnon/habitats/noel-rose.webp", tenues: [["echarpenoel", "bonnettricot"], ["bonnetnoel"], ["collierclochette", "serretete"]] },
+  halloween: { fond: "/compagnon/habitats/nebuleuse.webp", tenues: [[], [], []] },
+  paques: { fond: "/compagnon/habitats/nebuleuse.webp", tenues: [[], [], []] },
+};
+
+export function CompagnonSaison({ accent }: { accent: string }) {
+  const th = useTheme();
+  const hb = HABITATS[th];
+  return (
+    <>
+      <image href={V(hb.fond)} x="0" y="-20" width="320" height="213" preserveAspectRatio="xMidYMid slice" opacity="0.9" />
+      {<image href="/compagnon/decos/nuage.webp" x="104" y="140" width="112" height="52" />}
+      {COMPAGNONS.map((c, i) => (
+        <g key={c.espece}>
+          <image href={`/compagnon/${c.espece}-b-${c.humeur}.webp`} x={c.x} y={c.y} width={c.w} height={c.h} />
+          {hb.tenues[i].map((k) => {
+            const q = poseAccessoireImage(k, c.espece, 1, c.humeur);
+            if (!q) return null;
+            const sx = c.w / 460, sy = c.h / 440;
+            const ox = c.x + (q.x + q.bx * q.w) * sx, oy = c.y + (q.y + q.by * q.h) * sy;
+            return <image key={k} href={q.src} x={c.x + q.x * sx} y={c.y + q.y * sy} width={q.w * sx} height={q.h * sy} preserveAspectRatio="none" transform={q.rot ? `rotate(${q.rot.toFixed(1)} ${ox} ${oy})` : undefined} />;
+          })}
+        </g>
+      ))}
+      {[[232, 40, 1], [86, 46, 0.8], [160, 24, 0.7]].map(([x, y, s2], i) => (
+        <path key={i} transform={`translate(${x} ${y}) scale(${s2})`} d="M0 6 C-10 -4 -18 4 -10 12 L0 20 L10 12 C18 4 10 -4 0 6 Z" fill={i ? accent : "#ff7ad9"} />
+      ))}
     </>
   );
 }

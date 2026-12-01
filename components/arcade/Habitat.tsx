@@ -37,6 +37,11 @@ export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche
   { key: "glace", nom: "Refuge des glaces", rayon: "fond", prix: 85 },
   { key: "soleil", nom: "Refuge doré", rayon: "fond", prix: 85 },
   { key: "sakura", nom: "Jardin sakura", rayon: "fond", prix: 95 },
+  // Ambiances de Noël (édition limitée, en boutique pendant décembre) — la première est offerte
+  { key: "noelrose", nom: "Cocon des neiges", rayon: "fond", prix: 0, limite: "noel" },
+  { key: "noelgivre", nom: "Palais de givre", rayon: "fond", prix: 110, limite: "noel" },
+  { key: "noelrouge", nom: "Salon de Noël", rayon: "fond", prix: 110, limite: "noel" },
+  { key: "noelsapin", nom: "Refuge des sapins", rayon: "fond", prix: 110, limite: "noel" },
   { key: "guirlande", nom: "Guirlande d'étoiles", rayon: "plafond", cote: "droite", prix: 35 },
   { key: "mobile", nom: "Mobile de planètes", rayon: "plafond", cote: "gauche", prix: 50 },
   { key: "lune", nom: "Lampe lune", rayon: "plafond", cote: "droite", prix: 60 },
@@ -88,7 +93,7 @@ export function migrerHabitat(brut: Record<string, unknown>, possedes: string[])
 }
 
 // Ambiance → image de la pièce ; les variantes de couleur reprennent la vue des fenêtres de leur pièce d'origine (teintée)
-const AMBIANCE: Record<string, string> = { nebuleuse: "nebuleuse", ocean: "lune", couchant: "mars", aurore: "aurore", bonbon: "bonbon", menthe: "menthe", amethyste: "amethyste", glace: "glace", soleil: "soleil", sakura: "sakura" };
+const AMBIANCE: Record<string, string> = { nebuleuse: "nebuleuse", ocean: "lune", couchant: "mars", aurore: "aurore", bonbon: "bonbon", menthe: "menthe", amethyste: "amethyste", glace: "glace", soleil: "soleil", sakura: "sakura", noelrose: "noel-rose", noelgivre: "noel-givre", noelrouge: "noel-rouge", noelsapin: "noel-sapin" };
 const VARIANTE: Record<string, { base: string; teinte: number }> = { bonbon: { base: "nebuleuse", teinte: 48 }, menthe: { base: "nebuleuse", teinte: -128 }, amethyste: { base: "lune", teinte: 55 }, glace: { base: "mars", teinte: 180 }, soleil: { base: "mars", teinte: 22 }, sakura: { base: "aurore", teinte: 140 } };
 const img = (k: string) => `url(/compagnon/habitats/${AMBIANCE[k]}.webp)`;
 

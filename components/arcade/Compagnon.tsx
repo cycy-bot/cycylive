@@ -464,7 +464,7 @@ export default function Compagnon() {
     setEtat((x) => (x.decos.includes(k) || (x.bonbons || 0) < d.prix ? x : { ...x, bonbons: x.bonbons - d.prix, decos: [...x.decos, k], habitat: (() => { const h: Habitat = { ...x.habitat }; const em = placeLibre(h, k); if (em) h[em] = k; return h; })() }));
     effet("maison", "coeur");
     sauter();
-    dire(`Ouaaah, ${d.nom.toLowerCase()} ! Ma chambre est trop belle 💜`);
+    dire(d.prix === 0 ? `Un cadeau de Noël : ${d.nom.toLowerCase()} ! Ma chambre est trop belle 💜` : `Ouaaah, ${d.nom.toLowerCase()} ! Ma chambre est trop belle 💜`);
   };
   /** Installe un objet à un emplacement (gauche / droite…), le range s'il y est déjà. L'objet déjà posé à cet
    *  endroit est rangé ; un objet ne peut être qu'à un seul endroit à la fois. */
@@ -864,7 +864,7 @@ export default function Compagnon() {
                       </button>
                     ) : (
                       <button type="button" onClick={() => acheterDeco(d.key)} disabled={!assez} className="mt-1 w-full rounded-full px-2 py-1.5 text-xs font-semibold bg-pink-400/20 border border-pink-300/40 text-ink hover:bg-pink-400/30 disabled:opacity-40">
-                        <Icone nom="bonbon" className="w-4 h-4 mr-1 text-pink-300" />{d.prix}
+                        {d.prix === 0 ? "Gratuit 🎁" : <><Icone nom="bonbon" className="w-4 h-4 mr-1 text-pink-300" />{d.prix}</>}
                       </button>
                     )}
                   </div>

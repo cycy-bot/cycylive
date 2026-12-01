@@ -1,7 +1,7 @@
 // Miniatures illustrées des jeux (SVG, aucune image à charger).
 // Une petite scène par jeu, dans les couleurs de sa fiche (lib/jeux.ts).
 import { jeuParId } from "@/lib/jeux";
-import { GratterSaison, CoffresSaison, GrappinSaison, CapsulesSaison } from "@/components/arcade/MiniaturesSaison";
+import { GratterSaison, CoffresSaison, GrappinSaison, CapsulesSaison, CompagnonSaison } from "@/components/arcade/MiniaturesSaison";
 
 type Props = { id: string; className?: string; anime?: boolean };
 
@@ -302,22 +302,6 @@ function CycyWord({ accent }: { accent: string }) {
   );
 }
 
-function Compagnon({ accent }: { accent: string }) {
-  // Les nouveaux compagnons illustrés dans leur Cocon nébuleux
-  return (
-    <>
-      <image href="/compagnon/habitats/nebuleuse.webp" x="0" y="-20" width="320" height="213" preserveAspectRatio="xMidYMid slice" opacity="0.9" />
-      <image href="/compagnon/decos/nuage.webp" x="104" y="140" width="112" height="52" />
-      <image href="/compagnon/alien-b-content.webp" x="100" y="40" width="125" height="120" />
-      <image href="/compagnon/chat-b-normal.webp" x="10" y="78" width="100" height="96" />
-      <image href="/compagnon/dragon-b-content.webp" x="208" y="76" width="104" height="100" />
-      {[[232, 40, 1], [86, 46, 0.8], [160, 24, 0.7]].map(([x, y, s2], i) => (
-        <path key={i} transform={`translate(${x} ${y}) scale(${s2})`} d="M0 6 C-10 -4 -18 4 -10 12 L0 20 L10 12 C18 4 10 -4 0 6 Z" fill={i ? accent : "#ff7ad9"} />
-      ))}
-    </>
-  );
-}
-
 function Flipper({ k, accent }: { k: string; accent: string }) {
   // Une table de flipper vue en perspective : voûte néon, planètes-bumpers, trou noir, flippers dorés
   // et la bille chromée lancée avec sa traînée.
@@ -398,7 +382,7 @@ export default function MiniatureJeu({ id, className = "", anime = false }: Prop
         {id === "starcatcher" && <StarCatcher accent={accent} />}
         {id === "cycyword" && <CycyWord accent={accent} />}
         {id === "gratter" && <GratterSaison k={k} accent={accent} />}
-        {id === "compagnon" && <Compagnon accent={accent} />}
+        {id === "compagnon" && <CompagnonSaison accent={accent} />}
         {id === "coffres" && <CoffresSaison k={k} />}
         {id === "grappin" && <GrappinSaison accent={accent} />}
         {id === "flipper" && <Flipper k={k} accent={accent} />}

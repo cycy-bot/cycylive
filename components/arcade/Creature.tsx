@@ -115,7 +115,8 @@ const DOSSIER: Record<Emplacement, string> = { tete: "tetes", yeux: "yeux", cou:
 const COU: Record<string, { v: number; l: number }> = { chat: { v: 0.55, l: 0.8 }, alien: { v: 0.92, l: 0.78 }, dragon: { v: 0.95, l: 0.8 }, poulpe: { v: 0.9, l: 0.78 }, robot: { v: 1.0, l: 0.85 } };
 const TW = 460, TH = 440; // toile des images
 
-function Accessoire({ k, rep, espece }: { k: string; rep: Repere; espece: Espece }) {
+/** Position d'un accessoire sur une image (px de la toile 460 × 440) : coin haut-gauche, taille, point d'appui et rotation. */
+function poseAccessoire(k: string, rep: Repere, espece: Espece) {
   const a = ACCESSOIRES.find((x) => x.key === k);
   const p = PLACE[k];
   if (!a || !p) return null;
@@ -154,12 +155,25 @@ function Accessoire({ k, rep, espece }: { k: string; rep: Repere; espece: Espece
     w = ecart * p.k; h = w * (RATIO[k] || 1);
     bx = p.bx; by = p.by;
   }
+  return { src: `/compagnon/${DOSSIER[a.emplacement]}/${k}.webp`, x: x - bx * w, y: y - by * h, w, h, bx, by, rot };
+}
+
+/** Pour les miniatures (SVG) : la pose d'un accessoire sur un compagnon (espèce, âge, humeur). */
+export function poseAccessoireImage(k: string, espece: Espece, stade: 0 | 1 | 2, humeur: string) {
+  const R0 = R[`${espece}-${stade === 2 ? "a" : "b"}`];
+  const rep = R0?.[humeur] || R0?.normal;
+  return rep ? poseAccessoire(k, rep, espece) : null;
+}
+
+function Accessoire({ k, rep, espece }: { k: string; rep: Repere; espece: Espece }) {
+  const q = poseAccessoire(k, rep, espece);
+  if (!q) return null;
   const style: CSSProperties = {
-    position: "absolute", left: `${((x - bx * w) / TW) * 100}%`, top: `${((y - by * h) / TH) * 100}%`, width: `${(w / TW) * 100}%`, height: `${(h / TH) * 100}%`, pointerEvents: "none",
-    transform: rot ? `rotate(${rot.toFixed(1)}deg)` : undefined, transformOrigin: `${bx * 100}% ${by * 100}%`,
+    position: "absolute", left: `${(q.x / TW) * 100}%`, top: `${(q.y / TH) * 100}%`, width: `${(q.w / TW) * 100}%`, height: `${(q.h / TH) * 100}%`, pointerEvents: "none",
+    transform: q.rot ? `rotate(${q.rot.toFixed(1)}deg)` : undefined, transformOrigin: `${q.bx * 100}% ${q.by * 100}%`,
   };
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`/compagnon/${DOSSIER[a.emplacement]}/${k}.webp`} alt="" draggable={false} style={style} className={k === "aureole" ? "cr-aureole" : undefined} />;
+  return <img src={q.src} alt="" draggable={false} style={style} className={k === "aureole" ? "cr-aureole" : undefined} />;
 }
 
 /** Aperçu d'un accessoire pour la boutique (illustration dédiée). */
