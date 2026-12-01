@@ -5,7 +5,7 @@ import Icone, { Pastille } from "@/components/icones/Icone";
 import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
 import { useSaison } from "@/lib/saison";
-import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
+import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord, BotInjoignable } from "@/components/arcade/compteDiscord";
 
 // Les coffres illustrés (public/coffres/<cle>-ferme|ouvert.webp, même cadrage 500 × 480, pieds alignés).
 // Chaque jour, 3 modèles différents sont tirés au sort (le même tirage pour tout le monde) ;
@@ -223,6 +223,17 @@ export default function CoffresScelles() {
     }
   }, []);
 
+  // Retour sur la page : la partie du jour déjà commencée reprend là où elle s'était arrêtée
+  useEffect(() => {
+    if (!compte.joueur || partie) return;
+    let fini = false;
+    fetch(`${BOT}/api/coffres`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session: sessionDiscord(), action: "apercu" }), signal: AbortSignal.timeout(10000) })
+      .then((r) => r.json())
+      .then((d) => { if (!fini && d?.ok && !d.aucun && d.etape) setPartie(d as Partie); })
+      .catch(() => {});
+    return () => { fini = true; };
+  }, [compte.joueur]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (partie) annonce.current?.focus();
   }, [partie?.etape]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -265,6 +276,8 @@ export default function CoffresScelles() {
                   <BandeauDiscord compte={compte} />
                 </div>
               </>
+            ) : compte.pret && compte.injoignable ? (
+              <BotInjoignable reessayer={compte.reessayer} />
             ) : compte.pret ? (
               <BoutonDiscord erreur={compte.erreur} texte="Une partie par jour et par compte Discord : ton trésor arrive directement sur ton profil, sans code à copier." />
             ) : (

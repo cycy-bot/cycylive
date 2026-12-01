@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Icone, { Pastille } from "@/components/icones/Icone";
 import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
-import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
+import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord, BotInjoignable } from "@/components/arcade/compteDiscord";
 
 // ============================================================
 // TICKET À GRATTER — un ticket gratuit par jour (illustration : public/ticket/ticket.webp)
@@ -193,6 +193,23 @@ export default function TicketAGratter() {
     }
   }, [compte.oublier]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Retour sur la page : le ticket du jour déjà imprimé (gratté ou non) s'affiche tout seul
+  useEffect(() => {
+    if (!compte.joueur || ticket) return;
+    let fini = false;
+    fetch(`${BOT}/api/scratch`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "apercu", appareil: idAppareil(), session: sessionDiscord() }), signal: AbortSignal.timeout(10000) })
+      .then((r) => r.json())
+      .then((d) => {
+        if (fini || !d?.ok || d.aucun || !d.code) return;
+        setTicket(d);
+        const deja = lire(CLE_GRATTE) === d.code;
+        setRevele(deja);
+        setCouche(!deja);
+      })
+      .catch(() => {});
+    return () => { fini = true; };
+  }, [compte.joueur]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const finir = useCallback(() => {
     setRevele(true);
     setTimeout(() => setCouche(false), 750);
@@ -227,6 +244,8 @@ export default function TicketAGratter() {
                   <BandeauDiscord compte={compte} />
                 </div>
               </>
+            ) : compte.pret && compte.injoignable ? (
+              <BotInjoignable reessayer={compte.reessayer} />
             ) : compte.pret ? (
               <BoutonDiscord erreur={compte.erreur} texte="Un ticket par jour et par compte Discord : ton gain arrive directement sur ton profil, sans code à copier." />
             ) : (

@@ -48,6 +48,8 @@ export function useCompteDiscord() {
   const [joueur, setJoueur] = useState<Joueur | null>(null);
   const [pret, setPret] = useState(false);
   const [erreur, setErreur] = useState("");
+  // CycyBot ne répond pas (redémarrage…) : la page propose de réessayer au lieu de rester vide
+  const [injoignable, setInjoignable] = useState(false);
 
   const verifier = useCallback(async () => {
     const session = sessionDiscord();
@@ -56,15 +58,17 @@ export function useCompteDiscord() {
       setPret(true);
       return;
     }
+    setPret(false);
+    setInjoignable(false);
     try {
-      const r = await fetch(`${BOT}/api/jeux/moi`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
+      const r = await fetch(`${BOT}/api/jeux/moi`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }), signal: AbortSignal.timeout(10000) });
       const d = await r.json().catch(() => ({}));
       if (r.ok && d.ok) {
         setJoueur(d.joueur || null);
         if (!d.joueur) ecrire("");
-      }
+      } else setInjoignable(true);
     } catch {
-      /* CycyBot injoignable : on réessaiera à la partie */
+      setInjoignable(true);
     }
     setPret(true);
   }, []);
@@ -98,7 +102,7 @@ export function useCompteDiscord() {
     setJoueur(null);
   }, []);
 
-  return { joueur, pret, erreur, deconnecter, oublier };
+  return { joueur, pret, erreur, injoignable, reessayer: verifier, deconnecter, oublier };
 }
 
 /** Bandeau « Connecté en tant que … » ou bouton de connexion. */
@@ -140,6 +144,18 @@ export function BoutonDiscord({ texte, erreur }: { texte?: string; erreur?: stri
         et ton avatar.
       </p>
       {erreur && <p className="text-sm text-red-300 mt-3">{erreur}</p>}
+    </div>
+  );
+}
+
+/** CycyBot ne répond pas : message et bouton pour réessayer (la partie du jour n'est pas perdue). */
+export function BotInjoignable({ reessayer }: { reessayer: () => void }) {
+  return (
+    <div className="text-center">
+      <p className="text-ink-soft mb-3">CycyBot ne répond pas pour le moment. Ta partie du jour n&apos;est pas perdue.</p>
+      <button type="button" onClick={reessayer} className="rounded-full px-6 py-2.5 bg-violet text-ink font-semibold hover:bg-violet-light hover:shadow-glow transition-all">
+        Réessayer
+      </button>
     </div>
   );
 }
