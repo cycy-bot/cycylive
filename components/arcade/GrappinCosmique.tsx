@@ -69,12 +69,14 @@ const PELUCHES_HALLOWEEN = [
 // Les peluches de Pâques (public/grappin/peluches/paq-*.webp), pendant Pâques
 const PELUCHES_PAQUES = [
   "lapin-carotte", "poussin-oeuf", "lapin-clin-oeil", "agneau-oeuf", "lapin-brun", "canard-chapeau", "panier-oeufs", "lapin-grosse-carotte", "oeuf-fleuri",
-  "poussin-oreilles", "lapin-dos", "carotte", "lapin-violet", "lapin-chocolat", "lapin-chapeau", "lapin-gris", "lapin-tasse", "agneau-dodo", "oeuf-chocolat",
+  "poussin-oreilles", "carotte", "lapin-violet", "lapin-chocolat", "lapin-chapeau", "lapin-gris", "lapin-tasse", "agneau-dodo", "oeuf-chocolat",
   "pingouin-lapin", "bocal-bonbons", "oeuf-noeud", "chiot-oeuf", "panier-carottes", "chat-oeuf", "lapin-lunettes",
+  "lapin-couronne", "poussin-chapeau", "agneau-clochette", "chiot-oreilles", "chat-tigre", "tulipe", "cupcake-lapin", "cadeau-vichy", "lapin-dodo", "biscuit-lapin",
+  "lapin-capuche", "chat-cape", "lapin-cacao", "chaton-oeuf-chocolat", "chat-noir-coquille", "herisson", "chat-lilas", "oeuf-etoile", "macarons", "montgolfiere",
 ].map((n) => `paq-${n}`);
 // Tailles : grosses peluches (animaux), moyennes (lunes, planètes, nuages…), petites (orbes, cœurs, breloques)
 const MOYENNES = new Set([
-  ...["panier-oeufs", "oeuf-fleuri", "carotte", "oeuf-chocolat", "oeuf-noeud", "panier-carottes", "bocal-bonbons"].map((n) => `paq-${n}`),
+  ...["panier-oeufs", "oeuf-fleuri", "carotte", "oeuf-chocolat", "oeuf-noeud", "panier-carottes", "bocal-bonbons", "tulipe", "cupcake-lapin", "cadeau-vichy", "biscuit-lapin", "oeuf-etoile", "macarons", "montgolfiere"].map((n) => `paq-${n}`),
   ...["chaudron-grimoire", "chaudron-potion", "citrouille-ailee", "citrouille-sorciere", "cercueil", "bougie-crane"].map((n) => `hal-${n}`),
   ...["sapin", "cadeau-rieur", "etoile-bonnet", "chaussette", "boule-neige", "lune-noel", "chocolat-chaud", "lanterne", "pain-epices", "maison-pain-epices", "boule-renne", "traineau", "hotte",
     "lanterne-doree", "livres", "cacao", "paquet-cadeau", "cheval-bascule", "casse-noisette", "couronne", "sapin-neige", "train", "bougie", "bonhomme-chaussette"].map((n) => `noel-${n}`),"lune", "chat-sorcier", "nuage-rose", "arc-en-ciel", "comete", "lune-bonnet", "lune-cristal", "etoile", "etoile-rose", "etoile-mer", "planete", "planete-donut", "poulpe", "fusee", "sac", "mouton", "escargot", "tortue"]);
