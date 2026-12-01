@@ -152,12 +152,12 @@ const PLACE: Record<string, Place> = {
   hfantome: { m: "chapeau", bx: 0.5, by: 0.94, bw: 0.8, f: 0.5 },
   hcitrouille: { m: "chapeau", bx: 0.5, by: 0.92, bw: 0.74, f: 0.56 },
   hchauvesouris: { m: "chapeau", bx: 0.5, by: 0.55, bw: 0.62, f: 0.05, fw: 0.5, ety: 0.95 },
-  hchat: { m: "chapeau", bx: 0.5, by: 0.95, bw: 0.82, f: 0.62 },
+  hchat: { m: "chapeau", bx: 0.5, by: 0.95, bw: 0.95, f: 0.72 },
   hdiable: { m: "chapeau", bx: 0.5, by: 0.42, bw: 0.85, f: 0.05, fw: 0.45, ety: 0.62 },
   hmomie: { m: "chapeau", bx: 0.5, by: 0.78, bw: 0.85, f: 0.45 },
   hhautdeforme: { m: "chapeau", bx: 0.5, by: 0.85, bw: 0.6, f: 0.15 },
   htoile: { m: "chapeau", bx: 0.5, by: 0.45, bw: 0.9, f: 0.05, fw: 0.5, ety: 0.75 },
-  hlune: { m: "chapeau", bx: 0.5, by: 0.95, bw: 0.84, f: 0.62 },
+  hlune: { m: "chapeau", bx: 0.47, by: 0.95, bw: 0.95, f: 0.72 },
   hroses: { m: "chapeau", bx: 0.5, by: 0.85, bw: 0.9, f: 0.2 },
   hlunfantome: { m: "yeux", gx: 0.25, dx: 0.75, by: 0.42 },
   hlunchauve: { m: "yeux", gx: 0.37, dx: 0.63, by: 0.52, e: 0.78 },
@@ -171,11 +171,11 @@ const PLACE: Record<string, Place> = {
   hnoeudcrane: { m: "cou", bx: 0.5, by: 0.35, k: 1.1 },
   hchaine: { m: "cou", bx: 0.5, by: 0.25, k: 1.35 },
   hnoeudaraignee: { m: "cou", bx: 0.5, by: 0.35, k: 0.85 },
-  pserrelapin: { m: "chapeau", bx: 0.5, by: 0.82, bw: 0.62, f: 0.28 },
-  ppaille: { m: "chapeau", bx: 0.5, by: 0.88, bw: 0.72, f: 0.45 },
-  pcoquille: { m: "chapeau", bx: 0.5, by: 0.93, bw: 0.92, f: 0.5 },
+  pserrelapin: { m: "chapeau", bx: 0.55, by: 0.82, bw: 0.78, f: 0.38 },
+  ppaille: { m: "chapeau", bx: 0.5, by: 0.85, bw: 0.86, f: 0.38 },
+  pcoquille: { m: "chapeau", bx: 0.5, by: 0.93, bw: 0.95, f: 0.6 },
   poreilles: { m: "chapeau", bx: 0.5, by: 0.7, bw: 0.75, f: 0.08, fw: 0.45, ety: 0.85 },
-  phautdeforme: { m: "chapeau", bx: 0.5, by: 0.92, bw: 0.6, f: 0.22 },
+  phautdeforme: { m: "chapeau", bx: 0.5, by: 0.92, bw: 0.78, f: 0.22 },
   plunlapin: { m: "yeux", gx: 0.3, dx: 0.7, by: 0.65, e: 0.82 },
   pluncarotte: { m: "yeux", gx: 0.27, dx: 0.73, by: 0.55, e: 0.82 },
   pluncoquille: { m: "yeux", gx: 0.27, dx: 0.73, by: 0.6, e: 0.86 },
@@ -188,7 +188,7 @@ const PLACE: Record<string, Place> = {
   pcollier: { m: "cou", bx: 0.5, by: 0.2, k: 1.15 },
 };
 // proportions (hauteur / largeur) des images portées
-const RATIO: Record<string, number> = { fleur: 350 / 328, noeud: 313 / 378, casquette: 502 / 728, bonnet: 383 / 321, hautdeforme: 312 / 375, sorciere: 342 / 374, couronne: 250 / 364, aureole: 450 / 640, monocle: 370 / 306, soleil: 192 / 517, coeurs: 197 / 505, papillon: 241 / 433, echarpe: 396 / 404, collier: 333 / 445, bonnetnoel: 305 / 461, bonnettricot: 345 / 345, serretete: 301 / 426, cacheoreilles: 222 / 520, lunettesnoel: 206 / 520, collierclochette: 227 / 422, colliernoeud: 255 / 371, echarpenoel: 291 / 384, hsorciere: 381 / 520, hfantome: 402 / 520, hcitrouille: 394 / 520, hchauvesouris: 266 / 520, hchat: 463 / 520, hdiable: 453 / 520, hmomie: 434 / 520, hhautdeforme: 403 / 520, htoile: 453 / 520, hlune: 446 / 520, hroses: 360 / 520, hlunfantome: 253 / 520, hlunchauve: 173 / 520, hluncitrouille: 284 / 520, hlunflammes: 253 / 520, hlunetoiles: 245 / 520, hlunpixel: 136 / 520, hfoulard: 451 / 520, hecharpe: 469 / 520, hcollier: 487 / 520, hnoeudcrane: 341 / 520, hchaine: 411 / 520, hnoeudaraignee: 465 / 520, pserrelapin: 610 / 520, ppaille: 458 / 520, pcoquille: 598 / 520, poreilles: 591 / 520, phautdeforme: 488 / 520, plunlapin: 342 / 520, pluncarotte: 339 / 520, pluncoquille: 270 / 520, pluncoeurs: 199 / 520, plunetoiles: 251 / 520, pbandana: 515 / 520, pnoeudcloche: 450 / 520, pfleurs: 468 / 520, pecharpe: 558 / 520, pcollier: 366 / 520 };
+const RATIO: Record<string, number> = { fleur: 350 / 328, noeud: 313 / 378, casquette: 502 / 728, bonnet: 383 / 321, hautdeforme: 312 / 375, sorciere: 342 / 374, couronne: 250 / 364, aureole: 450 / 640, monocle: 370 / 306, soleil: 192 / 517, coeurs: 197 / 505, papillon: 241 / 433, echarpe: 396 / 404, collier: 333 / 445, bonnetnoel: 305 / 461, bonnettricot: 345 / 345, serretete: 301 / 426, cacheoreilles: 222 / 520, lunettesnoel: 206 / 520, collierclochette: 227 / 422, colliernoeud: 255 / 371, echarpenoel: 291 / 384, hsorciere: 237 / 351, hfantome: 222 / 302, hcitrouille: 237 / 328, hchauvesouris: 192 / 359, hchat: 232 / 263, hdiable: 229 / 234, hmomie: 239 / 265, hhautdeforme: 223 / 294, htoile: 204 / 240, hlune: 222 / 263, hroses: 190 / 278, hlunfantome: 124 / 259, hlunchauve: 107 / 318, hluncitrouille: 132 / 255, hlunflammes: 126 / 247, hlunetoiles: 117 / 245, hlunpixel: 65 / 266, hfoulard: 212 / 274, hecharpe: 217 / 249, hcollier: 198 / 227, hnoeudcrane: 197 / 304, hchaine: 205 / 260, hnoeudaraignee: 202 / 246, pserrelapin: 383 / 313, ppaille: 258 / 314, pcoquille: 254 / 255, poreilles: 308 / 276, phautdeforme: 262 / 299, plunlapin: 205 / 305, pluncarotte: 165 / 250, pluncoquille: 159 / 298, pluncoeurs: 118 / 304, plunetoiles: 140 / 290, pbandana: 335 / 266, pnoeudcloche: 291 / 329, pfleurs: 271 / 289, pecharpe: 309 / 301, pcollier: 201 / 298};
 const DOSSIER: Record<Emplacement, string> = { tete: "tetes", yeux: "yeux", cou: "yeux" };
 // Le cou par rapport au crâne : hauteur du menton (en rayons sous le centre) et largeur du cou
 // (la bulle du chat est bien plus large que son cou, le casque du robot s'arrête au cou…).
