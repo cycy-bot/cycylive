@@ -72,6 +72,41 @@ export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche
   { key: "cadeaux", nom: "Pile de cadeaux", rayon: "sol", cote: "gauche", prix: 70, limite: "noel" },
   { key: "bougies", nom: "Bougies de l'Avent", rayon: "sol", cote: "gauche", prix: 45, limite: "noel" },
   { key: "boulenoel", nom: "Boule à neige", rayon: "sol", cote: "droite", prix: 80, limite: "noel" },
+  // 🎃🐣 Éditions limitées Halloween et Pâques (en boutique pendant leur saison)
+  { key: "paqniche", nom: "Niche œuf fleurie", rayon: "sol", cote: "gauche", prix: 120, limite: "paques" },
+  { key: "paqpanier", nom: "Panier-lit de Pâques", rayon: "sol", cote: "droite", prix: 110, limite: "paques" },
+  { key: "paqarbrechat", nom: "Arbre à chat lapin", rayon: "sol", cote: "droite", prix: 140, limite: "paques" },
+  { key: "paqetagere", nom: "Étagère œuf", rayon: "sol", cote: "gauche", prix: 100, limite: "paques" },
+  { key: "paqcerisier", nom: "Cerisier en fleurs", rayon: "sol", cote: "gauche", prix: 150, limite: "paques" },
+  { key: "paqbuisson", nom: "Buisson lapin", rayon: "sol", cote: "droite", prix: 90, limite: "paques" },
+  { key: "paqtulipes", nom: "Pot de tulipes", rayon: "sol", cote: "gauche", prix: 55, limite: "paques" },
+  { key: "paqlampe", nom: "Lampe œuf", rayon: "sol", cote: "droite", prix: 60, limite: "paques" },
+  { key: "paqlanterne", nom: "Lanterne fleurie", rayon: "sol", cote: "gauche", prix: 50, limite: "paques" },
+  { key: "paqboule", nom: "Boule à neige lapin", rayon: "sol", cote: "droite", prix: 65, limite: "paques" },
+  { key: "paqchocolat", nom: "Lapin en chocolat", rayon: "sol", cote: "gauche", prix: 40, limite: "paques" },
+  { key: "paqnid", nom: "Nid d'œufs", rayon: "sol", cote: "droite", prix: 45, limite: "paques" },
+  { key: "paqfenetre", nom: "Fenêtre fleurie", rayon: "mur", cote: "gauche", prix: 80, limite: "paques" },
+  { key: "paqcadres", nom: "Cadres de lapins", rayon: "mur", cote: "droite", prix: 55, limite: "paques" },
+  { key: "paqguirlande", nom: "Guirlande d'œufs", rayon: "plafond", cote: "droite", prix: 60, limite: "paques" },
+  { key: "hallitlune", nom: "Lit croissant de lune", rayon: "sol", cote: "gauche", prix: 150, limite: "halloween" },
+  { key: "halfauteuil", nom: "Fauteuil chauve-souris", rayon: "sol", cote: "droite", prix: 110, limite: "halloween" },
+  { key: "halbureau", nom: "Bureau de sorcière", rayon: "sol", cote: "droite", prix: 140, limite: "halloween" },
+  { key: "halbiblio", nom: "Bibliothèque hantée", rayon: "sol", cote: "gauche", prix: 130, limite: "halloween" },
+  { key: "halarbrechat", nom: "Arbre à chat citrouille", rayon: "sol", cote: "gauche", prix: 120, limite: "halloween" },
+  { key: "halchaudron", nom: "Chaudron bouillonnant", rayon: "sol", cote: "droite", prix: 80, limite: "halloween" },
+  { key: "halcitrouilles", nom: "Citrouilles lumineuses", rayon: "sol", cote: "gauche", prix: 70, limite: "halloween" },
+  { key: "halfantomes", nom: "Lampe fantômes", rayon: "sol", cote: "droite", prix: 75, limite: "halloween" },
+  { key: "hallanterne", nom: "Lanterne d'Halloween", rayon: "sol", cote: "gauche", prix: 50, limite: "halloween" },
+  { key: "halcage", nom: "Cage à chauve-souris", rayon: "sol", cote: "droite", prix: 60, limite: "halloween" },
+  { key: "halboule", nom: "Boule de cristal", rayon: "sol", cote: "gauche", prix: 55, limite: "halloween" },
+  { key: "halbocal", nom: "Bocal à papillons", rayon: "sol", cote: "droite", prix: 50, limite: "halloween" },
+  { key: "halcoffre", nom: "Coffre maudit", rayon: "sol", cote: "droite", prix: 70, limite: "halloween" },
+  { key: "haltapislune", nom: "Tapis lune", rayon: "tapis", prix: 50, limite: "halloween" },
+  { key: "haltapistoile", nom: "Tapis toile d'araignée", rayon: "tapis", prix: 50, limite: "halloween" },
+  { key: "halfenetre", nom: "Fenêtre du manoir", rayon: "mur", cote: "gauche", prix: 70, limite: "halloween" },
+  { key: "halcadre", nom: "Portrait du fantôme", rayon: "mur", cote: "droite", prix: 50, limite: "halloween" },
+  { key: "halbanniere", nom: "Bannière chauve-souris", rayon: "mur", cote: "droite", prix: 45, limite: "halloween" },
+  { key: "halguirlande", nom: "Guirlande d'Halloween", rayon: "plafond", cote: "gauche", prix: 60, limite: "halloween" },
 ];
 
 export const decoInfo = (k: string) => DECOS.find((d) => d.key === k);
@@ -120,9 +155,11 @@ const TAILLE: Record<string, { h: number; w: number; anim?: string; haut?: numbe
   guirlandenoel: { h: 15, w: 42 }, couronnenoel: { h: 23, w: 22, anim: "hb-balance", haut: 20 }, chaussettes: { h: 21, w: 26, haut: 31 },
   sapinnoel: { h: 48, w: 32 }, cheminee: { h: 40, w: 36 }, traineau: { h: 30, w: 32 },
   cadeaux: { h: 19, w: 24 }, bougies: { h: 17, w: 14 }, boulenoel: { h: 20, w: 15 },
+  // Halloween et Pâques : grands meubles (lits, arbres, bibliothèques) à la hauteur du sapin, petits objets à poser petits
+  paqniche: { h: 32, w: 30 }, paqpanier: { h: 26, w: 32 }, paqarbrechat: { h: 44, w: 32 }, paqetagere: { h: 34, w: 26 }, paqcerisier: { h: 46, w: 36 }, paqbuisson: { h: 30, w: 22 }, paqtulipes: { h: 24, w: 16 }, paqlampe: { h: 22, w: 14 }, paqlanterne: { h: 20, w: 10 }, paqboule: { h: 17, w: 12 }, paqchocolat: { h: 16, w: 10 }, paqnid: { h: 14, w: 16 }, paqfenetre: { h: 27, w: 26, haut: 19 }, paqcadres: { h: 22, w: 20, haut: 22 }, paqguirlande: { h: 12, w: 34 }, hallitlune: { h: 36, w: 34 }, halfauteuil: { h: 24, w: 34 }, halbureau: { h: 36, w: 36 }, halbiblio: { h: 44, w: 30 }, halarbrechat: { h: 38, w: 30 }, halchaudron: { h: 20, w: 22 }, halcitrouilles: { h: 22, w: 20 }, halfantomes: { h: 24, w: 16 }, hallanterne: { h: 20, w: 10 }, halcage: { h: 20, w: 11 }, halboule: { h: 15, w: 10 }, halbocal: { h: 17, w: 11 }, halcoffre: { h: 18, w: 22 }, haltapislune: { h: 19, w: 46 }, haltapistoile: { h: 19, w: 48 }, halfenetre: { h: 28, w: 22, haut: 18 }, halcadre: { h: 20, w: 16, haut: 22 }, halbanniere: { h: 27, w: 16, haut: 18 }, halguirlande: { h: 12, w: 40 },
 };
 // Plafond : un objet suspendu à gauche, un autre à droite
-const PLAFOND_HAUT: Record<string, string> = { guirlande: "-2%", mobile: "-1%", lune: "-1%", guirlandenoel: "0%" };
+const PLAFOND_HAUT: Record<string, string> = { guirlande: "-2%", mobile: "-1%", lune: "-1%", guirlandenoel: "0%", paqguirlande: "1%", halguirlande: "1%" };
 
 function placement(k: string, em: EmplacementDeco): (CSSProperties & { anim?: string }) | null {
   const t = TAILLE[k];
@@ -145,6 +182,7 @@ const TAILLE_IMG: Record<string, number> = {
   guirlande: 536 / 234, mobile: 363 / 275, lune: 211 / 326, hublot: 367 / 314, poster: 233 / 284, etagere: 541 / 227, tapis: 571 / 197, nuage: 454 / 193,
   herbe: 431 / 206, plante: 238 / 269, lave: 108 / 259, telescope: 250 / 271, arcade: 223 / 274, aquarium: 242 / 252, coffre: 262 / 218,
   guirlandenoel: 560 / 186, couronnenoel: 327 / 301, chaussettes: 380 / 262, sapinnoel: 412 / 503, cheminee: 490 / 436, traineau: 466 / 371, cadeaux: 386 / 245, bougies: 249 / 262, boulenoel: 227 / 281,
+  paqniche: 297 / 312, paqpanier: 368 / 308, paqarbrechat: 292 / 321, paqetagere: 203 / 242, paqcerisier: 254 / 252, paqbuisson: 164 / 241, paqtulipes: 163 / 222, paqlampe: 123 / 180, paqlanterne: 109 / 213, paqboule: 129 / 175, paqchocolat: 107 / 177, paqnid: 195 / 146, paqfenetre: 211 / 234, paqcadres: 176 / 216, paqguirlande: 233 / 104, hallitlune: 292 / 300, halfauteuil: 300 / 204, halbureau: 297 / 277, halbiblio: 230 / 291, halarbrechat: 205 / 212, halchaudron: 188 / 153, halcitrouilles: 177 / 163, halfantomes: 136 / 165, hallanterne: 103 / 168, halcage: 101 / 151, halboule: 98 / 125, halbocal: 113 / 139, halcoffre: 178 / 129, haltapislune: 199 / 91, haltapistoile: 216 / 96, halfenetre: 125 / 179, halcadre: 105 / 144, halbanniere: 124 / 206, halguirlande: 347 / 107,
 };
 
 /** Point lumineux qui scintille (en % de l'objet). */
@@ -153,7 +191,31 @@ function Lueur({ x, y, t = 9, c = "#ffe7a8", d = 0 }: { x: number; y: number; t?
 }
 
 // Effets animés posés sur chaque objet : lueurs, bulles, poissons, écran…
+// Lueurs des objets d'Halloween et de Pâques : un halo doux et quelques éclats qui scintillent
+const LUEURS: Record<string, { c: string; p: number[][] }> = {
+  paqcerisier: { c: "255,200,230", p: [[30, 30], [70, 40]] },
+  paqlampe: { c: "255,214,160", p: [[50, 40]] },
+  paqlanterne: { c: "255,214,120", p: [[52, 58]] },
+  paqboule: { c: "220,200,255", p: [[30, 25], [70, 35]] },
+  paqfenetre: { c: "190,200,255", p: [[30, 30], [70, 45]] },
+  paqguirlande: { c: "255,230,200", p: [[20, 60], [80, 60]] },
+  hallitlune: { c: "255,220,140", p: [[60, 20], [75, 35]] },
+  halbureau: { c: "255,190,110", p: [[37, 25], [55, 50]] },
+  halchaudron: { c: "200,110,255", p: [[40, 10], [65, 5]] },
+  halcitrouilles: { c: "255,150,50", p: [[45, 40], [55, 75]] },
+  halfantomes: { c: "255,240,220", p: [[35, 20], [70, 45]] },
+  hallanterne: { c: "255,170,70", p: [[50, 55]] },
+  halcage: { c: "255,180,80", p: [[50, 55]] },
+  halboule: { c: "200,140,255", p: [[40, 35], [65, 30]] },
+  halbocal: { c: "255,220,120", p: [[35, 45], [65, 60]] },
+  halfenetre: { c: "180,170,255", p: [[40, 30]] },
+  halguirlande: { c: "255,190,90", p: [[10, 40], [50, 60], [90, 40]] },
+};
+
 function Effets({ k }: { k: string }) {
+  const lu = LUEURS[k];
+  if (lu)
+    return (<><span className="hb-halo" style={{ left: "-20%", top: "-15%", width: "140%", height: "120%", background: `radial-gradient(closest-side, rgba(${lu.c},.38), rgba(${lu.c},0))` }} />{lu.p.map(([x, y], i) => <Lueur key={i} x={x} y={y} t={11} c={`rgb(${lu.c})`} d={i * 0.7} />)}</>);
   switch (k) {
     case "lave":
       return (
@@ -276,10 +338,27 @@ function Effets({ k }: { k: string }) {
   }
 }
 
-const BOUGE: Record<string, string> = { herbe: "hb-ondule", plante: "hb-feuilles", chaussettes: "hb-balance-doux", sapinnoel: "hb-sapin" };
+const BOUGE: Record<string, string> = { herbe: "hb-ondule", plante: "hb-feuilles", chaussettes: "hb-balance-doux", sapinnoel: "hb-sapin", paqguirlande: "hb-balance-doux", halguirlande: "hb-balance-doux", halbanniere: "hb-balance-doux", paqtulipes: "hb-feuilles", paqcerisier: "hb-feuilles" };
 
 // La nuit : la partie lumineuse de l'objet reste éclairée (découpée dans l'image) et diffuse un halo doux.
 const VEILLEUSE: Record<string, { clip?: string; halo: string; c: string }> = {
+  paqcerisier: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,200,230" },
+  paqlampe: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,214,160" },
+  paqlanterne: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,214,120" },
+  paqboule: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "220,200,255" },
+  paqfenetre: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "190,200,255" },
+  paqguirlande: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,230,200" },
+  hallitlune: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,220,140" },
+  halbureau: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,190,110" },
+  halchaudron: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "200,110,255" },
+  halcitrouilles: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,150,50" },
+  halfantomes: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,240,220" },
+  hallanterne: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,170,70" },
+  halcage: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,180,80" },
+  halboule: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "200,140,255" },
+  halbocal: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,220,120" },
+  halfenetre: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "180,170,255" },
+  halguirlande: { halo: "left:-30%;top:-25%;width:160%;height:140%", c: "255,190,90" },
   lave: { clip: "ellipse(24% 34% at 50% 40%)", halo: "left:-90%;top:-15%;width:280%;height:110%", c: "255,127,214" },
   aquarium: { clip: "ellipse(41% 30% at 50% 47%)", halo: "left:-35%;top:-20%;width:170%;height:140%", c: "107,196,255" },
   arcade: { clip: "inset(22% 26% 57% 26% round 6%)", halo: "left:-10%;top:0%;width:120%;height:65%", c: "107,196,255" },
