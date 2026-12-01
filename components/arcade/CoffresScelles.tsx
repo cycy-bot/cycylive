@@ -6,25 +6,23 @@ import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
 
-// Les coffres illustrés (public/coffres/<cle>-ferme.webp, même cadrage 500 × 480).
+// Les coffres illustrés (public/coffres/<cle>-ferme|ouvert.webp, même cadrage 500 × 480, pieds alignés).
 // Chaque jour, 3 modèles différents sont tirés au sort (le même tirage pour tout le monde).
-// Les coffres sans image « ouvert » s'ouvrent en soulevant leur couvercle : « joint » est la hauteur
-// (en % de l'image) où le couvercle se sépare du coffre.
-type ModeleCoffre = { cle: string; nom: string; lueur: string; ouvert?: true; joint?: number; saison?: "noel" | "halloween" };
+type ModeleCoffre = { cle: string; nom: string; lueur: string; saison?: "noel" | "halloween" };
 export const COFFRES: ModeleCoffre[] = [
-  { cle: "comete", nom: "Coffre de comète", lueur: "#ffcf6b", ouvert: true },
-  { cle: "lune", nom: "Coffre de lune", lueur: "#8fd8ff", ouvert: true },
-  { cle: "nebuleuse", nom: "Coffre de nébuleuse", lueur: "#e3a6ff", ouvert: true },
-  { cle: "amethyste", nom: "Coffre d'améthyste", lueur: "#c084fc", joint: 61.5 },
-  { cle: "givre", nom: "Coffre de givre lunaire", lueur: "#93d8ff", joint: 61.5 },
-  { cle: "galaxie", nom: "Coffre galactique", lueur: "#f0abfc", joint: 61.5 },
-  { cle: "eclipse", nom: "Coffre d'éclipse", lueur: "#fcd34d", joint: 61.5 },
-  { cle: "opale", nom: "Coffre d'opale", lueur: "#fbcfe8", joint: 61.5 },
-  { cle: "meteorite", nom: "Coffre de météorite", lueur: "#fb923c", joint: 61.5 },
-  { cle: "aurore", nom: "Coffre d'aurore boréale", lueur: "#6ee7b7", joint: 61.5 },
-  { cle: "planete", nom: "Coffre de la planète rouge", lueur: "#f87171", joint: 61.5 },
-  { cle: "astronome", nom: "Coffre de l'astronome", lueur: "#e0e7ff", joint: 61.5 },
-  { cle: "solaire", nom: "Coffre solaire", lueur: "#fde047", joint: 61.5 },
+  { cle: "comete", nom: "Coffre de comète", lueur: "#ffcf6b" },
+  { cle: "lune", nom: "Coffre de lune", lueur: "#8fd8ff" },
+  { cle: "nebuleuse", nom: "Coffre de nébuleuse", lueur: "#e3a6ff" },
+  { cle: "amethyste", nom: "Coffre d'améthyste", lueur: "#c084fc" },
+  { cle: "givre", nom: "Coffre de givre lunaire", lueur: "#93d8ff" },
+  { cle: "galaxie", nom: "Coffre galactique", lueur: "#f0abfc" },
+  { cle: "eclipse", nom: "Coffre d'éclipse", lueur: "#fcd34d" },
+  { cle: "opale", nom: "Coffre d'opale", lueur: "#fbcfe8" },
+  { cle: "meteorite", nom: "Coffre de météorite", lueur: "#fb923c" },
+  { cle: "aurore", nom: "Coffre d'aurore boréale", lueur: "#6ee7b7" },
+  { cle: "planete", nom: "Coffre de la planète rouge", lueur: "#f87171" },
+  { cle: "astronome", nom: "Coffre de l'astronome", lueur: "#e0e7ff" },
+  { cle: "solaire", nom: "Coffre solaire", lueur: "#fde047" },
 ];
 
 /** Les 3 coffres du jour (heure de Paris) : tirage mélangé avec la date comme graine. */
@@ -49,7 +47,6 @@ export function Coffre({ m, ouvert, terne, suspense, survol }: { m: ModeleCoffre
   const lueur = m.lueur;
   const filtre = terne ? "grayscale(.65) brightness(.7)" : undefined;
   const ombre = "drop-shadow-[0_10px_16px_rgba(0,0,0,.55)]";
-  const j = m.joint ?? 60;
   return (
     <div className={`relative w-full ${suspense && !ouvert ? "cf-tremble" : ""}`} style={{ aspectRatio: "500 / 480" }}>
       {/* lueur et rayons qui sortent du coffre ouvert */}
@@ -61,27 +58,12 @@ export function Coffre({ m, ouvert, terne, suspense, survol }: { m: ModeleCoffre
       ) : null}
       {/* halo au survol / pendant le suspense */}
       <span className={`pointer-events-none absolute inset-[14%] rounded-full blur-2xl transition-opacity duration-300 ${survol || suspense ? "opacity-70" : "opacity-0"}`} style={{ background: lueur }} aria-hidden />
-      {m.ouvert ? (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} transition-opacity duration-200`} style={{ opacity: ouvert ? 0 : 1 }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/coffres/${m.cle}-ouvert.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ouvre" : ""}`} style={{ opacity: ouvert ? 1 : 0, filter: filtre }} />
-        </>
-      ) : (
-        <div className={`absolute inset-0 ${ouvert ? "cf-ouvre" : ""}`}>
-          {/* le coffre (sous le joint) */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre}`} style={{ clipPath: `inset(${j - 0.4}% 0 0 0)`, filter: filtre }} />
-          {/* la lumière qui sort de l'intérieur */}
-          {ouvert && !terne ? (
-            <span className="cf-interieur pointer-events-none absolute left-[14%] right-[14%] rounded-[50%]" style={{ top: `${j - 9}%`, height: "16%", background: `radial-gradient(closest-side, #fff, ${lueur} 50%, ${lueur}00)` }} aria-hidden />
-          ) : null}
-          {/* le couvercle, qui bascule vers l'arrière autour de sa charnière */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-couvercle" : ""}`} style={{ clipPath: `inset(0 0 ${100 - j}% 0)`, transformOrigin: `12% ${j}%`, transform: ouvert ? "translate(-2%, -17%) rotate(-13deg)" : undefined, filter: ouvert ? `${filtre ?? ""} brightness(1.12)` : filtre }} />
-        </div>
-      )}
+      {/* éclair de lumière au moment où le couvercle saute */}
+      {ouvert && !terne ? <span className="cf-flash pointer-events-none absolute left-1/2 top-[52%] aspect-square w-[70%] rounded-full" style={{ background: `radial-gradient(circle, #fff, ${lueur}aa 40%, transparent 70%)` }} aria-hidden /> : null}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ferme-part" : ""}`} style={{ opacity: ouvert ? 0 : 1 }} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/coffres/${m.cle}-ouvert.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ouvre" : ""}`} style={{ opacity: ouvert ? 1 : 0, filter: filtre }} />
       {/* paillettes à l'ouverture */}
       {ouvert && !terne ? (
         <span className="pointer-events-none absolute left-1/2 top-[45%]" aria-hidden>
@@ -406,12 +388,12 @@ export default function CoffresScelles() {
       <style>{`
         .cf-tremble{animation:cf-tremble .5s ease-in-out infinite}
         @keyframes cf-tremble{0%,100%{transform:rotate(0)}20%{transform:rotate(-3deg) translateY(-2px)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg) translateY(-1px)}80%{transform:rotate(2deg)}}
-        .cf-ouvre{animation:cf-ouvre .7s cubic-bezier(.3,1.6,.5,1) both;transform-origin:50% 90%}
-        .cf-couvercle{animation:cf-couvercle .75s cubic-bezier(.3,1.5,.5,1) both}
-        @keyframes cf-couvercle{0%{transform:none}55%{transform:translate(-2%,-22%) rotate(-16deg)}100%{transform:translate(-2%,-17%) rotate(-13deg)}}
-        .cf-interieur{animation:cf-interieur 2.4s ease-in-out .2s infinite both}
-        @keyframes cf-interieur{0%,100%{opacity:.75}50%{opacity:1}}
-        @keyframes cf-ouvre{0%{transform:scale(.92,.96)}40%{transform:scale(1.06,1.04) translateY(-3%)}100%{transform:scale(1)}}
+        .cf-ouvre{animation:cf-ouvre .75s cubic-bezier(.3,1.6,.5,1) .12s both;transform-origin:50% 92%}
+        .cf-ferme-part{animation:cf-ferme-part .32s ease-in both;transform-origin:50% 92%}
+        @keyframes cf-ferme-part{0%{opacity:1;transform:none}45%{opacity:1;transform:scale(.94,1.05) translateY(-2%)}100%{opacity:0;transform:scale(1.04,.96)}}
+        .cf-flash{margin-left:-35%;margin-top:-35%;mix-blend-mode:screen;animation:cf-flash .7s ease-out .1s both}
+        @keyframes cf-flash{0%{opacity:0;transform:scale(.2)}30%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.6)}}
+        @keyframes cf-ouvre{0%{opacity:0;transform:scale(.9,.94)}25%{opacity:1}45%{transform:scale(1.06,1.05) translateY(-3%)}70%{transform:scale(.98,1.01)}100%{opacity:1;transform:scale(1)}}
         .cf-eclat{animation:cf-eclat 1.2s ease-out both,cf-respire 2.6s ease-in-out 1.2s infinite;mix-blend-mode:screen}
         @keyframes cf-eclat{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:.75}}
         @keyframes cf-respire{0%,100%{opacity:.6}50%{opacity:.95}}
@@ -424,7 +406,7 @@ export default function CoffresScelles() {
         @keyframes cf-sort{from{transform:translate(-50%,70%) scale(.3);opacity:0}to{transform:translate(-50%,0) scale(1);opacity:1}}
         @keyframes cf-flotte{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-6px)}}
         .cf-sort-terne{transform:translate(-50%,8%) scale(.85);opacity:.6;filter:grayscale(.4)}
-        @media (prefers-reduced-motion: reduce){.cf-tremble,.cf-ouvre,.cf-eclat,.cf-rayons,.cf-paillette,.cf-sort{animation:none}}
+        @media (prefers-reduced-motion: reduce){.cf-tremble,.cf-ouvre,.cf-ferme-part,.cf-flash,.cf-eclat,.cf-rayons,.cf-paillette,.cf-sort{animation:none}}
       `}</style>
     </div>
   );
