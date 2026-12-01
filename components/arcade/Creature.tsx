@@ -63,66 +63,100 @@ export const ACCESSOIRES: { key: string; nom: string; emplacement: Emplacement; 
 
 
 type Fx = { f: string; x: number; y: number; l: number; h: number; fixe: boolean };
-type Repere = { yeux: [number, number]; oeilG: [number, number]; oeilD: [number, number]; ecart: number; angle?: number; tete: number; teteX?: number; bouche: [number, number]; larmes: [number, number][]; fx: Fx[] };
+type Repere = { yeux: [number, number]; oeilG: [number, number]; oeilD: [number, number]; ecart: number; angle?: number; tete: number; teteX?: number; bouche: [number, number]; larmes: [number, number][]; fx: Fx[]; crane?: [number, number, number, number, number] };
 const R = REPERES as unknown as Record<string, Record<string, Repere>>;
 
-// Taille et position de chaque accessoire, en « écarts entre les yeux » (e) depuis son point d'accroche.
-// w : largeur ; dy : décalage vertical du HAUT de l'image (chapeaux : depuis le haut de la tête, × hauteur) ;
-// ax : point d'accroche horizontal dans l'image (0-1).
-const POSE: Record<string, { w: number; ay: number; ax?: number; dy?: number }> = {
-  fleur: { w: 0.95, ay: 0.5 },
-  noeud: { w: 1.35, ay: 0.72 },
-  casquette: { w: 2.05, ay: 0.61 },
-  bonnet: { w: 1.95, ay: 0.7 },
-  hautdeforme: { w: 1.6, ay: 0.86 },
-  sorciere: { w: 2.25, ay: 0.82 },
-  couronne: { w: 1.45, ay: 0.85 },
-  aureole: { w: 1.55, ay: 1.2 },
-  monocle: { w: 0.9, ay: 0.32, ax: 0.6 },
-  soleil: { w: 2.1, ay: 0.5 },
-  coeurs: { w: 2.2, ay: 0.5 },
-  papillon: { w: 1.0, ay: 0.45 },
-  echarpe: { w: 1.6, ay: 0.3 },
-  collier: { w: 1.6, ay: 0.12 },
-  // Noël (réglés sur les 5 espèces, bébé et adulte)
-  bonnetnoel: { w: 2.25, ay: 0.8, ax: 0.45 },
-  bonnettricot: { w: 2.05, ay: 0.88 },
-  serretete: { w: 2.0, ay: 0.72 },
-  cacheoreilles: { w: 3.1, ay: 0.06 },
-  lunettesnoel: { w: 2.2, ay: 0.5, ax: 0.57 },
-  collierclochette: { w: 1.6, ay: 0.12 },
-  colliernoeud: { w: 1.5, ay: 0.3 },
-  echarpenoel: { w: 1.6, ay: 0.2 },
+// Placement des accessoires sur le crâne de chaque image (lib/compagnonSprites.json → crane) :
+// une ellipse [cx, cy, rx, ry, angle] (en % de la toile, angle en degrés) mesurée pour chaque espèce,
+// chaque âge et chaque humeur — la tête du compagnon content n'est ni à la même hauteur ni inclinée pareil.
+// Les accessoires suivent cette ellipse : ils se posent dessus, épousent sa largeur et son inclinaison.
+//
+// chapeau : (bx, by) point de l'image posé sur le crâne, à la profondeur f (0 = sommet, 1 = milieu de la tête) ;
+//           bw : part de la largeur de l'image qui épouse la largeur du crâne à la profondeur fw (= f par défaut) ;
+//           ety : hauteur dans l'image des parties latérales (oreillettes…), étirée pour tomber à la profondeur fw.
+// contour : posé sur le bord du crâne, à phi degrés du sommet ; k : largeur en rayons du crâne.
+// cou : sous le menton ; k : largeur en rayons du crâne.
+// yeux : les deux verres (gx, dx) sur les deux yeux, à la hauteur by.
+type Place =
+  | { m: "chapeau"; bx: number; by: number; bw: number; f: number; fw?: number; ety?: number; rot?: number }
+  | { m: "contour"; bx: number; by: number; k: number; phi: number; ins?: number; rot?: number }
+  | { m: "cou"; bx: number; by: number; k: number }
+  | { m: "yeux"; gx: number; dx: number; by: number }
+  | { m: "monocle"; bx: number; by: number; k: number };
+const PLACE: Record<string, Place> = {
+  bonnet: { m: "chapeau", bx: 0.5, by: 0.93, bw: 0.92, f: 0.42 },
+  bonnettricot: { m: "chapeau", bx: 0.5, by: 0.93, bw: 0.92, f: 0.42 },
+  bonnetnoel: { m: "chapeau", bx: 0.42, by: 0.86, bw: 0.8, f: 0.45, rot: -6 },
+  casquette: { m: "chapeau", bx: 0.5, by: 0.86, bw: 0.88, f: 0.34 },
+  hautdeforme: { m: "chapeau", bx: 0.5, by: 0.9, bw: 0.72, f: 0.15 },
+  sorciere: { m: "chapeau", bx: 0.5, by: 0.9, bw: 0.85, f: 0.36 },
+  couronne: { m: "chapeau", bx: 0.5, by: 0.92, bw: 0.8, f: 0.25 },
+  aureole: { m: "chapeau", bx: 0.5, by: 0.3, bw: 1.2, f: -0.45, fw: 1 },
+  serretete: { m: "chapeau", bx: 0.5, by: 0.42, bw: 0.86, f: 0.05, fw: 0.55, ety: 0.75 },
+  cacheoreilles: { m: "chapeau", bx: 0.5, by: 0.06, bw: 0.8, f: 0.03, fw: 0.9, ety: 0.6 },
+  noeud: { m: "contour", bx: 0.5, by: 0.55, k: 0.85, phi: -38, ins: 0.95, rot: -12 },
+  fleur: { m: "contour", bx: 0.5, by: 0.5, k: 0.72, phi: 40, ins: 0.95 },
+  lunettesnoel: { m: "yeux", gx: 0.29, dx: 0.79, by: 0.5 },
+  coeurs: { m: "yeux", gx: 0.25, dx: 0.76, by: 0.47 },
+  soleil: { m: "yeux", gx: 0.27, dx: 0.76, by: 0.5 },
+  monocle: { m: "monocle", bx: 0.6, by: 0.32, k: 0.9 },
+  collier: { m: "cou", bx: 0.5, by: 0.3, k: 1.2 },
+  collierclochette: { m: "cou", bx: 0.5, by: 0.2, k: 1.15 },
+  colliernoeud: { m: "cou", bx: 0.5, by: 0.3, k: 1.1 },
+  echarpe: { m: "cou", bx: 0.5, by: 0.15, k: 1.3 },
+  echarpenoel: { m: "cou", bx: 0.5, by: 0.15, k: 1.25 },
+  papillon: { m: "cou", bx: 0.5, by: 0.45, k: 0.8 },
 };
 // proportions (hauteur / largeur) des images portées
 const RATIO: Record<string, number> = { fleur: 350 / 328, noeud: 313 / 378, casquette: 502 / 728, bonnet: 383 / 321, hautdeforme: 312 / 375, sorciere: 342 / 374, couronne: 250 / 364, aureole: 450 / 640, monocle: 370 / 306, soleil: 192 / 517, coeurs: 197 / 505, papillon: 241 / 433, echarpe: 396 / 404, collier: 333 / 445, bonnetnoel: 305 / 461, bonnettricot: 345 / 345, serretete: 301 / 426, cacheoreilles: 222 / 520, lunettesnoel: 206 / 520, collierclochette: 227 / 422, colliernoeud: 255 / 371, echarpenoel: 291 / 384 };
 const DOSSIER: Record<Emplacement, string> = { tete: "tetes", yeux: "yeux", cou: "yeux" };
+// Le cou par rapport au crâne : hauteur du menton (en rayons sous le centre) et largeur du cou
+// (la bulle du chat est bien plus large que son cou, le casque du robot s'arrête au cou…).
+const COU: Record<string, { v: number; l: number }> = { chat: { v: 0.55, l: 0.8 }, alien: { v: 0.92, l: 0.78 }, dragon: { v: 0.95, l: 0.8 }, poulpe: { v: 0.9, l: 0.78 }, robot: { v: 1.0, l: 0.85 } };
+const TW = 460, TH = 440; // toile des images
 
-// Les têtes n'ont pas toutes la même largeur par rapport à l'écart des yeux (bulle du chat, casque du robot…)
-const TETE_LARGE: Record<string, number> = { chat: 1.35, alien: 1.15, dragon: 1.1, poulpe: 1.15, robot: 1.25 };
-
-function Accessoire({ k, rep, espece, couche = false }: { k: string; rep: Repere; espece: Espece; couche?: boolean }) {
+function Accessoire({ k, rep, espece }: { k: string; rep: Repere; espece: Espece }) {
   const a = ACCESSOIRES.find((x) => x.key === k);
-  const p = POSE[k];
+  const p = PLACE[k];
   if (!a || !p) return null;
-  const e = rep.ecart * (a.emplacement === "tete" ? TETE_LARGE[espece] || 1.15 : a.emplacement === "cou" ? (TETE_LARGE[espece] || 1.15) * 0.92 : 1);
-  const ee = couche ? e * 0.78 : e; // allongé, les yeux paraissent plus écartés : on réduit un peu
-  const w = ee * p.w; // en % de la largeur de la toile
-  const h = w * (RATIO[k] || 1) * (460 / 440); // en % de la hauteur
-  let cx = rep.yeux[0], ay = rep.yeux[1];
-  if (a.emplacement === "tete") {
-    cx = k === "fleur" ? rep.yeux[0] + rep.ecart * 0.62 : rep.teteX ?? rep.yeux[0];
-    ay = rep.tete + (k === "fleur" ? rep.ecart * 0.28 : 0);
-  } else if (a.emplacement === "yeux") {
-    if (k === "monocle") { cx = rep.oeilD[0]; ay = rep.oeilD[1]; }
+  const [ccx, ccy, crx, cry, can] = rep.crane || [rep.teteX ?? rep.yeux[0], rep.tete + 22, 24, 22, rep.angle || 0];
+  const rx = (crx * TW) / 100, ry = (cry * TH) / 100, t = (can * Math.PI) / 180;
+  // point du repère de la tête (u vers la droite, v vers le bas, en px de toile) → px de toile
+  const pt = (u: number, v: number): [number, number] => [(ccx * TW) / 100 + u * Math.cos(t) - v * Math.sin(t), (ccy * TH) / 100 + u * Math.sin(t) + v * Math.cos(t)];
+  const demiCorde = (f: number) => rx * Math.sqrt(Math.max(0.04, 1 - (1 - f) * (1 - f)));
+  let x: number, y: number, w: number, h: number, bx: number, by: number, rot = can;
+  if (p.m === "chapeau") {
+    [x, y] = pt(0, -ry * (1 - p.f));
+    w = (2 * demiCorde(p.fw ?? p.f)) / p.bw;
+    h = p.ety ? (((p.fw ?? p.f) - p.f) * ry) / (p.ety - p.by) : w * (RATIO[k] || 1);
+    bx = p.bx; by = p.by; rot += p.rot || 0;
+  } else if (p.m === "contour") {
+    const phi = (p.phi * Math.PI) / 180, ins = p.ins ?? 1;
+    [x, y] = pt(rx * Math.sin(phi) * ins, -ry * Math.cos(phi) * ins);
+    w = p.k * rx; h = w * (RATIO[k] || 1);
+    bx = p.bx; by = p.by; rot += p.phi * 0.5 + (p.rot || 0);
+  } else if (p.m === "cou") {
+    const c = COU[espece] || COU.alien;
+    [x, y] = pt(0, ry * c.v);
+    w = p.k * rx * c.l; h = w * (RATIO[k] || 1);
+    bx = p.bx; by = p.by;
+  } else if (p.m === "yeux") {
+    const [gx, gy] = [(rep.oeilG[0] * TW) / 100, (rep.oeilG[1] * TH) / 100];
+    const [dx, dy] = [(rep.oeilD[0] * TW) / 100, (rep.oeilD[1] * TH) / 100];
+    const ecart = Math.hypot(dx - gx, dy - gy);
+    w = (ecart / (p.dx - p.gx)) * 1.05; h = w * (RATIO[k] || 1);
+    bx = (p.gx + p.dx) / 2; by = p.by;
+    x = (gx + dx) / 2; y = (gy + dy) / 2;
+    rot = (Math.atan2(dy - gy, dx - gx) * 180) / Math.PI;
   } else {
-    cx = rep.bouche[0];
-    ay = rep.bouche[1] + rep.ecart * (couche ? 0.12 : 0.45) * (460 / 440);
+    x = (rep.oeilD[0] * TW) / 100; y = (rep.oeilD[1] * TH) / 100;
+    const ecart = ((rep.oeilD[0] - rep.oeilG[0]) * TW) / 100;
+    w = ecart * p.k; h = w * (RATIO[k] || 1);
+    bx = p.bx; by = p.by;
   }
-  const top = ay - h * p.ay + (p.dy || 0) * h;
   const style: CSSProperties = {
-    position: "absolute", left: `${cx - w * (p.ax ?? 0.5)}%`, top: `${top}%`, width: `${w}%`, height: `${h}%`, pointerEvents: "none",
-    transform: rep.angle ? `rotate(${rep.angle}deg)` : undefined, transformOrigin: `${(p.ax ?? 0.5) * 100}% ${(p.ay - (p.dy || 0)) * 100}%`,
+    position: "absolute", left: `${((x - bx * w) / TW) * 100}%`, top: `${((y - by * h) / TH) * 100}%`, width: `${(w / TW) * 100}%`, height: `${(h / TH) * 100}%`, pointerEvents: "none",
+    transform: rot ? `rotate(${rot.toFixed(1)}deg)` : undefined, transformOrigin: `${bx * 100}% ${by * 100}%`,
   };
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`/compagnon/${DOSSIER[a.emplacement]}/${k}.webp`} alt="" draggable={false} style={style} className={k === "aureole" ? "cr-aureole" : undefined} />;
@@ -210,7 +244,7 @@ export default function Creature({ espece, humeur = "normal", dort = false, sale
           <span key={i} className="cr-larme" style={{ left: `${x - 1.1}%`, top: `${y - 1}%`, animationDelay: `${i * 0.85}s` }} />
         ))}
         {/* accessoires : cou, puis yeux, puis tête (retirés pour dormir) */}
-        {rep && !dort && (["cou", "yeux", "tete"] as Emplacement[]).map((em) => (tenue[em] ? <Accessoire key={em} k={tenue[em]!} rep={rep} espece={espece} couche={etat === "dort"} /> : null))}
+        {rep && !dort && (["cou", "yeux", "tete"] as Emplacement[]).map((em) => (tenue[em] ? <Accessoire key={em} k={tenue[em]!} rep={rep} espece={espece} /> : null))}
         {/* saleté : petites taches et mouches */}
         {sale && rep ? (
           <>
