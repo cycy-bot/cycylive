@@ -4,17 +4,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icone from "@/components/icones/Icone";
 import type { NomIcone } from "@/components/icones/banque";
 import { DECOS, RAYONS_DECO, FONDS, DecorScene, DecoApercu, migrerHabitat, placesDe, placeDe, type EmplacementDeco, type RayonDeco, type Habitat } from "@/components/arcade/Habitat";
-import Creature, { ESPECES, ACCESSOIRES, AccessoireApercu, Oeuf, especeInfo, type Emplacement, type Espece, type Humeur, type Tenue } from "@/components/arcade/Creature";
+import Creature, { ESPECES, ACCESSOIRES, AccessoireApercu, Oeuf, especeInfo, editionNoelOuverte, type Emplacement, type Espece, type Humeur, type Tenue } from "@/components/arcade/Creature";
 import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
 import { useSaison } from "@/lib/saison";
 
 // Ce qu'on attrape en jouant avec lui : des étoiles, ou l'objet de la saison (calendrier des saisons de CycyBot)
-const OBJETS_JEU: Record<string, { sticker: NomSticker; nom: string; un: string; emoji: string; lueur: string }> = {
+// variantes : plusieurs objets du thème qui apparaissent au hasard pendant la partie
+const OBJETS_JEU: Record<string, { sticker: NomSticker; nom: string; un: string; emoji: string; lueur: string; variantes?: NomSticker[] }> = {
   etoiles: { sticker: "etoile", nom: "étoiles", un: "l'étoile", emoji: "⭐", lueur: "#ffd66b" },
-  citrouilles: { sticker: "citrouille", nom: "citrouilles", un: "la citrouille", emoji: "🎃", lueur: "#ff9a3c" },
-  sucres: { sticker: "sucre", nom: "sucres d'orge", un: "le sucre d'orge", emoji: "🍭", lueur: "#ff5d73" },
+  citrouilles: { sticker: "citrouille", nom: "citrouilles et bonbons", un: "la friandise", emoji: "🎃", lueur: "#ff9a3c", variantes: ["citrouille", "citrouille", "bonbon"] },
+  // Noël : pères Noël, sucres d'orge, sapins, bonshommes de neige, flocons, cadeaux…
+  sucres: { sticker: "sucre", nom: "surprises de Noël", un: "la surprise de Noël", emoji: "🎄", lueur: "#ff8fa3", variantes: ["perenoel", "sucre", "sapin", "bonhomme", "flocon", "cadeau", "chaussette", "boulenoel"] },
   coeurs: { sticker: "coeur", nom: "cœurs", un: "le cœur", emoji: "💜", lueur: "#ff7ad9" },
   oeufs: { sticker: "oeuf", nom: "œufs", un: "l'œuf", emoji: "🥚", lueur: "#c9a8ff" },
   feuilles: { sticker: "feuille", nom: "feuilles", un: "la feuille", emoji: "🍂", lueur: "#f59e0b" },
@@ -209,8 +211,11 @@ export default function Compagnon() {
   const [effets, setEffets] = useState<Effet[]>([]);
   const [message, setMessage] = useState("");
   const [saut, setSaut] = useState(0);
-  const [jeu, setJeu] = useState<{ fin: number; attrapees: number; etoiles: { id: string; x: number; y: number; nee: number }[] } | null>(null);
+  const [jeu, setJeu] = useState<{ fin: number; attrapees: number; etoiles: { id: string; x: number; y: number; nee: number; k?: NomSticker }[] } | null>(null);
   const saisonJeu = useSaison();
+  // Collection de Noël (accessoires et meubles) : en boutique tout le mois de décembre
+  const [noelOuvert, setNoelOuvert] = useState(false);
+  useEffect(() => { setNoelOuvert(editionNoelOuverte() || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("apercu-noel"))); }, []);
   const objet = OBJETS_JEU[saisonJeu?.compagnon || "etoiles"] || OBJETS_JEU.etoiles;
   const [envoi, setEnvoi] = useState<{ etat: "libre" | "envoi" | "erreur"; texte: string }>({ etat: "libre", texte: "" });
   const [copie, setCopie] = useState(false);
@@ -373,7 +378,7 @@ export default function Compagnon() {
         const now = Date.now();
         if (now >= j.fin) return null;
         const vivantes = j.etoiles.filter((s) => now - s.nee < 2400);
-        if (vivantes.length < 3 && Math.random() < 0.7) vivantes.push({ id: idCourt(), x: hasard(10, 85), y: hasard(12, 62), nee: now });
+        if (vivantes.length < 3 && Math.random() < 0.7) { const v = objet.variantes; vivantes.push({ id: idCourt(), x: hasard(10, 85), y: hasard(12, 62), nee: now, k: v ? v[Math.floor(Math.random() * v.length)] : undefined }); }
         return { ...j, etoiles: vivantes };
       });
     }, 350);
@@ -434,6 +439,7 @@ export default function Compagnon() {
     const a = ACCESSOIRES.find((x) => x.key === k);
     if (!a || !etat) return;
     if (etat.possedes.includes(k)) return;
+    if (a.limite && !noelOuvert) return dire("Cette édition limitée de Noël n'est plus en boutique ❄️");
     if ((etat.bonbons || 0) < a.prix) return dire(`Il te manque ${a.prix - (etat.bonbons || 0)} 🍬 pour ${a.nom.toLowerCase()}…`);
     setEtat((x) => (x.possedes.includes(k) || (x.bonbons || 0) < a.prix ? x : { ...x, bonbons: x.bonbons - a.prix, possedes: [...x.possedes, k], tenue: { ...x.tenue, [a.emplacement]: k } }));
     effet("etincelle", "coeur");
@@ -453,6 +459,7 @@ export default function Compagnon() {
   const acheterDeco = (k: string) => {
     const d = DECOS.find((x) => x.key === k);
     if (!d || !etat || etat.decos.includes(k)) return;
+    if (d.limite && !noelOuvert) return dire("Cette édition limitée de Noël n'est plus en boutique ❄️");
     if ((etat.bonbons || 0) < d.prix) return dire(`Il te manque ${d.prix - (etat.bonbons || 0)} 🍬 pour ${d.nom.toLowerCase()}…`);
     setEtat((x) => (x.decos.includes(k) || (x.bonbons || 0) < d.prix ? x : { ...x, bonbons: x.bonbons - d.prix, decos: [...x.decos, k], habitat: (() => { const h: Habitat = { ...x.habitat }; const em = placeLibre(h, k); if (em) h[em] = k; return h; })() }));
     effet("maison", "coeur");
@@ -718,7 +725,7 @@ export default function Compagnon() {
                 style={{ left: `${s.x}%`, top: `${s.y}%`, filter: `drop-shadow(0 0 10px ${objet.lueur})` }}
                 aria-label={`Attraper ${objet.un}`}
               >
-                <Sticker nom={objet.sticker} taille={50} />
+                <Sticker nom={s.k || objet.sticker} taille={50} />
               </button>
             ))}
           {jeu && (
@@ -826,7 +833,7 @@ export default function Compagnon() {
           ) : null}
           {boutique === "habitat" ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {DECOS.filter((d) => d.rayon === rayonDeco).map((d) => {
+              {DECOS.filter((d) => d.rayon === rayonDeco && (!d.limite || noelOuvert || etat.decos.includes(d.key))).map((d) => {
                 const possede = etat.decos.includes(d.key);
                 const ou = placeDe(etat.habitat || {}, d.key);
                 const installe = Boolean(ou);
@@ -838,6 +845,7 @@ export default function Compagnon() {
                       <DecoApercu k={d.key} />
                     </div>
                     <p className="text-xs font-semibold text-ink mt-1 leading-tight min-h-[2rem] flex items-center">{d.nom}</p>
+                    {d.limite && <p className="-mt-1 mb-1 text-[10px] font-semibold text-amber-200/90">❄️ Édition limitée Noël</p>}
                     {possede && cotes ? (
                       <div className="mt-1 grid w-full grid-cols-2 gap-1" role="group" aria-label={`Placer ${d.nom.toLowerCase()}`}>
                         {cotes.map((em) => {
@@ -865,7 +873,7 @@ export default function Compagnon() {
             </div>
           ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {ACCESSOIRES.filter((a) => a.emplacement === rayon).map((a) => {
+            {ACCESSOIRES.filter((a) => a.emplacement === rayon && (!a.limite || noelOuvert || etat.possedes.includes(a.key))).map((a) => {
               const possede = etat.possedes.includes(a.key);
               const porte = etat.tenue[a.emplacement] === a.key;
               const assez = (etat.bonbons || 0) >= a.prix;
@@ -878,6 +886,7 @@ export default function Compagnon() {
                     <AccessoireApercu k={a.key} taille={66} />
                   </div>
                   <p className="text-xs font-semibold text-ink mt-1 leading-tight min-h-[2rem] flex items-center">{a.nom}</p>
+                  {a.limite && <p className="-mt-1 mb-1 text-[10px] font-semibold text-amber-200/90">❄️ Édition limitée Noël</p>}
                   {possede ? (
                     <button
                       type="button"

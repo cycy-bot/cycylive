@@ -26,7 +26,7 @@ export const RAYONS_DECO: { key: RayonDeco; label: string; places: EmplacementDe
 export const EMPLACEMENTS_DECO = RAYONS_DECO;
 
 // (les clés des ambiances restent celles des anciens fonds : les achats déjà faits sont gardés)
-export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche" | "droite"; prix: number }[] = [
+export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche" | "droite"; prix: number; limite?: "noel" }[] = [
   { key: "nebuleuse", nom: "Cocon nébuleux", rayon: "fond", prix: 60 },
   { key: "ocean", nom: "Station lunaire", rayon: "fond", prix: 70 },
   { key: "couchant", nom: "Refuge martien", rayon: "fond", prix: 80 },
@@ -52,6 +52,16 @@ export const DECOS: { key: string; nom: string; rayon: RayonDeco; cote?: "gauche
   { key: "arcade", nom: "Mini borne d'arcade", rayon: "sol", cote: "droite", prix: 90 },
   { key: "aquarium", nom: "Aquarium d'étoiles", rayon: "sol", cote: "droite", prix: 80 },
   { key: "coffre", nom: "Coffre au trésor", rayon: "sol", cote: "droite", prix: 55 },
+  // 🎄 Édition limitée de Noël (en boutique en décembre seulement)
+  { key: "guirlandenoel", nom: "Guirlande de Noël", rayon: "plafond", cote: "droite", prix: 70, limite: "noel" },
+  { key: "couronnenoel", nom: "Couronne de l'Avent", rayon: "mur", cote: "gauche", prix: 60, limite: "noel" },
+  { key: "chaussettes", nom: "Chaussettes de Noël", rayon: "mur", cote: "droite", prix: 55, limite: "noel" },
+  { key: "sapinnoel", nom: "Sapin illuminé", rayon: "sol", cote: "gauche", prix: 150, limite: "noel" },
+  { key: "cheminee", nom: "Cheminée crépitante", rayon: "sol", cote: "droite", prix: 160, limite: "noel" },
+  { key: "traineau", nom: "Traîneau étoilé", rayon: "sol", cote: "droite", prix: 140, limite: "noel" },
+  { key: "cadeaux", nom: "Pile de cadeaux", rayon: "sol", cote: "gauche", prix: 70, limite: "noel" },
+  { key: "bougies", nom: "Bougies de l'Avent", rayon: "sol", cote: "gauche", prix: 45, limite: "noel" },
+  { key: "boulenoel", nom: "Boule à neige", rayon: "sol", cote: "droite", prix: 80, limite: "noel" },
 ];
 
 export const decoInfo = (k: string) => DECOS.find((d) => d.key === k);
@@ -96,9 +106,13 @@ const TAILLE: Record<string, { h: number; w: number; anim?: string; haut?: numbe
   tapis: { h: 22, w: 58 }, nuage: { h: 27, w: 50 }, herbe: { h: 25, w: 54 },
   plante: { h: 31, w: 21 }, lave: { h: 30, w: 14, anim: "hb-lueur" }, telescope: { h: 34, w: 23 },
   arcade: { h: 36, w: 22, anim: "hb-lueur" }, aquarium: { h: 30, w: 22 }, coffre: { h: 24, w: 22 },
+  // Noël : le sapin et la cheminée sont les plus grands meubles de la pièce, les petits objets restent petits
+  guirlandenoel: { h: 15, w: 42 }, couronnenoel: { h: 23, w: 22, anim: "hb-balance", haut: 20 }, chaussettes: { h: 21, w: 26, haut: 31 },
+  sapinnoel: { h: 48, w: 32 }, cheminee: { h: 40, w: 36 }, traineau: { h: 30, w: 32 },
+  cadeaux: { h: 19, w: 24 }, bougies: { h: 17, w: 14 }, boulenoel: { h: 20, w: 15 },
 };
 // Plafond : un objet suspendu à gauche, un autre à droite
-const PLAFOND_HAUT: Record<string, string> = { guirlande: "-2%", mobile: "-1%", lune: "-1%" };
+const PLAFOND_HAUT: Record<string, string> = { guirlande: "-2%", mobile: "-1%", lune: "-1%", guirlandenoel: "0%" };
 
 function placement(k: string, em: EmplacementDeco): (CSSProperties & { anim?: string }) | null {
   const t = TAILLE[k];
@@ -120,6 +134,7 @@ function placement(k: string, em: EmplacementDeco): (CSSProperties & { anim?: st
 const TAILLE_IMG: Record<string, number> = {
   guirlande: 536 / 234, mobile: 363 / 275, lune: 211 / 326, hublot: 367 / 314, poster: 233 / 284, etagere: 541 / 227, tapis: 571 / 197, nuage: 454 / 193,
   herbe: 431 / 206, plante: 238 / 269, lave: 108 / 259, telescope: 250 / 271, arcade: 223 / 274, aquarium: 242 / 252, coffre: 262 / 218,
+  guirlandenoel: 560 / 186, couronnenoel: 327 / 301, chaussettes: 380 / 262, sapinnoel: 412 / 503, cheminee: 490 / 436, traineau: 466 / 371, cadeaux: 386 / 245, bougies: 249 / 262, boulenoel: 227 / 281,
 };
 
 /** Point lumineux qui scintille (en % de l'objet). */
@@ -196,12 +211,62 @@ function Effets({ k }: { k: string }) {
       return (<>{[[16, 22], [32, 45], [62, 30], [80, 52]].map(([x, y], i) => <Lueur key={i} x={x} y={y} t={8} d={i * 0.8} />)}</>);
     case "coffre":
       return (<><span className="hb-zone" style={{ inset: 0 }}><span className="hb-brillance" /></span><Lueur x={44} y={42} t={16} d={0.5} /></>);
+    // ── 🎄 Noël ──
+    case "sapinnoel":
+      return (
+        <>
+          <span className="hb-halo" style={{ left: "-15%", top: "-6%", width: "130%", height: "105%", background: "radial-gradient(closest-side, rgba(255,214,120,.32), rgba(255,214,120,0))" }} />
+          <span className="hb-etoile-sapin" style={{ left: "50%", top: "5%" }} />
+          {[[40.6, 39.4, "#ffe7a8"], [55.7, 62.7, "#ff9fd0"], [81.7, 70.3, "#ffe7a8"], [48.9, 48, "#9fd8ff"], [22.1, 55.1, "#ffe7a8"], [43.9, 54, "#ff9fd0"], [67.3, 79.3, "#ffe7a8"], [53.3, 75.8, "#9fd8ff"], [40.6, 68.3, "#ffe7a8"], [30, 72, "#c9a8ff"], [62, 36, "#ffe7a8"], [70, 55, "#9fd8ff"], [36, 26, "#ff9fd0"], [58, 22, "#ffe7a8"], [26, 80, "#ffe7a8"]].map(([x, y, c], i) => (
+            <Lueur key={i} x={x as number} y={y as number} t={9} c={c as string} d={(i * 0.37) % 2.4} />
+          ))}
+        </>
+      );
+    case "cheminee":
+      return (
+        <>
+          <span className="hb-halo hb-feu-halo" style={{ left: "10%", top: "45%", width: "80%", height: "70%", background: "radial-gradient(closest-side, rgba(255,150,60,.55), rgba(255,150,60,0))" }} />
+          <span className="hb-zone" style={{ left: "35%", top: "58%", width: "30%", height: "34%", borderRadius: "45% 45% 8% 8%" }}>
+            <span className="hb-feu" />
+            {[0, 1, 2, 3].map((i) => <span key={i} className="hb-braise" style={{ left: `${22 + i * 17}%`, animationDelay: `${-i * 0.7}s`, animationDuration: `${2.2 + (i % 2) * 0.8}s` }} />)}
+          </span>
+          <span className="hb-flamme" style={{ left: "24%", top: "3.5%" }} /><span className="hb-flamme" style={{ left: "33.5%", top: "11%", animationDelay: "-.4s" }} />
+          <Lueur x={73} y={10} t={12} c="#d6b3ff" d={0.6} /><Lueur x={50} y={26} t={8} d={1.2} />
+        </>
+      );
+    case "bougies":
+      return (
+        <>
+          <span className="hb-halo" style={{ left: "-30%", top: "-20%", width: "160%", height: "110%", background: "radial-gradient(closest-side, rgba(255,200,110,.45), rgba(255,200,110,0))" }} />
+          <span className="hb-flamme grande" style={{ left: "42.7%", top: "12%" }} /><span className="hb-flamme grande" style={{ left: "67%", top: "39%", animationDelay: "-.5s" }} />
+        </>
+      );
+    case "boulenoel":
+      return (
+        <>
+          <span className="hb-zone" style={{ left: "8%", top: "2%", width: "84%", height: "64%", borderRadius: "50%" }}>
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => <span key={i} className="hb-flocon" style={{ left: `${8 + ((i * 41) % 84)}%`, animationDuration: `${3.4 + (i % 4) * 0.9}s`, animationDelay: `${-i * 0.8}s` }} />)}
+            <span className="hb-brillance" />
+          </span>
+          <Lueur x={48} y={50} t={14} c="#ffd27a" d={0.3} /><Lueur x={63} y={20} t={12} d={1.1} /><Lueur x={50} y={73} t={12} d={1.8} />
+        </>
+      );
+    case "guirlandenoel":
+      return (<>{[[10.2, 55.8], [22.9, 72.2], [33, 52.7], [39.3, 84.7], [51.3, 34.8], [55, 59], [63.9, 83.4], [68.8, 52.7], [79.4, 69.2], [90.1, 56.6], [24.4, 45.9], [75, 47.2]].map(([x, y], i) => <Lueur key={i} x={x} y={y} t={6} c={i % 3 ? "#ffe7a8" : "#d6b3ff"} d={i * 0.33} />)}</>);
+    case "couronnenoel":
+      return (<><Lueur x={48.4} y={53} t={16} d={0.2} /><Lueur x={50.7} y={17.5} t={12} d={1} /><Lueur x={19.4} y={62.6} t={11} d={1.6} /><Lueur x={84.7} y={44.8} t={11} d={2.1} /><Lueur x={65.7} y={81.8} t={11} d={0.7} /></>);
+    case "traineau":
+      return (<><span className="hb-halo" style={{ left: "70%", top: "5%", width: "45%", height: "50%", background: "radial-gradient(closest-side, rgba(255,210,120,.6), rgba(255,210,120,0))" }} /><Lueur x={92.6} y={27} t={12} d={0.4} /><span className="hb-zone" style={{ inset: 0 }}><span className="hb-brillance" /></span><Lueur x={35.4} y={37.8} t={8} d={1.3} /><Lueur x={66} y={38.5} t={9} d={2} /></>);
+    case "cadeaux":
+      return (<><span className="hb-zone" style={{ inset: 0 }}><span className="hb-brillance" /></span><Lueur x={30} y={30} t={10} d={0.3} /><Lueur x={75} y={45} t={9} d={1.4} /><Lueur x={22} y={80} t={10} d={2.2} /></>);
+    case "chaussettes":
+      return (<><Lueur x={18} y={58} t={9} d={0.5} /><Lueur x={52} y={60} t={9} d={1.3} /><Lueur x={86} y={55} t={9} d={2} /></>);
     default:
       return null;
   }
 }
 
-const BOUGE: Record<string, string> = { herbe: "hb-ondule", plante: "hb-feuilles" };
+const BOUGE: Record<string, string> = { herbe: "hb-ondule", plante: "hb-feuilles", chaussettes: "hb-balance-doux", sapinnoel: "hb-sapin" };
 
 // La nuit : la partie lumineuse de l'objet reste éclairée (découpée dans l'image) et diffuse un halo doux.
 const VEILLEUSE: Record<string, { clip?: string; halo: string; c: string }> = {
@@ -220,6 +285,14 @@ const VEILLEUSE: Record<string, { clip?: string; halo: string; c: string }> = {
   nuage: { halo: "left:-10%;top:-10%;width:120%;height:120%", c: "255,240,200" },
   coffre: { halo: "left:5%;top:5%;width:90%;height:80%", c: "255,226,122" },
   tapis: { halo: "left:0;top:-20%;width:100%;height:140%", c: "255,226,122" },
+  // Noël : la nuit, le sapin, le feu de cheminée, les bougies et la lanterne éclairent la pièce
+  sapinnoel: { clip: "polygon(50% 0, 88% 78%, 12% 78%)", halo: "left:-30%;top:-10%;width:160%;height:110%", c: "255,214,120" },
+  cheminee: { clip: "inset(56% 34% 8% 34% round 30% 30% 4% 4%)", halo: "left:-30%;top:20%;width:160%;height:110%", c: "255,140,50" },
+  bougies: { clip: "inset(0 25% 45% 25%)", halo: "left:-60%;top:-40%;width:220%;height:150%", c: "255,190,100" },
+  boulenoel: { clip: "ellipse(42% 32% at 50% 33%)", halo: "left:-35%;top:-25%;width:170%;height:110%", c: "200,170,255" },
+  guirlandenoel: { halo: "left:-5%;top:0%;width:110%;height:130%", c: "255,226,122" },
+  traineau: { clip: "inset(5% 0 55% 82%)", halo: "left:55%;top:-10%;width:70%;height:70%", c: "255,210,120" },
+  couronnenoel: { halo: "left:-10%;top:-10%;width:120%;height:120%", c: "255,226,122" },
 };
 const css = (t: string) => Object.fromEntries(t.split(";").map((d) => d.split(":")).map(([k, v]) => [k, v]));
 
@@ -322,6 +395,20 @@ export function DecorScene({ habitat, nuit = false }: { habitat: Habitat; nuit?:
         .hb-brillance{position:absolute;top:-20%;bottom:-20%;width:18%;left:-30%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));transform:skewX(-18deg);animation:hbBrille 5s ease-in-out infinite;mix-blend-mode:screen}
         @keyframes hbBrille{0%,55%{left:-30%}85%,100%{left:120%}}
         .hb-scint{animation:hbScint 2.4s ease-in-out infinite}@keyframes hbScint{50%{opacity:.2}}
+        .hb-etoile-sapin{position:absolute;width:26%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffe07a 22%,rgba(255,214,90,0) 70%);mix-blend-mode:screen;animation:hbEtoile 2.8s ease-in-out infinite}
+        @keyframes hbEtoile{0%,100%{opacity:.55;scale:.85}50%{opacity:1;scale:1.25}}
+        .hb-sapin{transform-origin:50% 95%;animation:hbSapin 7s ease-in-out infinite}@keyframes hbSapin{0%,100%{transform:rotate(-.4deg)}50%{transform:rotate(.5deg)}}
+        .hb-balance-doux{transform-origin:50% 0;animation:hbBal2 4.5s ease-in-out infinite}@keyframes hbBal2{50%{transform:rotate(1.6deg)}}
+        .hb-feu{position:absolute;left:8%;right:8%;bottom:-6%;height:96%;background:radial-gradient(ellipse 30% 48% at 50% 82%,#fff6c8 0%,#ffd060 30%,rgba(255,120,30,.75) 58%,rgba(255,80,20,0) 78%),radial-gradient(ellipse 22% 38% at 30% 86%,rgba(255,170,60,.85),rgba(255,90,20,0) 75%),radial-gradient(ellipse 22% 40% at 70% 86%,rgba(255,170,60,.85),rgba(255,90,20,0) 75%);mix-blend-mode:screen;transform-origin:50% 100%;animation:hbFeu .9s ease-in-out infinite alternate}
+        @keyframes hbFeu{0%{transform:scale(1,1);opacity:.75}35%{transform:scale(1.05,1.12) skewX(2deg);opacity:1}70%{transform:scale(.96,1.05) skewX(-2deg);opacity:.85}100%{transform:scale(1.03,.94);opacity:.95}}
+        .hb-feu-halo{animation:hbFeuHalo 1.3s ease-in-out infinite alternate}@keyframes hbFeuHalo{0%{opacity:.6}100%{opacity:1}}
+        .hb-braise{position:absolute;bottom:12%;width:4%;aspect-ratio:1;border-radius:50%;background:#ffd27a;box-shadow:0 0 6px #ff9a3c;animation:hbBraise 2.6s ease-out infinite}
+        @keyframes hbBraise{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translate(18%,-420%);opacity:0}}
+        .hb-flamme{position:absolute;width:4.5%;aspect-ratio:.6;transform:translate(-50%,-50%);border-radius:50% 50% 45% 45%/62% 62% 38% 38%;background:radial-gradient(ellipse at 50% 70%,#fff 0%,#ffe48a 40%,rgba(255,170,60,0) 75%);mix-blend-mode:screen;animation:hbFlamme 1.1s ease-in-out infinite alternate}
+        .hb-flamme.grande{width:13%}
+        @keyframes hbFlamme{0%{scale:1 1;rotate:-2deg;opacity:.8}50%{scale:1.08 1.15;rotate:2deg;opacity:1}100%{scale:.95 1.04;rotate:-1deg;opacity:.9}}
+        .hb-flocon{position:absolute;top:-8%;width:4.5%;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 0 3px #fff;opacity:.9;animation:hbFlocon 4s linear infinite}
+        @keyframes hbFlocon{0%{transform:translate(0,0)}50%{transform:translate(60%,700%)}100%{transform:translate(-30%,1500%);opacity:.2}}
         .hb-derive{animation:hbDer 14s ease-in-out infinite}@keyframes hbDer{50%{transform:translate(20px,-60px)}}
         .hb-derive2{animation:hbDer2 18s ease-in-out infinite}@keyframes hbDer2{50%{transform:translate(-20px,70px)}}
         .hb-vent{animation:hbVent 12s linear infinite}@keyframes hbVent{from{transform:translateX(-160px)}to{transform:translateX(160px)}}

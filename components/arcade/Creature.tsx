@@ -29,7 +29,13 @@ export function especeInfo(e: Espece) {
 
 // ── Boutique d'accessoires ──────────────────────────────────
 
-export const ACCESSOIRES: { key: string; nom: string; emplacement: Emplacement; prix: number }[] = [
+/** Édition limitée de Noël : en boutique du 1er au 31 décembre (heure de Paris) ; ce qui est acheté est gardé pour toujours. */
+export function editionNoelOuverte(d = new Date()): boolean {
+  const m = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", month: "numeric" }).format(d);
+  return m === "12";
+}
+
+export const ACCESSOIRES: { key: string; nom: string; emplacement: Emplacement; prix: number; limite?: "noel" }[] = [
   { key: "fleur", nom: "Fleur des étoiles", emplacement: "tete", prix: 40 },
   { key: "noeud", nom: "Gros nœud", emplacement: "tete", prix: 50 },
   { key: "casquette", nom: "Casquette gamer", emplacement: "tete", prix: 70 },
@@ -44,6 +50,15 @@ export const ACCESSOIRES: { key: string; nom: string; emplacement: Emplacement; 
   { key: "papillon", nom: "Nœud papillon", emplacement: "cou", prix: 50 },
   { key: "echarpe", nom: "Écharpe douillette", emplacement: "cou", prix: 80 },
   { key: "collier", nom: "Collier étoile", emplacement: "cou", prix: 130 },
+  // 🎄 Édition limitée de Noël (décembre)
+  { key: "bonnetnoel", nom: "Bonnet du Père Noël", emplacement: "tete", prix: 120, limite: "noel" },
+  { key: "bonnettricot", nom: "Bonnet tricoté d'hiver", emplacement: "tete", prix: 100, limite: "noel" },
+  { key: "serretete", nom: "Bois de renne", emplacement: "tete", prix: 110, limite: "noel" },
+  { key: "cacheoreilles", nom: "Cache-oreilles douillet", emplacement: "tete", prix: 110, limite: "noel" },
+  { key: "lunettesnoel", nom: "Lunettes des fêtes", emplacement: "yeux", prix: 130, limite: "noel" },
+  { key: "collierclochette", nom: "Collier à clochette", emplacement: "cou", prix: 90, limite: "noel" },
+  { key: "colliernoeud", nom: "Ruban de Noël", emplacement: "cou", prix: 80, limite: "noel" },
+  { key: "echarpenoel", nom: "Écharpe de laine", emplacement: "cou", prix: 90, limite: "noel" },
 ];
 
 
@@ -69,9 +84,18 @@ const POSE: Record<string, { w: number; ay: number; ax?: number; dy?: number }> 
   papillon: { w: 1.0, ay: 0.45 },
   echarpe: { w: 1.6, ay: 0.3 },
   collier: { w: 1.6, ay: 0.12 },
+  // Noël (réglés sur les 5 espèces, bébé et adulte)
+  bonnetnoel: { w: 2.25, ay: 0.8, ax: 0.45 },
+  bonnettricot: { w: 2.05, ay: 0.88 },
+  serretete: { w: 2.0, ay: 0.72 },
+  cacheoreilles: { w: 3.1, ay: 0.06 },
+  lunettesnoel: { w: 2.2, ay: 0.5, ax: 0.57 },
+  collierclochette: { w: 1.6, ay: 0.12 },
+  colliernoeud: { w: 1.5, ay: 0.3 },
+  echarpenoel: { w: 1.6, ay: 0.2 },
 };
 // proportions (hauteur / largeur) des images portées
-const RATIO: Record<string, number> = { fleur: 350 / 328, noeud: 313 / 378, casquette: 502 / 728, bonnet: 383 / 321, hautdeforme: 312 / 375, sorciere: 342 / 374, couronne: 250 / 364, aureole: 450 / 640, monocle: 370 / 306, soleil: 192 / 517, coeurs: 197 / 505, papillon: 241 / 433, echarpe: 396 / 404, collier: 333 / 445 };
+const RATIO: Record<string, number> = { fleur: 350 / 328, noeud: 313 / 378, casquette: 502 / 728, bonnet: 383 / 321, hautdeforme: 312 / 375, sorciere: 342 / 374, couronne: 250 / 364, aureole: 450 / 640, monocle: 370 / 306, soleil: 192 / 517, coeurs: 197 / 505, papillon: 241 / 433, echarpe: 396 / 404, collier: 333 / 445, bonnetnoel: 305 / 461, bonnettricot: 345 / 345, serretete: 301 / 426, cacheoreilles: 222 / 520, lunettesnoel: 206 / 520, collierclochette: 227 / 422, colliernoeud: 255 / 371, echarpenoel: 291 / 384 };
 const DOSSIER: Record<Emplacement, string> = { tete: "tetes", yeux: "yeux", cou: "yeux" };
 
 // Les têtes n'ont pas toutes la même largeur par rapport à l'écart des yeux (bulle du chat, casque du robot…)

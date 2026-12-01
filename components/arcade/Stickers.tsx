@@ -13,7 +13,8 @@ export type NomSticker =
   | "bulle" | "etincelle" | "coeur" | "zzz" | "caca" | "etoile" | "maison" | "oeuf" | "soleil" | "lune" | "fete"
   | "planete" | "fusee" | "comete" | "soucoupe" | "robot" | "boule" | "cible"
   | "points" | "eclats" | "booster" | "fragment" | "combo" | "pack" | "tresor" | "cadeau"
-  | "citrouille" | "sucre" | "feuille";
+  | "citrouille" | "sucre" | "feuille"
+  | "perenoel" | "sapin" | "bonhomme" | "flocon" | "chaussette" | "boulenoel";
 
 const C = { strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
@@ -377,7 +378,63 @@ const DESSINS: Record<NomSticker, ReactNode> = {
       <Reflet d="M14 34 v10" />
     </>
   ),
+  // ── 🎄 Noël : ce qu'on attrape au jeu du compagnon en décembre ──
+  perenoel: (
+    <>
+      <path d="M14 26 C16 10 30 4 44 8 C52 10 56 16 58 22 L50 24 C46 18 40 16 34 18 Z" fill="#e8314f" stroke="#9e1430" strokeWidth="2.2" {...C} />
+      <circle cx="58" cy="23" r="5" fill="#fff" stroke="#cfd6e6" strokeWidth="1.6" />
+      <circle cx="32" cy="36" r="15" fill="#ffd9c2" stroke="#d99a7a" strokeWidth="2" />
+      <path d="M12 28 Q32 20 52 28" stroke="#fff" strokeWidth="8" fill="none" {...C} />
+      <path d="M15 40 C16 56 26 62 32 62 C38 62 48 56 49 40 C44 46 38 46 32 44 C26 46 20 46 15 40 Z" fill="#fff" stroke="#cfd6e6" strokeWidth="1.8" {...C} />
+      <ellipse cx="26" cy="34" rx="2.2" ry="2.8" fill="#2b1640" /><ellipse cx="38" cy="34" rx="2.2" ry="2.8" fill="#2b1640" />
+      <circle cx="32" cy="40" r="3" fill="#ff8f8f" />
+      <ellipse cx="21" cy="39" rx="3" ry="1.8" fill="#ff8fc4" opacity=".7" /><ellipse cx="43" cy="39" rx="3" ry="1.8" fill="#ff8fc4" opacity=".7" />
+    </>
+  ),
+  sapin: (
+    <>
+      <path d="M32 8 L50 30 H42 L54 46 H40 L46 54 H18 L24 46 H10 L22 30 H14 Z" fill="#2fa860" stroke="#14653a" strokeWidth="2.4" {...C} />
+      <rect x="28" y="54" width="8" height="7" rx="2" fill="#8a5a3a" stroke="#5a3520" strokeWidth="1.8" />
+      <path d="M32 2 l2.4 5 5.4 .6 -4 3.6 1.2 5.3 -5 -2.8 -5 2.8 1.2 -5.3 -4 -3.6 5.4 -.6 Z" fill="#ffd66b" stroke="#c48a1e" strokeWidth="1.4" {...C} />
+      <circle cx="26" cy="28" r="2.6" fill="#ff5d73" /><circle cx="38" cy="38" r="2.6" fill="#ffd66b" /><circle cx="24" cy="44" r="2.6" fill="#7cc4ff" /><circle cx="40" cy="50" r="2.6" fill="#ff7ad9" />
+    </>
+  ),
+  bonhomme: (
+    <>
+      <circle cx="32" cy="44" r="16" fill="#fff" stroke="#b9c6e0" strokeWidth="2.2" />
+      <circle cx="32" cy="22" r="11" fill="#fff" stroke="#b9c6e0" strokeWidth="2.2" />
+      <path d="M22 30 Q32 36 42 30 L44 34 Q32 40 20 34 Z" fill="#e8314f" stroke="#9e1430" strokeWidth="1.6" {...C} />
+      <path d="M38 33 l4 10 -5 1 Z" fill="#e8314f" stroke="#9e1430" strokeWidth="1.4" {...C} />
+      <path d="M22 13 h20 l-2 -8 h-16 Z" fill="#3d2a5c" stroke="#24163d" strokeWidth="1.6" {...C} />
+      <ellipse cx="28" cy="20" rx="1.8" ry="2.2" fill="#2b1640" /><ellipse cx="36" cy="20" rx="1.8" ry="2.2" fill="#2b1640" />
+      <path d="M32 23 l7 2 -7 1.4 Z" fill="#ff9a3c" />
+      <circle cx="32" cy="42" r="1.8" fill="#2b1640" /><circle cx="32" cy="50" r="1.8" fill="#2b1640" />
+    </>
+  ),
+  flocon: (
+    <>
+      <g stroke="#bfe3ff" strokeWidth="4.5" {...C}><path d="M32 6 V58 M9.5 19 L54.5 45 M9.5 45 L54.5 19" /></g>
+      <g stroke="#fff" strokeWidth="2.2" fill="none" {...C}><path d="M32 6 V58 M9.5 19 L54.5 45 M9.5 45 L54.5 19 M26 10 l6 6 6 -6 M26 54 l6 -6 6 6 M11 27 l8 -1 -2 -8 M53 37 l-8 1 2 8 M11 37 l8 1 -2 8 M53 27 l-8 -1 2 -8" /></g>
+      <circle cx="32" cy="32" r="4" fill="#fff" />
+    </>
+  ),
+  chaussette: (
+    <>
+      <path d="M20 14 H42 V38 C42 44 46 48 50 50 C56 53 54 62 46 61 L26 58 C18 57 16 50 20 44 Z" fill="#e8314f" stroke="#9e1430" strokeWidth="2.4" {...C} />
+      <rect x="17" y="8" width="28" height="11" rx="5" fill="#fff" stroke="#cfd6e6" strokeWidth="2" />
+      <path d="M30 32 l1.6 3.4 3.7 .4 -2.8 2.5 .8 3.6 -3.3 -1.9 -3.3 1.9 .8 -3.6 -2.8 -2.5 3.7 -.4 Z" fill="#ffd66b" />
+    </>
+  ),
+  boulenoel: (
+    <>
+      <path d="M28 6 h8 v6 h-8 Z" fill="#ffd66b" stroke="#c48a1e" strokeWidth="1.8" />
+      <circle cx="32" cy="36" r="22" fill="#b57cff" stroke="#3d1590" strokeWidth="2.4" />
+      <path d="M11 32 Q32 40 53 32 M12 42 Q32 50 52 42" stroke="#ffd66b" strokeWidth="3" fill="none" {...C} />
+      <Reflet d="M20 26 q4 -8 12 -10" />
+    </>
+  ),
 };
+
 
 export default function Sticker({ nom, taille = 32, className = "", titre }: { nom: NomSticker; taille?: number; className?: string; titre?: string }) {
   return (
