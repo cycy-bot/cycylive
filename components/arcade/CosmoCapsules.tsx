@@ -76,23 +76,37 @@ const MACHINE_NOEL: Machine = {
   lumieres: [[50.5, 9.5, 0.9], [6, 73, 0.55], [95, 73.5, 0.55], [14, 7, 0.55], [86.5, 7, 0.55]],
 };
 
+// 🎃 Halloween : machine et capsules d'Halloween (une capsule par rareté), sur leur fond
+const BOULE_HALLOWEEN: Record<Rarete, string> = {
+  commune: "/figurines/boule-hal-citrouille.webp", peu: "/figurines/boule-hal-fantome.webp", rare: "/figurines/boule-hal-etoile.webp",
+  epique: "/figurines/boule-hal-chauvesouris.webp", legendaire: "/figurines/boule-hal-lune.webp", mythique: "/figurines/boule-hal-toile.webp",
+};
+const MACHINE_HALLOWEEN: Machine = {
+  src: "/figurines/machine-halloween.webp",
+  globe: { x: 50.2, y: 40.6, rx: 44.5, ry: 19.8 },
+  bouton: { x: 50, y: 68.1, r: 8.8 },
+  sortie: { x: 51.7, y: 88.1 },
+  lumieres: [[49.8, 8.2, 0.9], [16.6, 4.5, 0.5], [81, 4.5, 0.5], [12.8, 70, 0.55], [88.2, 70, 0.55]],
+};
+const FOND_MACHINE: Record<string, string> = { noel: "/figurines/fond-machine-419436a00b.webp", halloween: "/figurines/fond-machine-halloween.webp" };
+
 /** Petite boule (légende, album). */
-function BouleImg({ rarete, taille = 28, className = "" }: { rarete: Rarete; taille?: number; className?: string }) {
+function BouleImg({ rarete, taille = 28, className = "", boules = BOULE }: { rarete: Rarete; taille?: number; className?: string; boules?: Record<Rarete, string> }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={BOULE[rarete]} alt="" width={taille} height={taille} className={className} style={{ width: taille, height: taille }} draggable={false} />;
+  return <img src={boules[rarete]} alt="" width={taille} height={taille} className={className} style={{ width: taille, height: taille }} draggable={false} />;
 }
 
 /** La grande capsule : la boule de la bonne couleur, la figurine se devine à travers le haut transparent. */
-function GrandeCapsule({ res, etape }: { res: Resultat; etape: "tombe" | "posee" | "ouvre" }) {
+function GrandeCapsule({ res, etape, boules = BOULE }: { res: Resultat; etape: "tombe" | "posee" | "ouvre"; boules?: Record<Rarete, string> }) {
   return (
     <div className={`cc-grande ${etape === "tombe" ? "cc-chute" : etape === "posee" ? "cc-balance" : "cc-craque"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={BOULE[res.rarete]} alt="" className="cc-moitie cc-bas" draggable={false} />
+      <img src={boules[res.rarete]} alt="" className="cc-moitie cc-bas" draggable={false} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={BOULE[res.rarete]} alt="" className="cc-moitie cc-haut" draggable={false} />
+      <img src={boules[res.rarete]} alt="" className="cc-moitie cc-haut" draggable={false} />
       <div className="cc-interieur"><FigurineVisuel id={res.figurine} image={res.image} taille={130} /></div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={BOULE[res.rarete]} alt="" className="cc-moitie cc-brillance" draggable={false} />
+      <img src={boules[res.rarete]} alt="" className="cc-moitie cc-brillance" draggable={false} />
     </div>
   );
 }
@@ -133,12 +147,18 @@ export default function CosmoCapsules() {
   const [collection, setCollection] = useState("toutes");
   // 🎄 Saison de Noël : la machine décorée pour tout le monde (même sans être connecté), dès minuit le 1er décembre
   const saisonSite = useSaison();
-  const noelLocal = saisonSite?.saison?.cle === "noel" || saisonSite?.decor === "noel";
+  // aperçu d'un décor (?decor=…) : il passe avant la saison du jour
+  const cleSite = saisonSite?.apercu ? saisonSite.decor : saisonSite?.saison?.cle;
+  const noelLocal = cleSite === "noel";
   const saison = etat?.saison || null;
   const noel = Boolean(saison) || (!etat && noelLocal);
   const vis = useVisuels();
-  const M0 = noel ? MACHINE_NOEL : MACHINE;
+  // 🎃 Halloween (calendrier des saisons) : la machine et les capsules d'Halloween
+  const halloween = !noel && cleSite === "halloween";
+  const theme = noel ? "noel" : halloween ? "halloween" : "";
+  const M0 = noel ? MACHINE_NOEL : halloween ? MACHINE_HALLOWEEN : MACHINE;
   const M = { ...M0, src: vis(M0.src) };
+  const boules: Record<Rarete, string> = Object.fromEntries(RARETES.map((r) => [r, vis((halloween ? BOULE_HALLOWEEN : BOULE)[r])])) as Record<Rarete, string>;
   // l'album s'ouvre sur les collections de Noël pendant la saison
   const [albumOuvert, setAlbumOuvert] = useState(false);
   useEffect(() => {
@@ -222,7 +242,7 @@ export default function CosmoCapsules() {
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
       <div className="min-w-0">
         {/* ── La machine ── */}
-        <div className={`cc-scene ${noel ? "cc-noel" : ""} relative overflow-hidden rounded-[28px] px-4 pb-6 pt-5`} style={noel ? { backgroundImage: `url(${vis("/figurines/fond-machine-419436a00b.webp")})`, backgroundColor: "#1c1040" } : undefined}>
+        <div className={`cc-scene ${theme ? "cc-noel" : ""} relative overflow-hidden rounded-[28px] px-4 pb-6 pt-5`} style={theme ? { backgroundImage: `url(${vis(FOND_MACHINE[theme])})`, backgroundColor: halloween ? "#1a0a2a" : "#1c1040" } : undefined}>
           <div className="cc-etoiles" aria-hidden />
           <p className="cc-titre relative text-center text-2xl sm:text-3xl font-black tracking-wide">Cosmo-Capsules</p>
           {noel ? (
@@ -234,6 +254,11 @@ export default function CosmoCapsules() {
                   {saison.possedees} / {saison.total} figurines de Noël{saison.possedees < saison.total ? (saison.rattrapage ? ` · rattrapage : ta capsule du jour te donne une figurine qui te manque (encore ${saison.joursRestants} jour${saison.joursRestants > 1 ? "s" : ""})` : ` · encore ${saison.joursRestants} jour${saison.joursRestants > 1 ? "s" : ""}`) : " · collection complète 🎉"}
                 </p>
               ) : null}
+            </div>
+          ) : halloween ? (
+            <div className="relative mb-2 text-center">
+              <p className="text-sm font-black uppercase tracking-[.18em] text-[#fdba74] drop-shadow">🎃 Édition spéciale Halloween</p>
+              <p className="text-sm text-[#efe6ff] drop-shadow">Une capsule par jour · une figurine à collectionner · un cadeau sur Discord</p>
             </div>
           ) : (
             <p className="relative mb-2 text-center text-sm text-[#7a5aa8]">Une capsule par jour · une figurine à collectionner · un cadeau sur Discord</p>
@@ -265,7 +290,7 @@ export default function CosmoCapsules() {
                 <div className="cc-voile" aria-hidden />
                 <button type="button" onClick={ouvrir} disabled={anim !== "posee"} className="relative" aria-label={anim === "posee" ? "Ouvrir la capsule" : "Capsule"}>
                   <div className="cc-halo" style={{ background: `radial-gradient(circle, ${couleur}aa 0%, transparent 65%)` }} aria-hidden />
-                  <GrandeCapsule res={resultat} etape={anim === "tombe" ? "tombe" : anim === "posee" ? "posee" : "ouvre"} />
+                  <GrandeCapsule res={resultat} boules={boules} etape={anim === "tombe" ? "tombe" : anim === "posee" ? "posee" : "ouvre"} />
                   {anim === "posee" ? (
                     <span className="absolute -top-10 left-1/2 w-max -translate-x-1/2 rounded-full bg-white/90 px-4 py-1.5 text-sm font-black text-[#7a3a8a] shadow">
                       Touche la capsule pour l&apos;ouvrir ! <span style={{ color: couleur }}>· {NOM_RARETE[rar]}</span>
@@ -412,6 +437,11 @@ export default function CosmoCapsules() {
             <p className="mb-1 font-semibold text-ink">🎄 Spécial Noël, jusqu&apos;au 25 décembre</p>
             <p>La machine ne contient que les figurines de Noël, en <strong className="text-ink">édition limitée</strong>. Chaque capsule t&apos;en donne une que tu n&apos;as pas encore : une capsule par jour, et ta collection sera <strong className="text-ink">complète le 25 décembre</strong>, sans aucun doublon. Les Légendaires et la Mythique arrivent avec leurs gros cadeaux 🎁</p>
           </div>
+        ) : halloween ? (
+          <div className="mb-4 rounded-2xl border border-[#f97316]/30 bg-[#f97316]/10 p-3 text-sm text-ink-soft">
+            <p className="mb-1 font-semibold text-ink">🎃 Spécial Halloween</p>
+            <p>La machine se déguise et ses capsules aussi : chaque rareté a sa capsule d&apos;Halloween, à retrouver juste en dessous. 👻</p>
+          </div>
         ) : null}
         <ol className="mb-5 list-inside list-decimal space-y-2 text-sm text-ink-soft">
           <li>Connecte-toi avec Discord, puis tourne la manivelle : <strong className="text-ink">une capsule par jour</strong>.</li>
@@ -424,7 +454,7 @@ export default function CosmoCapsules() {
         <ul className="space-y-2 text-sm">
           {RARETES.map((r) => (
             <li key={r} className="flex items-start gap-2.5">
-              <BouleImg rarete={r} taille={30} className="mt-0.5 shrink-0" />
+              <BouleImg rarete={r} boules={boules} taille={halloween ? 34 : 30} className="mt-0.5 shrink-0" />
               <span className="flex-1 text-ink-soft">
                 <span className="font-semibold" style={{ color: COULEUR_RARETE[r] }}>{NOM_RARETE[r]}</span> <span className="text-ink-soft/60">· {String(chances[r] ?? 0).replace(".", ",")} %</span>
                 {etat?.gains?.[r] ? <><br />{etat.gains[r].join(", ou ")}</> : null}

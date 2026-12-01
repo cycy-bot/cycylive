@@ -159,13 +159,16 @@ export function GrappinSaison({ accent }: { accent: string }) {
 const MACHINES: Record<Theme, { src: string; ratio: number; fond?: string }> = {
   astral: { src: "/figurines/machine.webp", ratio: 932 / 640 },
   noel: { src: "/figurines/machine-6741bb8e72.webp", ratio: 1000 / 663, fond: "/figurines/fond-machine-419436a00b.webp" },
-  // machines d'Halloween et de Pâques : à venir (la machine habituelle en attendant)
-  halloween: { src: "/figurines/machine.webp", ratio: 932 / 640 },
+  halloween: { src: "/figurines/machine-halloween.webp", ratio: 936 / 700, fond: "/figurines/fond-machine-halloween.webp" },
+  // machine de Pâques : à venir (la machine habituelle en attendant)
   paques: { src: "/figurines/machine.webp", ratio: 932 / 640 },
 };
 
 export function CapsulesSaison({ accent }: { accent: string }) {
-  const m = MACHINES[useTheme()];
+  const th = useTheme();
+  const m = MACHINES[th];
+  const hal = th === "halloween";
+  const boule = (b: string) => (hal ? `/figurines/boule-hal-${({ doree: "lune", rose: "citrouille", bleue: "etoile", violette: "chauvesouris", irisee: "fantome", turquoise: "toile" } as Record<string, string>)[b]}.webp` : `/figurines/boule-${b}.webp`);
   const h = 192, w = h / m.ratio;
   const boules: [string, number, number, number][] = [
     ["doree", 214, 150, 40], ["rose", 262, 162, 32], ["bleue", 236, 108, 30], ["violette", 286, 118, 26], ["irisee", 204, 70, 26], ["turquoise", 258, 62, 22],
@@ -184,7 +187,7 @@ export function CapsulesSaison({ accent }: { accent: string }) {
       <ellipse cx="104" cy="194" rx="56" ry="7" fill="#000" opacity="0.35" />
       <image href={V(m.src)} x={104 - w / 2} y="6" width={w} height={h} preserveAspectRatio="xMidYMid meet" />
       {boules.map(([b, x, y, t], i) => (
-        <image key={i} href={`/figurines/boule-${b}.webp`} x={x - t / 2} y={y - t / 2} width={t} height={t} />
+        <image key={i} href={V(boule(b))} x={x - t / 2} y={y - t / 2} width={t} height={t} />
       ))}
       {[[182, 34, 1], [300, 40, 0.8], [300, 182, 0.7], [186, 120, 0.6]].map(([x, y, s], i) => etoile(x, y, s, "#ffe7a8", i))}
     </>
