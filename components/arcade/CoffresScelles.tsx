@@ -148,70 +148,48 @@ async function appel(corps: Record<string, unknown>): Promise<Partie> {
   return d as Partie;
 }
 
-// Le décor de la salle : une alcôve voûtée ouverte sur la nébuleuse, des colonnes dorées, une estrade de
-// marbre, un rayon de lumière et des paillettes qui flottent (dans la même ambiance que les autres jeux).
-function DecorSalle() {
+// Le décor de la salle : une illustration par thème (public/coffres/fonds/<theme>.webp) — l'observatoire
+// astral le reste de l'année, et un fond de fête pendant Noël, Halloween et Pâques (calendrier des saisons).
+// Un voile assombrit le centre pour que le texte reste lisible, des paillettes flottent par-dessus.
+const FONDS: Record<string, { voile: string; paillette: string }> = {
+  astral: { voile: "13,7,28", paillette: "#ffe7a8" },
+  noel: { voile: "18,14,48", paillette: "#ffffff" },
+  halloween: { voile: "20,8,34", paillette: "#ffb35c" },
+  paques: { voile: "46,22,72", paillette: "#ffd1f0" },
+};
+const themeSalle = (cle?: string | null) => (cle && cle in FONDS ? cle : "astral");
+
+export function DecorSalle({ theme }: { theme: string }) {
+  const f = FONDS[theme] || FONDS.astral;
+  const v = f.voile;
   return (
-    <>
-    {/* la salle : hauteur limitée et ancrée en haut, pour que l'arche reste toujours au-dessus du texte */}
-    <svg className="pointer-events-none absolute inset-x-0 top-0 w-full h-[min(100%,520px)] md:h-[min(100%,600px)]" viewBox="0 0 1200 460" preserveAspectRatio="xMidYMin slice" aria-hidden>
-      <defs>
-        <linearGradient id="cs-salle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a1450" /><stop offset="1" stopColor="#0d071c" /></linearGradient>
-        <radialGradient id="cs-ciel" cx="50%" cy="30%" r="75%"><stop offset="0" stopColor="#4d2788" /><stop offset=".55" stopColor="#221250" /><stop offset="1" stopColor="#0f0826" /></radialGradient>
-        <linearGradient id="cs-or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff0b8" /><stop offset=".5" stopColor="#e9b65a" /><stop offset="1" stopColor="#9a6424" /></linearGradient>
-        <linearGradient id="cs-col" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#1f0f3d" /><stop offset=".45" stopColor="#4f3283" /><stop offset="1" stopColor="#160a2e" /></linearGradient>
-        <linearGradient id="cs-marbre" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5a3a96" /><stop offset="1" stopColor="#1a0d38" /></linearGradient>
-        <linearGradient id="cs-rayon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe9b0" stopOpacity=".26" /><stop offset="1" stopColor="#ffc46b" stopOpacity="0" /></linearGradient>
-        <radialGradient id="cs-voile" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#0d071c" stopOpacity="0" /><stop offset="1" stopColor="#0d071c" stopOpacity=".55" /></radialGradient>
-        <filter id="cs-flou" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="24" /></filter>
-        <clipPath id="cs-arche"><path d="M330 400 V190 Q330 34 600 34 Q870 34 870 190 V400 Z" /></clipPath>
-      </defs>
-      <rect width="1200" height="460" fill="url(#cs-salle)" />
-      {/* murs : panneaux sombres et arcs secondaires */}
-      {[90, 1110].map((x) => (
-        <path key={x} d={`M${x - 70} 400 V170 Q${x - 70} 90 ${x} 90 Q${x + 70} 90 ${x + 70} 170 V400 Z`} fill="#1a0d36" stroke="#e9b65a" strokeOpacity=".25" strokeWidth="2" />
+    <div className="pointer-events-none absolute inset-0" aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`/coffres/fonds/${theme}.webp`}
+        srcSet={`/coffres/fonds/${theme}-mobile.webp 960w, /coffres/fonds/${theme}.webp 1672w`}
+        sizes="(min-width: 1024px) 900px, 100vw"
+        alt=""
+        draggable={false}
+        className="cs-fond absolute inset-0 h-full w-full select-none object-cover"
+        style={{ objectPosition: "50% 72%" }}
+      />
+      {/* voile : bords et centre assombris pour la lisibilité, sol bien visible en bas */}
+      <span className="absolute inset-0" style={{ background: `radial-gradient(ellipse 62% 55% at 50% 45%, rgba(${v},.58), rgba(${v},.22) 70%, rgba(${v},.45))` }} />
+      <span className="absolute inset-x-0 top-0 h-1/4" style={{ background: `linear-gradient(rgba(${v},.55), rgba(${v},0))` }} />
+      {/* paillettes qui flottent */}
+      {Array.from({ length: 16 }, (_, i) => (
+        <span
+          key={i}
+          className="cs-poussiere absolute rounded-full"
+          style={{ left: `${(i * 61) % 100}%`, top: `${12 + ((i * 37) % 76)}%`, width: i % 4 ? 3 : 5, height: i % 4 ? 3 : 5, background: f.paillette, boxShadow: `0 0 8px ${f.paillette}`, animationDelay: `${(i % 8) * 0.7}s`, animationDuration: `${5 + (i % 5)}s` }}
+        />
       ))}
-      <g clipPath="url(#cs-arche)">
-        <rect width="1200" height="460" fill="url(#cs-ciel)" />
-        <ellipse cx="470" cy="150" rx="130" ry="55" fill="#ff7fd6" opacity=".22" filter="url(#cs-flou)" />
-        <ellipse cx="740" cy="210" rx="150" ry="60" fill="#6bc4ff" opacity=".2" filter="url(#cs-flou)" />
-        <ellipse cx="620" cy="100" rx="90" ry="34" fill="#ffd27a" opacity=".18" filter="url(#cs-flou)" />
-        {Array.from({ length: 46 }, (_, i) => (
-          <circle key={i} className={i % 4 ? undefined : "cs-scint"} style={{ animationDelay: `${(i % 7) * 0.4}s` }} cx={340 + ((i * 137) % 520)} cy={44 + ((i * 89) % 300)} r={i % 5 ? 1.1 : 2} fill="#fff" opacity={0.35 + (i % 3) * 0.2} />
-        ))}
-        <path d="M530 34 L670 34 L790 400 L410 400 Z" fill="url(#cs-rayon)" />
-      </g>
-      <path d="M330 400 V190 Q330 34 600 34 Q870 34 870 190 V400" fill="none" stroke="url(#cs-or)" strokeWidth="5" opacity=".85" />
-      <path d="M348 400 V194 Q348 54 600 54 Q852 54 852 194 V400" fill="none" stroke="#e9b65a" strokeOpacity=".3" strokeWidth="2" />
-      <path d="M586 20 L600 4 L614 20 L600 36 Z" fill="url(#cs-or)" />
-      {[226, 900].map((x) => (
-        <g key={x}>
-          <rect x={x} y="44" width="74" height="352" fill="url(#cs-col)" />
-          {[0, 1, 2, 3].map((r) => <rect key={r} x={x + 12 + r * 16} y="60" width="4" height="324" fill="#000" opacity=".2" />)}
-          <rect x={x - 10} y="28" width="94" height="20" rx="4" fill="url(#cs-or)" />
-          <rect x={x - 10} y="390" width="94" height="16" rx="4" fill="url(#cs-or)" />
-        </g>
-      ))}
-      {[[410, 140, 9], [800, 160, 8], [440, 300, 6], [770, 300, 7], [520, 80, 5], [690, 88, 6], [150, 250, 6], [1050, 240, 7]].map(([x, y, r], i) => (
-        <g key={i} className="cs-flotte" style={{ animationDelay: `${i * 0.5}s` }}>
-          <ellipse cx={x} cy={y} rx={r} ry={r * 0.82} fill="url(#cs-or)" opacity=".85" />
-        </g>
-      ))}
-      <rect width="1200" height="460" fill="url(#cs-voile)" />
-      {/* fondu vers le bas de la salle : la suite (texte, sol) se pose dans la pénombre */}
-      <linearGradient id="cs-fondu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0d071c" stopOpacity="0" /><stop offset="1" stopColor="#0d071c" /></linearGradient>
-      <rect y="330" width="1200" height="131" fill="url(#cs-fondu)" />
-      <style>{`.cs-scint{animation:cs-scint 3s ease-in-out infinite}@keyframes cs-scint{50%{opacity:.1}}
-        .cs-flotte{animation:cs-flotte 4s ease-in-out infinite}@keyframes cs-flotte{50%{transform:translateY(-8px)}}
-        @media (prefers-reduced-motion: reduce){.cs-scint,.cs-flotte{animation:none}}`}</style>
-    </svg>
-    {/* le sol de marbre : toujours la même hauteur, collé en bas de la salle (le texte reste au-dessus) */}
-    <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-14 w-full md:h-16" viewBox="0 360 1200 100" preserveAspectRatio="none" aria-hidden>
-      <path d="M0 410 Q600 368 1200 410 L1200 460 L0 460 Z" fill="url(#cs-marbre)" />
-      <path d="M0 410 Q600 368 1200 410" fill="none" stroke="url(#cs-or)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-      <path d="M160 444 Q600 410 1040 444" fill="none" stroke="#e9b65a" strokeOpacity=".25" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-    </svg>
-    </>
+      <style>{`.cs-fond{animation:cs-fond 1.2s ease-out both}@keyframes cs-fond{from{opacity:0;transform:scale(1.04)}}
+        .cs-poussiere{opacity:0;animation:cs-poussiere 6s ease-in-out infinite}
+        @keyframes cs-poussiere{0%{opacity:0;transform:translateY(10px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-40px)}}
+        @media (prefers-reduced-motion: reduce){.cs-fond,.cs-poussiere{animation:none}.cs-poussiere{opacity:.5}}`}</style>
+    </div>
   );
 }
 
@@ -263,8 +241,8 @@ export default function CoffresScelles() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
       <div className="relative overflow-hidden rounded-3xl border border-[#e9b65a]/25 px-5 pt-20 pb-20 md:px-8 md:pt-24 md:pb-24 shadow-glow-sm bg-[#0d071c]">
-        <DecorSalle />
-        <div className="relative">
+        <DecorSalle key={themeSalle(saison?.saison?.cle)} theme={themeSalle(saison?.saison?.cle)} />
+        <div className="relative [text-shadow:0_1px_8px_rgba(10,4,24,.85)]">
         {!partie ? (
           <div className="text-center py-10 md:py-14">
             <Pastille nom="coffre" teinte="or" taille="lg" className="mb-4" />
