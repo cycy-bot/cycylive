@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Icone, { Pastille } from "@/components/icones/Icone";
 import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
+import { useSaison } from "@/lib/saison";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord, BotInjoignable } from "@/components/arcade/compteDiscord";
 
 // ============================================================
@@ -52,6 +53,17 @@ function ecrire(cle: string, v: string) {
     /* navigateur sans stockage */
   }
 }
+
+// Les tickets illustrés : image, zone à gratter (masque à la forme exacte du cadre) et pastille du numéro,
+// en % de l'image. Le ticket de Noël a un cadre ajouré : la zone passe dessous et le cadre la recouvre.
+type ModeleTicket = { img: string; ratio: string; zone: [number, number, number, number]; masque: string; numero: [number, number, number, number]; taille: string; encre?: string; fond?: string; cadreDessus?: boolean };
+const TICKETS: Record<string, ModeleTicket> = {
+  astral: { img: "/ticket/ticket.webp", ratio: "1349 / 864", zone: [10.378, 18.634, 79.318, 60.88], masque: "/ticket/zone.png", numero: [79.2, 6.4, 14.6, 5.3], taille: "2.35cqw" },
+  noel: {
+    img: "/ticket/noel.webp", ratio: "1549 / 1015", zone: [10.975, 21.084, 78.115, 56.158], masque: "/ticket/zone-noel.png", numero: [76.6, 10.3, 14.6, 6.0], taille: "2.4cqw", encre: "#6b1420",
+    fond: "radial-gradient(ellipse 80% 80% at 50% 45%, #fffdf8, #fbeedd 70%, #f3dcc4)", cadreDessus: true,
+  },
+};
 
 /** Couche argentée à gratter (canvas). onFini() quand assez de surface est grattée. */
 function CoucheAGratter({ onFini }: { onFini: () => void }) {
@@ -216,6 +228,10 @@ export default function TicketAGratter() {
     if (ticket) ecrire(CLE_GRATTE, ticket.code);
   }, [ticket]);
 
+  const saison = useSaison();
+  const modele = TICKETS[saison?.saison?.cle === "noel" ? "noel" : "astral"];
+  const [zl, zt, zw, zh] = modele.zone;
+  const [nl, nt, nw, nh] = modele.numero;
   const couleur = COULEURS[ticket?.prize.rarity || "commune"] || COULEURS.commune;
   const code = ticket ? ticket.code : "";
 
@@ -257,22 +273,22 @@ export default function TicketAGratter() {
           <div>
             {/* Le ticket (illustration de Cycylive) : la zone à gratter est calée sur le cadre crème,
                 le numéro dans la pastille « N° ». Les positions sont en % de l'image (1349 × 864). */}
-            <div className="tk-ticket relative mx-auto w-full max-w-2xl" style={{ aspectRatio: "1349 / 864", containerType: "inline-size" }}>
+            <div className="tk-ticket relative mx-auto w-full max-w-2xl" style={{ aspectRatio: modele.ratio, containerType: "inline-size" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/ticket/ticket.webp" alt="Ticket galactique" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" />
+              {!modele.cadreDessus && <img src={modele.img} alt="Ticket galactique" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" />}
               {/* numéro du ticket, dans la pastille */}
               <p
                 className="absolute flex items-center overflow-hidden whitespace-nowrap font-mono font-bold text-[#4a2a6e]"
-                style={{ left: "79.2%", top: "6.4%", width: "14.6%", height: "5.3%", fontSize: "2.35cqw", letterSpacing: "0.06em" }}
-                aria-label={`Ticket numéro ${revele ? code : "caché"}`}
+                style={{ left: `${nl}%`, top: `${nt}%`, width: `${nw}%`, height: `${nh}%`, fontSize: modele.taille, letterSpacing: "0.06em", zIndex: 3, color: modele.encre }}
+                aria-label={`Ticket numéro ${code}`}
               >
-                {revele ? code.replace(/^CYCY-/, "") : "••••-••••"}
+                {code.replace(/^CYCY-/, "")}
               </p>
               {/* zone à gratter */}
               <div
                 className="absolute overflow-hidden"
                 // forme exacte du cadre crème (coins découpés compris) : la couche ne déborde jamais sur le cadre
-                style={{ left: "10.378%", top: "18.634%", width: "79.318%", height: "60.88%", WebkitMaskImage: "url(/ticket/zone.png)", maskImage: "url(/ticket/zone.png)", WebkitMaskSize: "100% 100%", maskSize: "100% 100%" }}
+                style={{ left: `${zl}%`, top: `${zt}%`, width: `${zw}%`, height: `${zh}%`, background: modele.fond, WebkitMaskImage: `url(${modele.masque})`, maskImage: `url(${modele.masque})`, WebkitMaskSize: "100% 100%", maskSize: "100% 100%" }}
               >
                 <div
                   className="absolute inset-0 flex flex-col items-center justify-center text-center px-4"
@@ -299,6 +315,11 @@ export default function TicketAGratter() {
                   </div>
                 )}
               </div>
+              {/* cadre ajouré (Noël) : posé par-dessus la zone, il en cache les bords */}
+              {modele.cadreDessus && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={modele.img} alt="Ticket de Noël" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_18px_30px_rgba(10,4,30,.55)]" style={{ zIndex: 2 }} />
+              )}
             </div>
             <style>{`
               .tk-pop{animation:tk-pop .6s cubic-bezier(.3,1.7,.5,1) both}
