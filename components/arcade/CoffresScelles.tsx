@@ -5,13 +5,51 @@ import Icone, { Pastille } from "@/components/icones/Icone";
 import { idAppareil } from "@/components/arcade/appareil";
 import Sticker, { stickerDuGain, type NomSticker } from "@/components/arcade/Stickers";
 import { BandeauDiscord, BoutonDiscord, sessionDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
-import { TEINTES_COFFRES } from "@/components/arcade/CoffreSvg";
 
-// Les coffres illustrés (public/coffres/<couleur>-ferme|ouvert.webp, même cadrage 500 × 480)
-const IMAGES = ["comete", "lune", "nebuleuse"];
+// Les coffres illustrés (public/coffres/<cle>-ferme.webp, même cadrage 500 × 480).
+// Chaque jour, 3 modèles différents sont tirés au sort (le même tirage pour tout le monde).
+// Les coffres sans image « ouvert » s'ouvrent en soulevant leur couvercle : « joint » est la hauteur
+// (en % de l'image) où le couvercle se sépare du coffre.
+type ModeleCoffre = { cle: string; nom: string; lueur: string; ouvert?: true; joint?: number; saison?: "noel" | "halloween" };
+export const COFFRES: ModeleCoffre[] = [
+  { cle: "comete", nom: "Coffre de comète", lueur: "#ffcf6b", ouvert: true },
+  { cle: "lune", nom: "Coffre de lune", lueur: "#8fd8ff", ouvert: true },
+  { cle: "nebuleuse", nom: "Coffre de nébuleuse", lueur: "#e3a6ff", ouvert: true },
+  { cle: "amethyste", nom: "Coffre d'améthyste", lueur: "#c084fc", joint: 61.5 },
+  { cle: "givre", nom: "Coffre de givre lunaire", lueur: "#93d8ff", joint: 61.5 },
+  { cle: "galaxie", nom: "Coffre galactique", lueur: "#f0abfc", joint: 61.5 },
+  { cle: "eclipse", nom: "Coffre d'éclipse", lueur: "#fcd34d", joint: 61.5 },
+  { cle: "opale", nom: "Coffre d'opale", lueur: "#fbcfe8", joint: 61.5 },
+  { cle: "meteorite", nom: "Coffre de météorite", lueur: "#fb923c", joint: 61.5 },
+  { cle: "aurore", nom: "Coffre d'aurore boréale", lueur: "#6ee7b7", joint: 61.5 },
+  { cle: "planete", nom: "Coffre de la planète rouge", lueur: "#f87171", joint: 61.5 },
+  { cle: "astronome", nom: "Coffre de l'astronome", lueur: "#e0e7ff", joint: 61.5 },
+  { cle: "solaire", nom: "Coffre solaire", lueur: "#fde047", joint: 61.5 },
+];
 
-function Coffre({ i, ouvert, terne, suspense, lueur, survol }: { i: number; ouvert: boolean; terne: boolean; suspense: boolean; lueur: string; survol: boolean }) {
-  const n = IMAGES[i] || IMAGES[0];
+/** Les 3 coffres du jour (heure de Paris) : tirage mélangé avec la date comme graine. */
+export function coffresDuJour(d = new Date()): ModeleCoffre[] {
+  const jour = d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  let g = 2166136261;
+  for (const c of jour) g = Math.imul(g ^ c.charCodeAt(0), 16777619);
+  const alea = () => {
+    g = Math.imul(g ^ (g >>> 15), 2246822507);
+    g = Math.imul(g ^ (g >>> 13), 3266489909);
+    return ((g ^= g >>> 16) >>> 0) / 4294967296;
+  };
+  const pool = COFFRES.filter((c) => !c.saison);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(alea() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+
+export function Coffre({ m, ouvert, terne, suspense, survol }: { m: ModeleCoffre; ouvert: boolean; terne: boolean; suspense: boolean; survol: boolean }) {
+  const lueur = m.lueur;
+  const filtre = terne ? "grayscale(.65) brightness(.7)" : undefined;
+  const ombre = "drop-shadow-[0_10px_16px_rgba(0,0,0,.55)]";
+  const j = m.joint ?? 60;
   return (
     <div className={`relative w-full ${suspense && !ouvert ? "cf-tremble" : ""}`} style={{ aspectRatio: "500 / 480" }}>
       {/* lueur et rayons qui sortent du coffre ouvert */}
@@ -23,10 +61,27 @@ function Coffre({ i, ouvert, terne, suspense, lueur, survol }: { i: number; ouve
       ) : null}
       {/* halo au survol / pendant le suspense */}
       <span className={`pointer-events-none absolute inset-[14%] rounded-full blur-2xl transition-opacity duration-300 ${survol || suspense ? "opacity-70" : "opacity-0"}`} style={{ background: lueur }} aria-hidden />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/coffres/${n}-ferme.webp`} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_10px_16px_rgba(0,0,0,.55)] transition-opacity duration-200" style={{ opacity: ouvert ? 0 : 1 }} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/coffres/${n}-ouvert.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none drop-shadow-[0_10px_16px_rgba(0,0,0,.55)] ${ouvert ? "cf-ouvre" : ""}`} style={{ opacity: ouvert ? 1 : 0, filter: terne ? "grayscale(.65) brightness(.7)" : undefined }} />
+      {m.ouvert ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} transition-opacity duration-200`} style={{ opacity: ouvert ? 0 : 1 }} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/coffres/${m.cle}-ouvert.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-ouvre" : ""}`} style={{ opacity: ouvert ? 1 : 0, filter: filtre }} />
+        </>
+      ) : (
+        <div className={`absolute inset-0 ${ouvert ? "cf-ouvre" : ""}`}>
+          {/* le coffre (sous le joint) */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre}`} style={{ clipPath: `inset(${j - 0.4}% 0 0 0)`, filter: filtre }} />
+          {/* la lumière qui sort de l'intérieur */}
+          {ouvert && !terne ? (
+            <span className="cf-interieur pointer-events-none absolute left-[14%] right-[14%] rounded-[50%]" style={{ top: `${j - 9}%`, height: "16%", background: `radial-gradient(closest-side, #fff, ${lueur} 50%, ${lueur}00)` }} aria-hidden />
+          ) : null}
+          {/* le couvercle, qui bascule vers l'arrière autour de sa charnière */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/coffres/${m.cle}-ferme.webp`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full select-none ${ombre} ${ouvert ? "cf-couvercle" : ""}`} style={{ clipPath: `inset(0 0 ${100 - j}% 0)`, transformOrigin: `12% ${j}%`, transform: ouvert ? "translate(-2%, -17%) rotate(-13deg)" : undefined, filter: ouvert ? `${filtre ?? ""} brightness(1.12)` : filtre }} />
+        </div>
+      )}
       {/* paillettes à l'ouverture */}
       {ouvert && !terne ? (
         <span className="pointer-events-none absolute left-1/2 top-[45%]" aria-hidden>
@@ -241,7 +296,7 @@ export default function CoffresScelles() {
             <p className="text-center text-sm text-ink-soft mb-6 min-h-[1.25rem]">{sousTexte(partie, suspense)}</p>
 
             <div className="grid grid-cols-3 gap-2 sm:gap-5 max-w-2xl mx-auto">
-              {TEINTES_COFFRES.map((t, i) => {
+              {coffresDuJour().map((t, i) => {
                 const fin = partie.etape === "fin";
                 const ouvertParBot = partie.ouvert === i;
                 const ouvert = fin || ouvertParBot;
@@ -267,7 +322,7 @@ export default function CoffresScelles() {
                         </span>
                       )}
                       <div className="relative">
-                        <Coffre i={i} ouvert={ouvert} terne={fin && !choisi} suspense={enSuspense} lueur={t.lueur} survol={false} />
+                        <Coffre m={t} ouvert={ouvert} terne={fin && !choisi} suspense={enSuspense} survol={false} />
                         {/* la récompense sort du coffre et flotte au-dessus */}
                         {contenu && (
                           <span
@@ -299,7 +354,7 @@ export default function CoffresScelles() {
                   disabled={charge}
                   className="rounded-full px-6 py-3 border border-violet/40 bg-violet/15 text-ink font-semibold hover:bg-violet/25 disabled:opacity-50"
                 >
-                  Je garde le {TEINTES_COFFRES[partie.choix ?? 0].nom.toLowerCase()}
+                  Je garde le {coffresDuJour()[partie.choix ?? 0].nom.toLowerCase()}
                 </button>
                 <button
                   type="button"
@@ -307,7 +362,7 @@ export default function CoffresScelles() {
                   disabled={charge}
                   className="rounded-full px-6 py-3 bg-violet text-ink font-semibold hover:bg-violet-light hover:shadow-glow disabled:opacity-50"
                 >
-                  Je change pour le {TEINTES_COFFRES[autre(partie) ?? 0].nom.toLowerCase()}
+                  Je change pour le {coffresDuJour()[autre(partie) ?? 0].nom.toLowerCase()}
                 </button>
               </div>
             )}
@@ -352,6 +407,10 @@ export default function CoffresScelles() {
         .cf-tremble{animation:cf-tremble .5s ease-in-out infinite}
         @keyframes cf-tremble{0%,100%{transform:rotate(0)}20%{transform:rotate(-3deg) translateY(-2px)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg) translateY(-1px)}80%{transform:rotate(2deg)}}
         .cf-ouvre{animation:cf-ouvre .7s cubic-bezier(.3,1.6,.5,1) both;transform-origin:50% 90%}
+        .cf-couvercle{animation:cf-couvercle .75s cubic-bezier(.3,1.5,.5,1) both}
+        @keyframes cf-couvercle{0%{transform:none}55%{transform:translate(-2%,-22%) rotate(-16deg)}100%{transform:translate(-2%,-17%) rotate(-13deg)}}
+        .cf-interieur{animation:cf-interieur 2.4s ease-in-out .2s infinite both}
+        @keyframes cf-interieur{0%,100%{opacity:.75}50%{opacity:1}}
         @keyframes cf-ouvre{0%{transform:scale(.92,.96)}40%{transform:scale(1.06,1.04) translateY(-3%)}100%{transform:scale(1)}}
         .cf-eclat{animation:cf-eclat 1.2s ease-out both,cf-respire 2.6s ease-in-out 1.2s infinite;mix-blend-mode:screen}
         @keyframes cf-eclat{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:.75}}
@@ -379,7 +438,7 @@ function autre(p: Partie): number | null {
 
 function texteEtape(p: Partie, suspense: number | null): string {
   if (p.etape === "choix") return suspense != null ? "CycyBot s'approche des coffres…" : "Un de ces coffres cache le gros lot. Lequel choisis-tu ?";
-  if (p.etape === "decision") return suspense != null ? "Le coffre s'ouvre…" : `CycyBot ouvre le ${TEINTES_COFFRES[p.ouvert ?? 0].nom.toLowerCase()} : ${p.contenuOuvert?.label}.`;
+  if (p.etape === "decision") return suspense != null ? "Le coffre s'ouvre…" : `CycyBot ouvre le ${coffresDuJour()[p.ouvert ?? 0].nom.toLowerCase()} : ${p.contenuOuvert?.label}.`;
   if (p.gain?.tier === "gros") return p.gain.rarity === "mythique" ? "LE TRÉSOR DE CYCY !!!" : "Gros lot ! Bien joué !";
   return p.gain?.tier === "moyen" ? "Un joli lot moyen !" : "Un petit lot, c'est toujours ça !";
 }
@@ -390,7 +449,7 @@ function sousTexte(p: Partie, suspense: number | null): string {
   if (p.etape === "decision") return "Ce coffre ne cachait pas le gros lot. Tu gardes ton coffre, ou tu tentes l'autre ?";
   const gros = p.coffres?.findIndex((c) => c.tier === "gros") ?? -1;
   if (p.gain?.tier === "gros") return p.change ? "Changer de coffre t'a porté chance." : "Ton instinct ne t'a pas trompé·e.";
-  return gros >= 0 ? `Le gros lot était dans le ${TEINTES_COFFRES[gros].nom.toLowerCase()}. Retente ta chance demain !` : "";
+  return gros >= 0 ? `Le gros lot était dans le ${coffresDuJour()[gros].nom.toLowerCase()}. Retente ta chance demain !` : "";
 }
 
 function Resultat({ partie, copie, setCopie, rejouer, charge }: { partie: Partie; copie: boolean; setCopie: (v: boolean) => void; rejouer: () => void; charge: boolean }) {
