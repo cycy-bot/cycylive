@@ -43,7 +43,7 @@ const HEURE = 60 * MIN;
 type Stats = { faim: number; proprete: number; bonheur: number; energie: number };
 type Caca = { id: string; x: number; y: number };
 type Gain = { key: string; emoji: string; label: string; rarity: string; rarityLabel: string };
-type Quetes = { jour: string; repas: number; bains: number; cacas: number; calins: number; jeux: number; recompense: { code: string; prize: Gain; credited?: boolean; given?: string[]; note?: string } | null };
+type Quetes = { jour: string; repas: number; bains: number; cacas: number; calins: number; jeux: number; relances?: number; recompense: { code: string; prize: Gain; credited?: boolean; given?: string[]; note?: string } | null };
 type Etat = {
   espece: Espece | null;
   nom: string;
@@ -66,7 +66,7 @@ type Etat = {
   gains: { jour: string; calins: number; visite: boolean };
 };
 
-const OBJECTIFS: { key: keyof Omit<Quetes, "jour" | "recompense">; icone: NomIcone; label: string; but: number }[] = [
+const OBJECTIFS: { key: keyof Omit<Quetes, "jour" | "recompense" | "relances">; icone: NomIcone; label: string; but: number }[] = [
   { key: "repas", icone: "repas" as NomIcone, label: "Le nourrir", but: 3 },
   { key: "bains", icone: "bain" as NomIcone, label: "Le laver", but: 1 },
   { key: "cacas", icone: "eclats" as NomIcone, label: "Nettoyer ses cacas", but: 3 },
@@ -314,7 +314,7 @@ export default function Compagnon() {
     dire(`Bonjour ! Je m'appelle ${nom} 💜`);
   };
 
-  const compter = (q: Quetes, key: keyof Omit<Quetes, "jour" | "recompense">) => ({ ...q, [key]: q[key] + 1 });
+  const compter = (q: Quetes, key: keyof Omit<Quetes, "jour" | "recompense" | "relances">) => ({ ...q, [key]: q[key] + 1 });
 
   const nourrir = () => {
     if (!etat) return;
@@ -491,6 +491,33 @@ export default function Compagnon() {
       else t[a.emplacement] = k;
       return { ...x, tenue: t };
     });
+  };
+
+  // 🎄 Cadeaux du calendrier de l'Avent : bonbons et journée de quêtes en plus (gardés par CycyBot jusqu'à la visite)
+  const [relancesAvent, setRelancesAvent] = useState(0);
+  const cadeauxVus = useRef(false);
+  const eclos = Boolean(etat?.neLe);
+  useEffect(() => {
+    if (!eclos || !compte.joueur || cadeauxVus.current) return;
+    cadeauxVus.current = true;
+    fetch(`${BOT}/api/pet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cadeaux", session: sessionDiscord() }) })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d?.ok) return;
+        setRelancesAvent(Number(d.relances) || 0);
+        const n = Number(d.bonbons) || 0;
+        if (n > 0) {
+          setEtat((x) => avecBonbons(x, n));
+          effet("bonbon", "miam");
+          dire(`Le calendrier de l'Avent t'offre ${n} bonbons ! 🍬`);
+        }
+      })
+      .catch(() => { cadeauxVus.current = false; });
+  }, [eclos, compte.joueur, setEtat, effet, dire]);
+  const journeeOfferte = () => {
+    setEtat((x) => ({ ...x, quetes: { ...quetesVides(), relances: (x.quetes.relances || 0) + 1 }, dernierJourParfait: "" }));
+    sauter();
+    dire("C'est reparti pour une nouvelle journée ensemble ! ✨");
   };
 
   const recuperer = async () => {
@@ -951,6 +978,7 @@ export default function Compagnon() {
         {!toutFait ? (
           <p className="text-sm text-ink-soft rounded-xl bg-white/[0.04] px-4 py-3">
             <Icone nom="cadeau" className="w-4 h-4 mr-1.5 text-lilac" />Termine les {OBJECTIFS.length} quêtes pour débloquer ta récompense du jour sur le Discord (points, Éclats, booster…).
+            {relancesAvent > (q.relances || 0) ? <span className="block mt-1.5 text-amber-200">🎄 Cadeau du calendrier de l&apos;Avent : une fois ta récompense reçue, une nouvelle journée de quêtes t&apos;attend aujourd&apos;hui !</span> : null}
           </p>
         ) : recompense?.credited ? (
           <div className="rounded-2xl border border-emerald-300/30 bg-emerald-400/10 p-4">
@@ -959,8 +987,13 @@ export default function Compagnon() {
             </p>
             <p className="text-xs text-ink-soft">
               <Icone nom="valide" className="w-4 h-4 mr-1 text-emerald-300" />
-              {recompense.given ? "Ajoutée directement à ton compte Discord !" : "Ta récompense du jour est déjà sur ton compte Discord."} Reviens demain pour de nouvelles quêtes.
+              {recompense.given ? "Ajoutée directement à ton compte Discord !" : "Ta récompense du jour est déjà sur ton compte Discord."}{relancesAvent > (q.relances || 0) ? "" : " Reviens demain pour de nouvelles quêtes."}
             </p>
+            {relancesAvent > (q.relances || 0) ? (
+              <button type="button" onClick={journeeOfferte} className="mt-3 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f5b84a] px-5 py-2 text-sm font-semibold text-[#3a2048] shadow-[0_0_20px_rgba(245,184,74,.45)] hover:brightness-110">
+                🎄 Commencer la journée de quêtes offerte par le calendrier
+              </button>
+            ) : null}
           </div>
         ) : recompense ? (
           <div className="rounded-2xl border border-violet/30 bg-violet/10 p-4">

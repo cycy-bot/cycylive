@@ -89,6 +89,15 @@ function Paillettes({ actif }: { actif: boolean }) {
   );
 }
 
+// Cadeaux « jeux » : valables le jour même, on dit où en profiter
+const BONUS_JEU: Record<string, { texte: string; lien?: string; bouton?: string }> = {
+  rejouer: { texte: "Tous les jeux Discord se rejouent aujourd'hui : tape /jeux sur le serveur" },
+  ticket: { texte: "C'est activé pour aujourd'hui", lien: "/jeux/gratter", bouton: "Gratter mon ticket" },
+  grappin: { texte: "C'est activé pour aujourd'hui", lien: "/jeux/grappin", bouton: "Aller au grappin" },
+  compagnon: { texte: "Ton compagnon t'attend pour une nouvelle journée de quêtes", lien: "/jeux/compagnon", bouton: "Retrouver mon compagnon" },
+  bonbons: { texte: "Ils arrivent à ta prochaine visite à ton compagnon", lien: "/jeux/compagnon", bouton: "Retrouver mon compagnon" },
+};
+
 function Cadeau({ gain, taille = 96 }: { gain: Gain; taille?: number }) {
   if (gain.figurine) {
     // eslint-disable-next-line @next/next/no-img-element
@@ -265,7 +274,14 @@ export default function CalendrierAvent() {
             <div className="av-revele-cadeau"><Cadeau gain={resultat} taille={120} /></div>
             <p className="av-revele-label">{resultat.figurine ? `Figurine ${resultat.figurine.nom}` : resultat.label}</p>
             {resultat.message ? <p className="av-revele-msg">« {resultat.message} »</p> : null}
-            <p className="av-revele-info">{resultat.test ? "Ouverture de test : rien n'a été envoyé." : resultat.given ? "Ajouté à ton compte Discord ✨" : "Ton cadeau est sur ton compte Discord ✨"}</p>
+            {BONUS_JEU[resultat.type] ? (
+              <>
+                <p className="av-revele-info">{resultat.test ? "Ouverture de test : rien n'a été activé." : `${BONUS_JEU[resultat.type].texte} ✨`}</p>
+                {BONUS_JEU[resultat.type].lien && !resultat.test ? <Link href={BONUS_JEU[resultat.type].lien!} className="av-revele-lien">{BONUS_JEU[resultat.type].bouton}</Link> : null}
+              </>
+            ) : (
+              <p className="av-revele-info">{resultat.test ? "Ouverture de test : rien n'a été envoyé." : resultat.given ? "Ajouté à ton compte Discord ✨" : "Ton cadeau est sur ton compte Discord ✨"}</p>
+            )}
             <button type="button" onClick={() => setResultat(null)}>Fermer</button>
           </div>
         </div>
@@ -348,6 +364,7 @@ export default function CalendrierAvent() {
         .av-revele-label{position:relative;margin:0;font-family:var(--font-avent),"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:1.7rem;line-height:1.15;color:#fff4cf}
         .av-revele-msg{position:relative;margin:8px 0 0;color:#d9ccf5;font-style:italic}
         .av-revele-info{position:relative;margin:12px 0 0;color:#a99cc8;font-size:.84rem}
+        .av-revele-lien{position:relative;display:inline-block;margin:14px 8px 0 0;border-radius:999px;padding:9px 22px;font-weight:600;color:#3a2048;background:linear-gradient(#ffe08a,#f5b84a);box-shadow:0 0 20px rgba(245,184,74,.45)}
         .av-revele button{position:relative;margin-top:16px;border:1px solid #e7b85c88;background:#2a1a48;color:#fff4cf;border-radius:999px;padding:8px 22px;font:inherit;cursor:pointer}
         @media (prefers-reduced-motion: reduce){.av-neige span,.av-rayons,.av-revele-cadeau{animation:none}.av-porte{transition:none}}
       `}</style>
