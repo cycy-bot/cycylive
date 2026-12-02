@@ -94,6 +94,7 @@ const BONUS_JEU: Record<string, { texte: string; lien?: string; bouton?: string 
   rejouer: { texte: "Tous les jeux Discord se rejouent aujourd'hui : tape /jeux sur le serveur" },
   ticket: { texte: "C'est activé pour aujourd'hui", lien: "/jeux/gratter", bouton: "Gratter mon ticket" },
   grappin: { texte: "C'est activé pour aujourd'hui", lien: "/jeux/grappin", bouton: "Aller au grappin" },
+  coffres: { texte: "C'est activé pour aujourd'hui", lien: "/jeux/coffres", bouton: "Ouvrir les coffres" },
   compagnon: { texte: "Ton compagnon t'attend pour une nouvelle journée de quêtes", lien: "/jeux/compagnon", bouton: "Retrouver mon compagnon" },
   bonbons: { texte: "Ils arrivent à ta prochaine visite à ton compagnon", lien: "/jeux/compagnon", bouton: "Retrouver mon compagnon" },
 };

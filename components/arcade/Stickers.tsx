@@ -449,7 +449,7 @@ export function stickerDuGain(cle: string, label = ""): NomSticker {
   const k = String(cle || "").toLowerCase();
   const l = label.toLowerCase();
   // cadeaux « jeux » du calendrier de l'Avent
-  const JEUX: Record<string, NomSticker> = { rejouer: "cible", ticket: "etincelle", grappin: "soucoupe", compagnon: "oeuf", bonbons: "bonbon" };
+  const JEUX: Record<string, NomSticker> = { rejouer: "cible", ticket: "etincelle", grappin: "soucoupe", coffres: "tresor", compagnon: "oeuf", bonbons: "bonbon" };
   if (JEUX[k]) return JEUX[k];
   if (/jackpot|tresor|g-pack|pack/.test(k)) return k.includes("pack") && !k.includes("jackpot") ? "pack" : "tresor";
   if (/booster/.test(k) || /booster/.test(l)) return /\+/.test(l) && /éclats/.test(l) ? "combo" : "booster";
