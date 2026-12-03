@@ -185,6 +185,7 @@ export default function PecheEtoiles() {
   const jeu: Jeu | null = etat && cat ? { etat, cat, majEtat, toast, aller, taper, taperCoeur } : null;
   const missionsFaites = etat ? etat.missions.filter((m) => m.faite).length : 0;
   const [renommer, setRenommer] = useState(false);
+  const [inviter, setInviter] = useState(false);
   useEffect(() => {
     const f = (ev: Event) => { if ((ev as CustomEvent).detail?.type === "renommer") setRenommer(true); };
     window.addEventListener("pe-evenement", f);
@@ -265,6 +266,7 @@ export default function PecheEtoiles() {
                   <button type="button" className="pe-menu" onClick={() => { setMenu(false); setRenommer(true); }}>Renommer mon Nébularium</button>
                   <button type="button" className="pe-menu" onClick={() => { setMenu(false); setIntro(true); }}>Revoir l&apos;introduction</button>
                   {jeu.etat.testeur && <button type="button" className="pe-menu" onClick={recommencer}>Recommencer ma partie (test)</button>}
+                  {jeu.etat.testeur && <button type="button" className="pe-menu" onClick={() => { setMenu(false); setInviter(true); }}>Inviter des testeurs</button>}
                   {jeu.etat.testeur && <button type="button" className="pe-menu" onClick={async () => { setMenu(false); try { majEtat(await appel("coffre-test")); aller("nebularium"); toast("Un coffre vient d'apparaître dans ton Nébularium !", "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }}>Faire apparaître un coffre (test)</button>}
                   <button type="button" className="pe-menu text-ink-soft" onClick={() => { setMenu(false); compte.deconnecter(); }}>Changer de compte</button>
                 </div>
@@ -326,6 +328,7 @@ export default function PecheEtoiles() {
             </div>
           </nav>
 
+          {inviter && <Inviter fermer={() => setInviter(false)} />}
           {renommer && <Renommer nom={jeu.etat.nom} fermer={() => setRenommer(false)} valider={async (nom) => { try { majEtat(await appel("nommer", { nom })); setRenommer(false); toast(`Ton Nébularium s'appelle maintenant « ${nom} »`, "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }} />}
           {tuto.actif && <Tutoriel key={tuto.n} etat={jeu.etat} majEtat={majEtat} vue={vue} aller={aller} onFin={finTuto} />}
         </div>
@@ -409,6 +412,40 @@ function Accueil({ children }: { children: React.ReactNode }) {
       <p className="font-display text-4xl font-bold text-ink">La Pêche aux étoiles</p>
       <p className="mx-auto mb-6 mt-2 max-w-md text-ink-soft">Pêche des créatures célestes, prends-en soin dans ton Nébularium et fais-les évoluer.</p>
       <div className="rounded-3xl border border-white/10 bg-card/70 p-6">{children}</div>
+    </div>
+  );
+}
+
+/** Cycy : le lien à envoyer aux personnes qui testent le jeu avant son ouverture. */
+function Inviter({ fermer }: { fermer: () => void }) {
+  const [info, setInfo] = useState<{ jeton: string; testeurs: number } | null>(null);
+  const [copie, setCopie] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const charger = async (nouveau = false) => {
+    try {
+      const r = (await appel(nouveau ? "invitation-nouvelle" : "invitation")) as unknown as { invitation: { jeton: string; testeurs: number } };
+      setInfo(r.invitation); setCopie(false);
+    } catch (e) { setErreur((e as Error).message); }
+  };
+  useEffect(() => { charger(); }, []);
+  const lien = info ? `${window.location.origin}${window.location.pathname}?invite=${info.jeton}` : "";
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#07031a]/70 p-4 backdrop-blur-sm" onClick={fermer}>
+      <div className="pe-pop w-full max-w-md rounded-3xl border border-[#ffe7a3]/25 bg-[#160c33] p-5 text-sm text-ink-soft shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <h2 className="mb-2 font-display text-lg font-bold text-ink">Inviter des testeurs</h2>
+        <p className="mb-3">Envoie ce lien aux personnes qui vont tester. Elles l&apos;ouvrent, se connectent avec Discord, et peuvent jouer avant l&apos;ouverture, avec leur propre partie (sans tes outils de test).</p>
+        {erreur ? <p className="text-[#ffc2d0]">{erreur}</p> : !info ? <p>Chargement…</p> : (
+          <>
+            <div className="flex gap-2">
+              <input readOnly value={lien} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs text-ink" />
+              <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(lien); setCopie(true); } catch { /* sélection manuelle */ } }} className="pe-bouton pe-or shrink-0 rounded-xl px-3 py-2 text-xs font-bold">{copie ? "Copié ✓" : "Copier"}</button>
+            </div>
+            <p className="mt-3 text-xs">{info.testeurs ? `${info.testeurs} testeur${info.testeurs > 1 ? "s ont" : " a"} déjà rejoint le jeu.` : "Personne n'a encore utilisé ce lien."}</p>
+            <button type="button" onClick={() => charger(true)} className="mt-3 text-xs text-[#ffc2d0] underline">Créer un nouveau lien (retire l&apos;accès à tous les testeurs actuels)</button>
+          </>
+        )}
+        <div className="mt-4 text-right"><button type="button" onClick={fermer} className="rounded-full bg-white/10 px-4 py-1.5 text-ink hover:bg-white/20">Fermer</button></div>
+      </div>
     </div>
   );
 }

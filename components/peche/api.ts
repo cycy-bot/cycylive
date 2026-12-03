@@ -52,10 +52,20 @@ export type Etat = {
 
 export class ConnexionRequise extends Error {}
 
+/** Lien d'invitation de testeur (?invite=…) : gardé en mémoire, car la connexion Discord fait quitter la page. */
+function invitation(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const u = new URLSearchParams(window.location.search).get("invite");
+    if (u) localStorage.setItem("pe-invite", u);
+    return localStorage.getItem("pe-invite") || undefined;
+  } catch { return undefined; }
+}
+
 export async function appel(action: string, corps: Record<string, unknown> = {}): Promise<Etat> {
   let r: Response;
   try {
-    r = await fetch(`${BOT}/api/peche`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session: sessionDiscord(), action, ...corps }), signal: AbortSignal.timeout(12000) });
+    r = await fetch(`${BOT}/api/peche`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session: sessionDiscord(), action, invite: invitation(), ...corps }), signal: AbortSignal.timeout(12000) });
   } catch {
     throw new Error("CycyBot ne répond pas pour le moment. Réessaie dans un instant.");
   }
