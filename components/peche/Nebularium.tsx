@@ -21,7 +21,7 @@ type Effet = { type: "objet" | "jouet" | "brosse" | "texte"; id?: number; src?: 
 
 const STADES = ["Bébé", "Jeune", "Adulte"];
 // Zone de nage : l'intérieur de la bulle, au-dessus de l'îlot
-const BULLE = { cx: 768, cy: 430, rx: 560, ry: 290 };
+const BULLE = { x0: 190, x1: 1346, y0: 170, y1: 600 };
 
 export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, actif }: Jeu & { actif: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null);
@@ -35,6 +35,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
 
   const places = useRef<Placement[]>(etat.decos.placees);
   const glisse = useRef<{ cle: string; dx: number; dy: number; bouge: boolean } | null>(null);
+  const guide = useRef<HTMLDivElement>(null);
   const actifRef = useRef(actif);
   actifRef.current = actif;
   const vue = useRef({ choisie: null as number | null, decorer: false, decoChoisie: null as string | null, theme: etat.theme });
@@ -64,7 +65,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
   useEffect(() => {
     const c = cv.current?.getContext("2d");
     if (!c || !cv.current) return;
-    const reflet = img("/peche/fonds/reflet.webp");
     let raf = 0;
     let prec = performance.now() / 1000;
     const ambiance: Particule[] = [];
@@ -197,8 +197,12 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
       }
       dessinerParticules(c, ps.current, dt);
 
-      // reflet de la bulle, par-dessus tout
-      if (pret(reflet)) { c.globalAlpha = 0.72 + Math.sin(t * 0.7) * 0.06; c.drawImage(reflet, 0, 0, W, H); c.globalAlpha = 1; }
+      // repère invisible sur la première créature : la main du tutoriel vient la tapoter
+      const premier = actifs[0];
+      if (guide.current) {
+        if (premier) { guide.current.style.left = `${(premier.x / W) * 100}%`; guide.current.style.top = `${(premier.y / H) * 100}%`; guide.current.style.display = "block"; }
+        else guide.current.style.display = "none";
+      }
     };
     raf = requestAnimationFrame(boucle);
     return () => cancelAnimationFrame(raf);
@@ -366,6 +370,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
         onPointerCancel={lacher}
         aria-label="Le Nébularium : touche tes créatures pour leur faire des câlins"
       />
+      <div ref={guide} data-tuto="creature-guide" className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2" aria-hidden />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
         <span className="flex-1 sm:hidden" />
@@ -456,7 +461,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
     );
   }
 
-  return <DispositionScene scene={sceneNeb} console={console_} tuto="scene-neb" />;
+  return <DispositionScene scene={sceneNeb} console={console_} tuto="scene-neb" zone="zone-neb" />;
 }
 
 function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void }) {
@@ -542,8 +547,7 @@ function cible(e: string, depuis?: [number, number]): [number, number, number] {
     return [x * W, y * H, 1];
   }
   for (let i = 0; i < 30; i++) {
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
-    const x = BULLE.cx + Math.cos(a) * BULLE.rx * r, y = BULLE.cy + Math.sin(a) * BULLE.ry * r;
+    const x = BULLE.x0 + Math.random() * (BULLE.x1 - BULLE.x0), y = BULLE.y0 + Math.random() * (BULLE.y1 - BULLE.y0);
     // de petites promenades : la prochaine destination n'est jamais très loin
     if (depuis && Math.hypot(x - depuis[0], y - depuis[1]) > 340) continue;
     if (y < 610 && y > 150) return [x, y, 0.15 + Math.random() * 0.85];

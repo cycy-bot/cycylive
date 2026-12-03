@@ -64,7 +64,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {Object.entries(cat.objets).map(([k, o]) => (
-            <div key={k} ref={focus === k ? (el) => { if (el && !el.dataset.vu) { el.dataset.vu = "1"; el.scrollIntoView({ block: "center", behavior: "smooth" }); } } : undefined} className={`${carte} ${focus === k ? "border-[#ffe7a3]/80 bg-[#ffe7a3]/10 shadow-[0_0_28px_rgba(255,211,107,.35)]" : ""}`}>
+            <div key={k} ref={focus === k ? (el) => { if (el && !el.dataset.vu) { el.dataset.vu = "1"; defilerVers(el); } } : undefined} className={`${carte} ${focus === k ? "border-[#ffe7a3]/80 bg-[#ffe7a3]/10 shadow-[0_0_28px_rgba(255,211,107,.35)]" : ""}`}>
               {focus === k && <p className="-mt-1 mb-1 rounded-full bg-[#ffe7a3] px-2 py-0.5 text-[10px] font-bold text-[#3b1a6e]">Pour pêcher encore aujourd&apos;hui</p>}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={ICONE_OBJET[k]} alt="" className="h-16 w-16 object-contain" />
@@ -260,4 +260,12 @@ export function Collection({ etat, cat }: P) {
       </div>
     </div>
   );
+}
+
+/** Fait défiler le panneau (jamais la page) jusqu'à l'élément. */
+function defilerVers(el: HTMLElement) {
+  const boite = el.closest(".overflow-y-auto") as HTMLElement | null;
+  if (!boite) return;
+  const b = boite.getBoundingClientRect(), e = el.getBoundingClientRect();
+  boite.scrollTo({ top: boite.scrollTop + e.top - b.top - (b.height - e.height) / 2, behavior: "smooth" });
 }

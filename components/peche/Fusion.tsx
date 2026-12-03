@@ -3,7 +3,7 @@
 // La fusion : 3 créatures identiques au même stade sont aspirées dans le tourbillon de l'autel,
 // se mélangent dans un éclat de lumière, l'œuf d'évolution apparaît… et la créature évoluée en sort.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { appel, COULEUR_RARETE, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature } from "./moteur";
 
@@ -21,6 +21,13 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
     return [...g.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [etat.creatures]);
   const membres = groupe ? groupes.find(([k]) => k === groupe)?.[1] || [] : [];
+  // un groupe prêt à fusionner est choisi d'office : le bouton « Fusionner » est tout de suite là
+  useEffect(() => {
+    if (groupe && membres.length >= 3) return;
+    const pret = groupes.find(([, l]) => l.length >= 3);
+    if (pret) choisir(pret[0], pret[1]); else { setGroupe(null); setChoix([]); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupes]);
 
   const choisir = (k: string, liste: Creature[]) => {
     setGroupe(k);
@@ -101,6 +108,23 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
         </p>
       </div>
 
+      {etat.autel && groupe && membres.length >= 3 && (
+        <div className="mb-5 rounded-3xl border border-white/10 bg-card/80 p-4 text-center">
+          <p className="mb-3 text-sm text-ink-soft">Les 3 créatures qui vont fusionner :</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {membres.map((c) => (
+              <button key={c.id} type="button" onClick={() => basculer(c.id)} className={`flex w-24 flex-col items-center rounded-2xl border-2 p-2 text-xs ${choix.includes(c.id) ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={srcCreature(c.e, c.s)} alt="" className="h-14 w-14 object-contain" />
+                <span className="mt-1 text-ink">Niv. {c.n}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" data-tuto="fusionner" onClick={fusionner} disabled={choix.length !== 3} className="pe-bouton mt-4 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-8 py-3 font-bold text-white shadow-glow disabled:opacity-50">
+            Fusionner
+          </button>
+        </div>
+      )}
       {!etat.autel ? (
         <div className="rounded-3xl border border-white/10 bg-card/70 p-6 text-center">
           <p className="text-ink-soft">Pour fusionner, il te faut l&apos;<strong className="text-ink">Autel de fusion</strong>. Il s&apos;achète une seule fois à la boutique.</p>
@@ -133,23 +157,6 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
         </div>
       )}
 
-      {groupe && membres.length >= 3 && (
-        <div className="pe-pop mt-5 rounded-3xl border border-white/10 bg-card/80 p-4 text-center">
-          <p className="mb-3 text-sm text-ink-soft">Choisis les 3 créatures à fusionner (les plus hauts niveaux sont choisis d&apos;office).</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            {membres.map((c) => (
-              <button key={c.id} type="button" onClick={() => basculer(c.id)} className={`flex w-24 flex-col items-center rounded-2xl border-2 p-2 text-xs ${choix.includes(c.id) ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5"}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={srcCreature(c.e, c.s)} alt="" className="h-14 w-14 object-contain" />
-                <span className="mt-1 text-ink">Niv. {c.n}</span>
-              </button>
-            ))}
-          </div>
-          <button type="button" data-tuto="fusionner" onClick={fusionner} disabled={choix.length !== 3} className="pe-bouton mt-4 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-8 py-3 font-bold text-white shadow-glow disabled:opacity-50">
-            Fusionner
-          </button>
-        </div>
-      )}
     </div>
   );
 }

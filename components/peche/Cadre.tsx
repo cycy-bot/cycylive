@@ -22,13 +22,13 @@ export function useTaille<T extends HTMLElement>() {
   return [ref, taille] as const;
 }
 
-export function DispositionScene({ scene, dansScene, console: cons, tuto, surcouche }: { scene: ReactNode; dansScene?: ReactNode; console?: ReactNode; tuto?: string; surcouche?: ReactNode }) {
+export function DispositionScene({ scene, dansScene, console: cons, tuto, zone, surcouche }: { scene: ReactNode; dansScene?: ReactNode; console?: ReactNode; tuto?: string; zone?: string; surcouche?: ReactNode }) {
   const [ref, { w, h }] = useTaille<HTMLDivElement>();
   const sw = Math.max(0, Math.min(w, h * 1.5));
   const sh = sw / 1.5;
   const portrait = h - sh >= 150;
   return (
-    <div ref={ref} className="relative flex h-full w-full flex-col items-center justify-center">
+    <div ref={ref} data-tuto={zone} className="relative flex h-full w-full touch-manipulation flex-col items-center justify-center overscroll-contain">
       {(
         <>
           <div data-tuto={tuto} className="relative shrink-0 overflow-hidden rounded-[22px] shadow-[0_10px_40px_rgba(0,0,0,.45)] ring-1 ring-white/10" style={{ width: sw, height: sh }}>

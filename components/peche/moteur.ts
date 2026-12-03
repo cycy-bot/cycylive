@@ -173,14 +173,42 @@ export function silhouette(src: string, couleur = "#24104a"): HTMLCanvasElement 
   if (o) return o;
   const i = img(src);
   if (!pret(i)) return null;
+  // Ombre douce et nette : la forme est remplie de couleur, puis floutée proprement
+  // (flou du navigateur s'il existe, sinon réductions successives lissées) sur une marge transparente.
+  const marge = 24;
+  const w0 = Math.round(i.naturalWidth / 2), h0 = Math.round(i.naturalHeight / 2);
+  const forme = document.createElement("canvas");
+  forme.width = w0 + marge * 2; forme.height = h0 + marge * 2;
+  const f = forme.getContext("2d")!;
+  f.drawImage(i, marge, marge, w0, h0);
+  f.globalCompositeOperation = "source-in";
+  f.fillStyle = couleur;
+  f.fillRect(0, 0, forme.width, forme.height);
   const cv = document.createElement("canvas");
-  cv.width = Math.max(8, Math.round(i.naturalWidth / 5));
-  cv.height = Math.max(8, Math.round(i.naturalHeight / 5));
+  cv.width = forme.width; cv.height = forme.height;
   const c = cv.getContext("2d")!;
-  c.drawImage(i, 0, 0, cv.width, cv.height);
-  c.globalCompositeOperation = "source-in";
-  c.fillStyle = couleur;
-  c.fillRect(0, 0, cv.width, cv.height);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = "high";
+  if ("filter" in c && typeof c.filter === "string") {
+    c.filter = "blur(7px)";
+    c.drawImage(forme, 0, 0);
+    c.filter = "none";
+  }
+  // vérifie que le flou a bien été appliqué (Safari ancien l'ignore) ; sinon, flou par réductions
+  const test = c.getImageData(0, 0, cv.width, cv.height).data;
+  let vide = true;
+  for (let p = 3; p < test.length; p += 400) if (test[p] > 0) { vide = false; break; }
+  if (vide) {
+    let src: HTMLCanvasElement = forme;
+    for (const r of [0.5, 0.25]) {
+      const t = document.createElement("canvas");
+      t.width = Math.max(4, Math.round(forme.width * r)); t.height = Math.max(4, Math.round(forme.height * r));
+      const tc = t.getContext("2d")!; tc.imageSmoothingQuality = "high";
+      tc.drawImage(src, 0, 0, t.width, t.height);
+      src = t;
+    }
+    c.drawImage(src, 0, 0, cv.width, cv.height);
+  }
   ombres.set(k, cv);
   return cv;
 }

@@ -12,6 +12,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { appel, type Etat } from "./api";
+import { BoutonSon, CielEtoile, Doigt } from "./Ornements";
+import { musique } from "./musique";
 
 type Ctx = { etat: Etat; vue: string };
 type Etape = {
@@ -22,31 +24,33 @@ type Etape = {
   suivant?: string; // bouton pour continuer (étape d'explication)
   don?: string; // cadeau donné par CycyBot en arrivant sur l'étape
   evenement?: string;
-  enHaut?: boolean; // bulle en haut du cadre (quand l'élément à toucher est toute la scène)
+  bulle?: "haut" | "bas"; // place préférée de la bulle (elle va de l'autre côté si elle cacherait la main)
+  main?: string[] | ((c: Ctx) => string[]); // où la main vient tapoter (par défaut : l'élément mis en lumière)
   quand?: (c: Ctx) => boolean;
   sauter?: (c: Ctx) => boolean;
 };
 
 // Dans les textes, **mot** s'affiche en gras doré (les mots importants, les objets à acheter…).
 const ETAPES: Etape[] = [
-  { id: "peche-lancer", onglet: "peche", cible: ["mer"], texte: "Bienvenue ! Je suis **Scintilla**. **Touche la mer** pour lancer ta ligne." },
-  { id: "peche-ferrer", onglet: "peche", cible: ["scene-peche"], enHaut: true, quand: (c) => c.etat.stats.prises >= 1, texte: "Quand ça mord, **touche l'écran** quand le curseur passe dans la **zone dorée**." },
-  { id: "peche-carte", onglet: "peche", cible: ["voir-nebularium", "dock-nebularium"], quand: (c) => c.vue === "nebularium", texte: "Ton premier **Cométin** ! Va le voir dans ton **Nébularium**." },
-  { id: "neb-calins", onglet: "nebularium", cible: ["scene-neb"], enHaut: true, texte: "**Touche ton Cométin** pour lui faire des câlins : chacun rapporte de la **Poussière d'étoile**. Fais-en **5** !" },
-  { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], texte: "Donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
-  { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
-  { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Tes créatures produisent aussi de la Poussière toutes seules. **Récolte-la** !" },
-  { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
-  { id: "boutique-aller", cible: ["dock-boutique"], quand: (c) => c.vue === "boutique", texte: "Pour fusionner, il faut l'**Autel de fusion**. Ouvre la **Boutique**." },
-  { id: "boutique-autel", onglet: "boutique", cible: ["autel"], quand: (c) => c.etat.autel, texte: "Achète l'**Autel de fusion**." },
-  { id: "fusion-aller", cible: ["dock-fusion"], quand: (c) => c.vue === "fusion", texte: "Ouvre la **Fusion**." },
-  { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], evenement: "fusion", texte: "Choisis tes **3 Cométins**, puis touche **Fusionner**." },
-  { id: "fusion-fin", onglet: "fusion", cible: ["fusion-voir", "fusion-continuer"], evenement: "fusion-fin", texte: "Bravo, une **Comète** ! Retournons au **Nébularium**." },
-  { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["decorer", "dock-nebularium"], evenement: "decorer", texte: "Cadeau : des **Cristaux** pour ta bulle ! Touche **Décorer**." },
-  { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux", "decorer"], evenement: "decorer-fin", texte: "Touche les **Cristaux**, fais-les glisser sur l'îlot, puis touche **Terminer**." },
-  { id: "collection", cible: ["dock-collection"], quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
-  { id: "missions", cible: ["hud-missions"], quand: (c) => c.vue === "missions", texte: "Et voici tes **Missions du jour** : finis-les toutes pour un **cadeau sur Discord**." },
-  { id: "fin", don: "fin", suivant: "À moi de jouer !", texte: "Tu sais tout ! **+100 Poussière** pour bien commencer. Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche ✨" },
+  { id: "peche-lancer", onglet: "peche", cible: ["mer"], bulle: "haut", texte: "Bienvenue ! Je suis **Scintilla**. **Touche la mer** pour commencer à pêcher." },
+  { id: "peche-ferrer", onglet: "peche", cible: ["scene-peche"], bulle: "haut", main: ["ferrer"], quand: (c) => c.etat.stats.prises >= 1, texte: "Quand ça mord, **touche l'écran** quand le curseur passe dans la **zone dorée**." },
+  { id: "peche-carte", onglet: "peche", cible: ["voir-nebularium", "dock-nebularium"], bulle: "haut", quand: (c) => c.vue === "nebularium", texte: "Ton premier **Cométin** ! Va le voir dans ton **Nébularium**." },
+  { id: "neb-calins", onglet: "nebularium", cible: ["scene-neb"], bulle: "haut", main: ["creature-guide"], texte: "**Touche ton Cométin** pour lui faire des câlins : chacun rapporte de la **Poussière d'étoile**. Fais-en **5** !" },
+  { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], bulle: "haut", texte: "Donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
+  { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], bulle: "haut", texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
+  { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], bulle: "bas", evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Tes créatures produisent aussi de la Poussière toutes seules. **Récolte-la** !" },
+  { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", bulle: "haut", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
+  { id: "boutique-aller", cible: ["dock-boutique"], bulle: "haut", quand: (c) => c.vue === "boutique", texte: "Pour fusionner, il faut l'**Autel de fusion**. Ouvre la **Boutique**." },
+  { id: "boutique-autel", onglet: "boutique", cible: ["autel"], bulle: "bas", quand: (c) => c.etat.autel, texte: "Achète l'**Autel de fusion**." },
+  { id: "fusion-aller", cible: ["dock-fusion"], bulle: "haut", quand: (c) => c.vue === "fusion", texte: "Ouvre la **Fusion**." },
+  { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], bulle: "bas", evenement: "fusion", texte: "Tes **3 Cométins** sont prêts : touche **Fusionner**." },
+  { id: "fusion-fin", onglet: "fusion", cible: ["fusion-voir", "fusion-continuer"], bulle: "haut", evenement: "fusion-fin", texte: "Bravo, une **Comète** ! Retournons au **Nébularium**." },
+  { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["decorer", "dock-nebularium"], bulle: "bas", evenement: "decorer", texte: "Cadeau : des **Cristaux** pour ton Nébularium ! Touche **Décorer**." },
+  { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], bulle: "haut", evenement: "deco", texte: "Touche les **Cristaux** pour les poser sur l'îlot." },
+  { id: "deco-placer", onglet: "nebularium", cible: ["zone-neb"], bulle: "haut", main: ["decorer"], evenement: "decorer-fin", texte: "Fais **glisser les Cristaux** où tu veux sur le sol, puis touche **Terminer**." },
+  { id: "collection", cible: ["dock-collection"], bulle: "haut", quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
+  { id: "missions", cible: ["hud-missions"], bulle: "bas", quand: (c) => c.vue === "missions", texte: "Et voici tes **Missions du jour** : finis-les toutes pour un **cadeau sur Discord**." },
+  { id: "fin", don: "fin", bulle: "haut", suivant: "À moi de jouer !", texte: "Tu sais tout ! **+100 Poussière** pour bien commencer. Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche ✨" },
 ];
 
 // Reprise après un rechargement : certaines étapes n'ont de sens qu'au moment où elles arrivent
@@ -55,7 +59,7 @@ function reprise(id: string, etat: Etat): string {
   if (id === "peche-ferrer" || id === "peche-carte") return etat.stats.prises >= 1 ? "neb-choisir" : "peche-lancer";
   if (id === "neb-calins-info") return "neb-nourrir";
   if (id === "deco-don") return "deco-mode";
-  if (id === "deco-fin") return "deco-poser";
+  if (id === "deco-fin") return "deco-placer";
   if (id === "collection-info") return "missions";
   if (id === "missions-info") return "fin";
   if (id === "fusion-faire" || id === "fusion-fin") return etat.stats.fusions >= 1 ? "deco-don" : etat.autel ? "fusion-aller" : "boutique-aller";
@@ -66,9 +70,11 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   const [id, setId] = useState(() => reprise(etat.tuto.etape, etat));
   const [cinema, setCinema] = useState(id === "intro");
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [place, setPlace] = useState<{ v: "haut" | "bas"; h: "centre" | "gauche" | "droite" }>({ v: "haut", h: "centre" });
   const calins = useRef(0);
   const [nbCalins, setNbCalins] = useState(0);
-  const hauteurBulle = useRef(0);
+  const bulle = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLDivElement>(null);
   const ctx = useRef<Ctx>({ etat, vue });
   ctx.current = { etat, vue };
   const i = ETAPES.findIndex((e) => e.id === id);
@@ -135,26 +141,58 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
     return () => window.removeEventListener("pe-evenement", ecoute);
   }, [id, avancer]);
 
-  // Suivi de l'élément mis en lumière
+  // Pendant le tutoriel, la page ne bouge plus (sur tablette, le moindre glissé la faisait défiler)
+  useEffect(() => {
+    const h = document.documentElement, b = document.body;
+    const avant = [h.style.overflow, b.style.overflow, h.style.overscrollBehavior, b.style.overscrollBehavior];
+    h.style.overflow = "hidden"; b.style.overflow = "hidden"; h.style.overscrollBehavior = "none"; b.style.overscrollBehavior = "none";
+    return () => { [h.style.overflow, b.style.overflow, h.style.overscrollBehavior, b.style.overscrollBehavior] = avant; };
+  }, []);
+
+  // Suivi de l'élément mis en lumière et de la main (sans jamais faire défiler la page)
   useEffect(() => {
     if (cinema || !etape) return;
     let raf = 0;
-    let defile = false;
+    let placee = false;
+    const trouver = (liste: string[]) => {
+      for (const c of liste) {
+        const el = [...document.querySelectorAll<HTMLElement>(`[data-tuto="${c}"]`)].find((x) => x.offsetParent !== null);
+        if (el) return el;
+      }
+      return null;
+    };
     const suivre = () => {
       raf = requestAnimationFrame(suivre);
-      let el: HTMLElement | null = null;
-      for (const c of etape.cible || []) {
-        const trouve = [...document.querySelectorAll<HTMLElement>(`[data-tuto="${c}"]`)].find((x) => x.offsetParent !== null);
-        if (trouve) { el = trouve; break; }
+      const el = trouver(etape.cible || []);
+      const b = el?.getBoundingClientRect() || null;
+      setRect((r) => (!b ? null : r && Math.abs(r.x - b.x) < 1 && Math.abs(r.y - b.y) < 1 && Math.abs(r.width - b.width) < 1 && Math.abs(r.height - b.height) < 1 ? r : b));
+      // la main tapote l'endroit à toucher
+      const cibles = etape.suivant ? [] : typeof etape.main === "function" ? etape.main(ctx.current) : etape.main || etape.cible || [];
+      const m = cibles.length ? trouver(cibles) : null;
+      const mb = m?.getBoundingClientRect();
+      if (main.current) {
+        if (mb && mb.width > 0) {
+          main.current.style.opacity = "1";
+          main.current.style.transform = `translate(${mb.x + mb.width / 2 - 14}px, ${mb.y + mb.height / 2 - 6}px)`;
+        } else main.current.style.opacity = "0";
       }
-      if (!el) { setRect((r) => (r ? null : r)); return; }
-      if (!defile) {
-        defile = true;
-        const b = el.getBoundingClientRect();
-        if (b.top < 70 || b.bottom > window.innerHeight - 200) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      // la bulle choisit une fois pour toutes, en haut ou en bas, le côté où elle ne cache pas la main
+      if (!placee && (mb || !cibles.length)) {
+        placee = true;
+        const cadre = document.querySelector(".pe-cadre")?.getBoundingClientRect();
+        const pref = etape.bulle || "haut";
+        if (cadre && mb) {
+          // essaie : le côté préféré au centre, puis sur les bords, puis l'autre côté ; garde la première place qui ne cache pas la main
+          const hB = bulle.current?.offsetHeight || 120, lB = Math.min(window.innerWidth * 0.94, 432);
+          const ys = { haut: [cadre.top + 58, cadre.top + 58 + hB], bas: [cadre.bottom - 84 - hB, cadre.bottom - 84] };
+          const xs = { centre: [cadre.left + cadre.width / 2 - lB / 2, cadre.left + cadre.width / 2 + lB / 2], gauche: [cadre.left + 12, cadre.left + 12 + lB], droite: [cadre.right - 12 - lB, cadre.right - 12] };
+          const libre = (v: "haut" | "bas", h: "centre" | "gauche" | "droite") => ys[v][1] < mb.top - 16 || ys[v][0] > mb.bottom + 16 || xs[h][1] < mb.left - 16 || xs[h][0] > mb.right + 16;
+          const autre = pref === "haut" ? "bas" : "haut";
+          const essais = [[pref, "centre"], [pref, "gauche"], [pref, "droite"], [autre, "centre"], [autre, "gauche"], [autre, "droite"]] as const;
+          const ok = essais.find(([v, h]) => libre(v, h)) || essais[0];
+          setPlace({ v: ok[0], h: ok[1] });
+        } else setPlace({ v: pref, h: "centre" });
       }
-      const b = el.getBoundingClientRect();
-      setRect((r) => (r && Math.abs(r.x - b.x) < 0.5 && Math.abs(r.y - b.y) < 0.5 && Math.abs(r.width - b.width) < 0.5 && Math.abs(r.height - b.height) < 0.5 ? r : b));
     };
     raf = requestAnimationFrame(suivre);
     return () => cancelAnimationFrame(raf);
@@ -175,23 +213,17 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   const explication = !!etape.suivant;
   const m = 8;
   const trou = rect ? { x: rect.x - m, y: rect.y - m, w: rect.width + m * 2, h: rect.height + m * 2 } : null;
-  // La bulle de Scintilla se place dans le cadre du jeu, là où il reste de la place :
-  // sous l'élément à toucher, sinon au-dessus, sinon en haut du cadre (elle ne le cache jamais).
   const cadre = typeof document !== "undefined" ? document.querySelector(".pe-cadre")?.getBoundingClientRect() : null;
-  const hB = hauteurBulle.current || 130;
-  const limHaut = cadre ? cadre.top + 58 : 8;
-  const limBas = cadre ? cadre.bottom - 84 : window.innerHeight - 8;
-  let place: React.CSSProperties;
-  if (trou && trou.y + trou.h + 10 + hB <= limBas) place = { top: trou.y + trou.h + 10 };
-  else if (trou && trou.y - 10 - hB >= limHaut) place = { top: trou.y - 10 - hB };
-  else if (trou && trou.y + trou.h / 2 < (limHaut + limBas) / 2 && !etape.enHaut) place = { top: limBas - hB };
-  else place = { top: limHaut };
-  const bloque = "pointer-events-auto absolute bg-transparent";
+  const style: React.CSSProperties = {
+    ...(place.v === "haut" ? { top: cadre ? cadre.top + 58 : 12 } : { bottom: cadre ? window.innerHeight - cadre.bottom + 84 : 12 }),
+    ...(place.h === "centre" || !cadre ? { left: "50%", transform: "translateX(-50%)" } : place.h === "gauche" ? { left: cadre.left + 12 } : { right: window.innerWidth - cadre.right + 12 }),
+  };
+  const bloque = "pointer-events-auto absolute touch-none bg-transparent";
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[90]" aria-live="polite">
-      {/* voile et zone mise en lumière */}
-      {trou && explication && <div className="pointer-events-auto absolute inset-0" />}
+    <div className="pointer-events-none fixed inset-0 z-[90] touch-none" aria-live="polite">
+      {/* voile et zone mise en lumière : seul l'élément à toucher répond */}
+      {trou && explication && <div className="pointer-events-auto absolute inset-0 touch-none" />}
       {trou ? (
         <>
           <div className="pe-trou absolute rounded-2xl" style={{ left: trou.x, top: trou.y, width: trou.w, height: trou.h }} />
@@ -201,12 +233,17 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
           <div className={bloque} style={{ left: trou.x + trou.w, top: trou.y, right: 0, height: trou.h }} />
         </>
       ) : explication ? (
-        <div className="pointer-events-auto absolute inset-0 bg-[#080414]/55 backdrop-blur-[1px]" />
+        <div className="pointer-events-auto absolute inset-0 touch-none bg-[#080414]/55" />
       ) : null}
 
+      {/* la main */}
+      <div ref={main} className="absolute left-0 top-0 opacity-0 transition-opacity duration-300" style={{ willChange: "transform" }}>
+        <Doigt className="left-0 top-0" />
+      </div>
+
       {/* Scintilla */}
-      <div ref={(el) => { if (el) hauteurBulle.current = el.offsetHeight; }} className="pe-guide pointer-events-auto absolute left-1/2 w-[min(94vw,27rem)] -translate-x-1/2" style={place} key={etape.id}>
-        <div className="relative rounded-[22px] border border-[#ffe7a3]/35 bg-gradient-to-br from-[#33196b]/95 via-[#22114a]/95 to-[#170c35]/95 p-3 pl-[4.6rem] shadow-2xl backdrop-blur" style={{ boxShadow: "0 12px 40px rgba(0,0,0,.55), 0 0 30px rgba(255,211,107,.12)" }}>
+      <div ref={bulle} className="pe-guide pointer-events-auto absolute w-[min(94vw,27rem)]" style={style} key={etape.id}>
+        <div className="relative rounded-[22px] border border-[#ffe7a3]/35 bg-gradient-to-br from-[#33196b]/95 via-[#22114a]/95 to-[#170c35]/95 p-3 pl-[4.6rem] shadow-2xl" style={{ boxShadow: "0 12px 40px rgba(0,0,0,.55), 0 0 30px rgba(255,211,107,.12)" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/peche/creatures/scintil-2.webp" alt="" className="absolute -left-2 -top-5 h-[4.6rem] w-[4.6rem] object-contain drop-shadow-[0_0_14px_rgba(255,220,120,.6)]" />
           <div className="flex items-center gap-2">
@@ -231,7 +268,7 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
       <style>{`
         .pe-trou{box-shadow:0 0 0 200vmax rgba(8,4,20,.58),0 0 0 2px #ffe7a3,0 0 22px 4px rgba(255,211,107,.4)}
         .pe-guide{animation:pe-guide .3s ease-out both}
-        @keyframes pe-guide{from{opacity:0;transform:translate(-50%,4px)}to{opacity:1;transform:translate(-50%,0)}}
+        @keyframes pe-guide{from{opacity:0}to{opacity:1}}
       `}</style>
     </div>
   );
@@ -239,12 +276,12 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
 
 // ── Cinématique d'ouverture ─────────────────────────────────
 
-type Plan = { fond?: string; reflet?: boolean; barque?: boolean; ombres?: boolean; texte: string; duree: number; zoom: string };
+type Plan = { fond?: string; barque?: boolean; ombres?: boolean; texte: string; duree: number; zoom: string };
 const PLANS: Plan[] = [
   { texte: "Au-delà de la dernière étoile du ciel…", duree: 4200, zoom: "pe-kb-1" },
   { fond: "/peche/fonds/peche.webp", texte: "…s'étend la Mer de nébuleuses, un océan de nuages où naissent des créatures faites de lumière.", duree: 6200, zoom: "pe-kb-2" },
   { fond: "/peche/fonds/peche.webp", ombres: true, texte: "Méduses scintillantes, comètes vivantes, dragons de constellations… Elles rôdent sous la surface, en attendant qu'on vienne les chercher.", duree: 6800, zoom: "pe-kb-3" },
-  { fond: "/peche/themes/nebuleuse.webp", reflet: true, texte: "Au-dessus des nuages flotte le Nébularium, une bulle de verre où elles aiment vivre. Mais depuis bien longtemps, elle est vide…", duree: 6800, zoom: "pe-kb-4" },
+  { fond: "/peche/themes/nebuleuse.webp", texte: "Au-dessus des nuages flotte le Nébularium, une bulle de verre où elles aiment vivre. Mais depuis bien longtemps, elle est vide…", duree: 6800, zoom: "pe-kb-4" },
   { fond: "/peche/fonds/peche.webp", barque: true, texte: "Ce soir, la barque-croissant t'attend. Une canne, une lanterne… et tout un ciel à explorer.", duree: 6200, zoom: "pe-kb-5" },
 ];
 
@@ -265,18 +302,12 @@ export function Cinematique({ fin }: { fin: () => void }) {
   }, [fin]);
   const p = PLANS[Math.min(n, PLANS.length - 1)];
   return (
-    <div className="pe-cine fixed inset-0 z-[100] overflow-hidden bg-black text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif" }} onClick={() => !titre && setN((x) => x + 1)}>
-      {/* ciel étoilé */}
-      <div className="pe-etoiles absolute inset-0" />
+    <div className="pe-cine fixed inset-0 z-[100] touch-none overflow-hidden overscroll-none bg-black text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif" }} onPointerDown={() => musique.demarrer()} onClick={() => !titre && setN((x) => x + 1)}>
       {!titre && (
         <div key={n} className="pe-plan absolute inset-0">
           {p.fond && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.fond} alt="" className={`absolute inset-0 h-full w-full object-cover ${p.zoom}`} style={{ animationDuration: `${p.duree + 1200}ms` }} />
-          )}
-          {p.reflet && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src="/peche/fonds/reflet.webp" alt="" className={`absolute inset-0 h-full w-full object-cover opacity-80 ${p.zoom}`} style={{ animationDuration: `${p.duree + 1200}ms` }} />
           )}
           {p.ombres && ["meduzaline-2", "comete-3", "draconis-3"].map((c, k) => (
             // eslint-disable-next-line @next/next/no-img-element
@@ -286,8 +317,9 @@ export function Cinematique({ fin }: { fin: () => void }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/peche/scene/barque.webp" alt="" className="pe-barque absolute left-1/2 top-[52%] w-[38vw] max-w-[520px]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/40" />
-          <p className="pe-texte absolute inset-x-0 bottom-[16%] mx-auto max-w-3xl px-8 text-center text-2xl italic leading-snug text-[#f8efff] sm:text-3xl md:text-4xl" style={{ textShadow: "0 2px 24px rgba(0,0,0,.8)" }}>
+          <CielEtoile densite={p.fond ? 0.6 : 1.4} />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_45%_at_50%_50%,rgba(0,0,0,.55),transparent_75%)]" />
+          <p className="pe-texte absolute inset-x-0 top-1/2 mx-auto max-w-3xl -translate-y-1/2 px-8 text-center text-2xl italic leading-snug text-[#f8efff] sm:text-3xl md:text-4xl" style={{ textShadow: "0 2px 24px rgba(0,0,0,.85)" }}>
             {p.texte.split(" ").map((m, k) => (
               <span key={k}><span className="pe-mot" style={{ animationDelay: `${600 + k * 70}ms` }}>{m}</span> </span>
             ))}
@@ -299,9 +331,10 @@ export function Cinematique({ fin }: { fin: () => void }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/peche/fonds/peche.webp" alt="" className="pe-kb-titre absolute inset-0 h-full w-full object-cover opacity-50" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_10%,#000_75%)]" />
+          <CielEtoile densite={1.2} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/peche/scene/hamecon.webp" alt="" className="pe-flotte relative mb-4 h-16 w-16 drop-shadow-[0_0_24px_rgba(255,220,120,.8)]" />
-          <p className="pe-sous relative text-sm uppercase tracking-[0.5em] text-[#e9d5ff]/80" style={{ fontFamily: "system-ui, sans-serif" }}>Cycylive présente</p>
+          <p className="pe-sous relative text-sm uppercase tracking-[0.5em] text-[#e9d5ff]/80" style={{ fontFamily: "system-ui, sans-serif" }}>Cycy présente</p>
           <h1 className="pe-grand relative mt-3 text-5xl font-semibold sm:text-7xl md:text-8xl">La Pêche aux étoiles</h1>
           <button type="button" onClick={fin} className="pe-commencer pe-bouton relative mt-10 rounded-full border border-[#ffe7a3]/60 bg-[#ffe7a3]/10 px-8 py-3 text-lg tracking-wide text-[#ffe7a3] backdrop-blur hover:bg-[#ffe7a3]/20" style={{ fontFamily: "system-ui, sans-serif" }}>
             Commencer l&apos;aventure
@@ -311,6 +344,9 @@ export function Cinematique({ fin }: { fin: () => void }) {
       {/* bandes de cinéma */}
       <div className="pe-bande absolute inset-x-0 top-0 h-[9vh] bg-black" />
       <div className="pe-bande absolute inset-x-0 bottom-0 h-[9vh] bg-black" />
+      <div className="absolute left-4 top-[calc(9vh+0.75rem)] z-10" onClick={(e) => e.stopPropagation()} style={{ fontFamily: "system-ui, sans-serif" }}>
+        <BoutonSon />
+      </div>
       {!titre && (
         <button type="button" onClick={(e) => { e.stopPropagation(); fin(); }} className="absolute right-4 top-[calc(9vh+0.75rem)] rounded-full bg-white/10 px-4 py-1.5 text-xs text-white/80 backdrop-blur hover:bg-white/20" style={{ fontFamily: "system-ui, sans-serif" }}>
           Passer l&apos;introduction
@@ -329,7 +365,7 @@ export function Cinematique({ fin }: { fin: () => void }) {
         .pe-kb-4{animation-name:pe-kb-4}@keyframes pe-kb-4{from{transform:scale(1.02)}to{transform:scale(1.16)}}
         .pe-kb-5{animation-name:pe-kb-5}@keyframes pe-kb-5{from{transform:scale(1.15) translateX(3%)}to{transform:scale(1.05) translateX(-2%)}}
         .pe-kb-titre{animation:pe-kb-4 20s linear both}
-        .pe-ombre{left:-25vw;filter:brightness(0) blur(3px);opacity:.45;animation:pe-ombre 7s ease-in-out both}
+        .pe-ombre{left:-25vw;filter:brightness(.08) saturate(0);opacity:.4;animation:pe-ombre 7s ease-in-out both;will-change:transform}
         @keyframes pe-ombre{from{transform:translateX(0) translateY(0)}50%{transform:translateX(70vw) translateY(-12px)}to{transform:translateX(140vw) translateY(6px)}}
         .pe-barque{transform:translate(-50%,-50%);animation:pe-barque 4s ease-in-out infinite;filter:drop-shadow(0 0 30px rgba(255,220,160,.35))}
         @keyframes pe-barque{0%,100%{transform:translate(-50%,-50%) rotate(-2deg)}50%{transform:translate(-50%,-54%) rotate(2deg)}}

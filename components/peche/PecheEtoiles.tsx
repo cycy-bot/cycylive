@@ -18,6 +18,8 @@ import Fusion from "./Fusion";
 import { Boutique, Collection, Missions } from "./Onglets";
 import { precharger } from "./moteur";
 import Tutoriel, { Cinematique } from "./Tutoriel";
+import { BoutonSon } from "./Ornements";
+import { musique } from "./musique";
 
 type Vue = "peche" | "nebularium" | "fusion" | "boutique" | "missions" | "collection";
 const DOCK: { cle: Vue; nom: string }[] = [
@@ -91,7 +93,7 @@ export default function PecheEtoiles() {
   }, [compte.joueur?.uid]);
 
   useEffect(() => {
-    precharger(["/peche/fonds/peche.webp", "/peche/scene/barque.webp", "/peche/fonds/reflet.webp", "/peche/themes/nebuleuse.webp"]);
+    precharger(["/peche/fonds/peche.webp", "/peche/scene/barque.webp", "/peche/themes/nebuleuse.webp"]);
     const i = setInterval(() => tic((x) => x + 1), 1000);
     return () => clearInterval(i);
   }, []);
@@ -101,7 +103,7 @@ export default function PecheEtoiles() {
   useEffect(() => {
     if (!pretAffiche || !cadre.current) return;
     const r = cadre.current.getBoundingClientRect();
-    if (Math.abs(r.top - 86) > 30) window.scrollTo({ top: window.scrollY + r.top - 86, behavior: "smooth" });
+    if (Math.abs(r.top - 86) > 30) window.scrollTo({ top: window.scrollY + r.top - 86 });
   }, [pretAffiche]);
 
   const [focus, setFocus] = useState("");
@@ -196,7 +198,7 @@ export default function PecheEtoiles() {
           <img src="/peche/scene/hamecon.webp" alt="Chargement…" className="pe-flotte h-16 w-16" />
         </div>
       ) : (
-        <div ref={cadre} className="pe-cadre relative mx-auto flex max-w-[1500px] flex-col overflow-hidden rounded-[30px] border border-white/10 bg-[radial-gradient(ellipse_at_top,#2b1660_0%,#140b2c_55%,#0b0718_100%)] shadow-glow">
+        <div ref={cadre} onPointerDown={() => musique.demarrer()} className="pe-cadre relative mx-auto flex max-w-[1500px] flex-col overflow-hidden rounded-[30px] border border-white/10 bg-[radial-gradient(ellipse_at_top,#2b1660_0%,#140b2c_55%,#0b0718_100%)] shadow-glow">
           {/* ── Barre du joueur ── */}
           <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
             <Compteur icone={POUSSIERE} valeur={poussiere} titre="Poussière d'étoile" couleur="#ffe7a3" />
@@ -212,6 +214,7 @@ export default function PecheEtoiles() {
                 <span className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-full bg-[#ff7ec0] px-1 text-center text-[10px] font-bold leading-[1.1rem] text-white">{missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : "🎁"}</span>
               )}
             </button>
+            <BoutonSon />
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className="pe-rond text-lg text-ink" aria-label="Menu" aria-expanded={menu}>⋯</button>
               {menu && (
@@ -328,8 +331,13 @@ export default function PecheEtoiles() {
         .pe-onde{position:absolute;border-radius:9999px;border:2px solid rgba(255,240,200,.8);animation:pe-onde 1.8s ease-out infinite}
         @keyframes pe-onde{from{transform:translate(-50%,-50%) scale(.2);opacity:.9}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
         .pe-doigt{animation:pe-doigt 1.8s ease-in-out infinite}
+        .pe-main-doigt{transform-origin:22% 10%;animation:pe-tape 1.5s ease-in-out infinite}
+        @keyframes pe-tape{0%,100%{transform:translate(7px,9px) rotate(-6deg)}38%{transform:translate(0,0) rotate(0)}48%{transform:translate(0,0) scale(.9)}60%{transform:translate(1px,1px)}}
+        .pe-main-onde{opacity:0;animation:pe-main-onde 1.5s ease-out infinite}
+        @keyframes pe-main-onde{0%,40%{opacity:0;transform:translate(-50%,-50%) scale(.3)}48%{opacity:.95}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
         @keyframes pe-doigt{0%,100%{transform:translate(-20%,10%)}40%{transform:translate(-30%,-6%) scale(.92)}55%{transform:translate(-30%,-6%) scale(.85)}}
-        @media (prefers-reduced-motion: reduce){.pe-flotte,.pe-halo,.pe-rayons,.pe-onde,.pe-doigt{animation:none}}
+        @media (prefers-reduced-motion: reduce){.pe-flotte,.pe-halo,.pe-rayons,.pe-onde,.pe-doigt,.pe-main-doigt{animation:none}}
+        .pe-cadre{overscroll-behavior:contain;touch-action:manipulation}
       `}</style>
     </section>
   );

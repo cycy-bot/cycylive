@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Prise } from "./api";
 import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, silhouette, srcCreature, tailleCreature, W, type Particule } from "./moteur";
 import { DispositionScene } from "./Cadre";
+import { Doigt } from "./Ornements";
 import type { Jeu } from "./PecheEtoiles";
 
 type Phase = "repos" | "lance" | "attente" | "ferrage" | "remonte" | "fuite" | "carte";
@@ -242,7 +243,8 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
           const versDroite = o.vise ? (s.phase === "fuite" ? o.x > CIBLE.x : o.vx > 0) : o.vx > 0;
           if (versDroite) c.scale(-1, 1);
           c.rotate(Math.sin(t * 3 + o.ph) * 0.06);
-          c.drawImage(sil, -o.w / 2, -o.h / 2, o.w, o.h);
+          const fx = sil.width / (sil.width - 48), fy = sil.height / (sil.height - 48); // marge transparente autour de l'ombre
+          c.drawImage(sil, (-o.w * fx) / 2, (-o.h * fy) / 2, o.w * fx, o.h * fy);
           c.restore();
         }
         // voile de nuages par-dessus : les ombres semblent sous la surface
@@ -343,7 +345,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
 
   const scene = (
     <>
-      <canvas ref={cv} className={`absolute inset-0 h-full w-full touch-manipulation ${phase === "repos" && reste > 0 ? "cursor-pointer" : ""}`} onPointerDown={toucher} aria-label="Scène de pêche : touche la mer pour lancer ta ligne" />
+      <canvas ref={cv} className={`absolute inset-0 h-full w-full touch-none ${phase === "repos" && reste > 0 ? "cursor-pointer" : ""}`} onPointerDown={toucher} aria-label="Scène de pêche : touche la mer pour commencer à pêcher" />
       {/* lancers du jour */}
       <span className="pe-verre pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-ink sm:left-3 sm:top-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -358,8 +360,8 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
         <button type="button" data-tuto="mer" onClick={() => lancer()} className="absolute left-[70%] top-[76%] flex h-[30%] w-[34%] -translate-x-1/2 -translate-y-1/2 items-center justify-center" aria-label="Lancer la ligne">
           <span className="pe-onde left-1/2 top-1/2 h-24 w-24" />
           <span className="pe-onde left-1/2 top-1/2 h-24 w-24" style={{ animationDelay: ".9s" }} />
-          <span className="pe-doigt relative text-4xl drop-shadow-[0_4px_10px_rgba(0,0,0,.5)]" aria-hidden>👆</span>
-          <span className="pe-verre absolute -bottom-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold text-[#ffe7a3] sm:text-sm">Touche la mer pour lancer</span>
+          <Doigt className="left-[calc(50%-14px)] top-[calc(50%-6px)]" />
+          <span className="pe-verre absolute -bottom-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold text-[#ffe7a3] sm:text-sm">Touche la mer pour commencer à pêcher</span>
         </button>
       )}
       {phase === "repos" && (reste <= 0 || plein) && (
