@@ -5,62 +5,110 @@
 import { useEffect, useRef, useState } from "react";
 import { musique } from "./musique";
 
-/** Main dessinée (dans les couleurs du jeu) qui tapote l'endroit à toucher. */
+/** La main du jeu (dessin de Cycy) qui tapote l'endroit à toucher. Le bout de l'index est en haut à 43 % de la largeur. */
 export function Doigt({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
   return (
-    <span className={`pe-main pointer-events-none absolute block h-16 w-16 ${className}`} style={style} aria-hidden>
-      <span className="pe-main-onde absolute left-[22%] top-[6%] h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#ffe7a3]" />
-      <svg viewBox="0 0 64 64" className="pe-main-doigt absolute inset-0 h-full w-full drop-shadow-[0_6px_10px_rgba(20,6,45,.55)]">
-        <defs>
-          <linearGradient id="pe-main-g" x1="0" y1="0" x2="0.6" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="0.55" stopColor="#f6e9ff" />
-            <stop offset="1" stopColor="#dcc4ff" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M14 6.5c2.6 0 4.6 2 4.6 4.6v17.2l2.1-1c2.1-1 4.5-.3 5.7 1.6l.3.5 1.1-.5c2.3-1 4.9-.1 6 2l.3.6 1-.3c2.5-.8 5.1.6 5.8 3.1l2.7 9.6c1.9 6.8-1.6 13.9-8.2 16.4l-3.4 1.3c-6 2.2-12.7-.2-15.9-5.7L9.5 40.2c-1.1-1.9-.6-4.3 1.2-5.6 1.4-1 3.2-1 4.6-.1V11.1c0-2.6-3.9-4.6-1.3-4.6z"
-          fill="url(#pe-main-g)"
-          stroke="#6b3fc4"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-        <path d="M28.5 31.5v6M35.5 33v5.5" stroke="#b89ae8" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-        <circle cx="14" cy="10" r="2.2" fill="#ffe7a3" />
-      </svg>
+    <span className={`pe-main pointer-events-none absolute block h-16 w-12 ${className}`} style={style} aria-hidden>
+      <span className="pe-main-onde absolute left-[43%] top-[4%] h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#ffe7a3]" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/peche/icones/main.webp" alt="" className="pe-main-doigt absolute inset-0 h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(20,6,45,.55)]" />
     </span>
   );
 }
 
-/** Bouton du son : touche pour couper / remettre, maintiens ouvert pour régler le volume. */
+/** Icônes illustrées du jeu (dessins de Cycy). */
+export function IconeJeu({ nom, className = "h-6 w-6" }: { nom: "amenager" | "reglages" | "son" | "crayon" | "main" | "boutique" | "missions"; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`/peche/icones/${nom}.webp`} alt="" className={`object-contain ${className}`} aria-hidden />;
+}
+
+/** Icônes du jeu (dessinées, dans le thème : traits doux, touches dorées). */
+export function Icone({ nom, className = "h-5 w-5" }: { nom: "decorer" | "theme" | "plume" | "outils" | "cadeau" | "brume" | "musique" | "effets" | "coeur" | "boutique" | "fermer"; className?: string }) {
+  const trait = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      {nom === "decorer" && (<>
+        <path {...trait} d="M12 3.5c-4.9 0-8.5 3.3-8.5 7.6 0 3.6 2.8 5.9 5.6 5.9 1.4 0 1.9-.8 1.9-1.7 0-1.2-.9-1.6-.9-2.6 0-1 .8-1.6 2-1.6h2.3c2.6 0 4.1-1.6 4.1-3.9C18.5 5.8 15.6 3.5 12 3.5z" />
+        <circle cx="8" cy="10" r="1.3" fill="#ff9fd2" /><circle cx="11.5" cy="7" r="1.3" fill="#ffd36b" /><circle cx="15.5" cy="8.6" r="1.3" fill="#9fd8ff" />
+        <path d="M18.5 15.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="#ffe7a3" />
+      </>)}
+      {nom === "theme" && (<>
+        <rect {...trait} x="3.5" y="5" width="17" height="14" rx="3" />
+        <path {...trait} d="M3.8 16l4.6-4.3 3.6 3.2 2.6-2.2 5.6 4.6" />
+        <circle cx="16" cy="9" r="1.7" fill="#ffd36b" />
+      </>)}
+      {nom === "plume" && (<>
+        <path {...trait} d="M19.5 4.5c-6 .3-10.5 4.6-11.6 10.8L7 19.5" />
+        <path {...trait} d="M19.5 4.5c.3 5.6-3.4 10.2-10.8 11.2" />
+        <path d="M13.5 9.5l-5.6 5.8" stroke="#ffd36b" strokeWidth="1.5" strokeLinecap="round" />
+      </>)}
+      {nom === "outils" && (<>
+        <path {...trait} d="M12 3.5l1.6 3.6 3.9.4-2.9 2.6.8 3.9-3.4-2-3.4 2 .8-3.9-2.9-2.6 3.9-.4z" />
+        <path {...trait} d="M5 17.5h14M7.5 20.5h9" />
+      </>)}
+      {nom === "cadeau" && (<>
+        <rect {...trait} x="4" y="9" width="16" height="11" rx="2" />
+        <path {...trait} d="M3.5 9h17v3.2h-17zM12 9v11" />
+        <path d="M12 9c-1.5-3.6-5.3-4.4-5.3-2 0 1.5 2.4 2 5.3 2zm0 0c1.5-3.6 5.3-4.4 5.3-2 0 1.5-2.4 2-5.3 2z" fill="#ffd36b" />
+      </>)}
+      {nom === "brume" && (<>
+        <path {...trait} d="M6.5 15.5a3.5 3.5 0 0 1 .3-7 5 5 0 0 1 9.6 1.2 3 3 0 0 1 .6 5.8" />
+        <path {...trait} d="M4 18.5h11M9 21h10" opacity=".7" />
+      </>)}
+      {nom === "musique" && (<>
+        <path {...trait} d="M9 17.5V6l10-2v11.5" />
+        <circle cx="6.8" cy="17.5" r="2.3" fill="currentColor" /><circle cx="16.8" cy="15.5" r="2.3" fill="currentColor" />
+      </>)}
+      {nom === "effets" && (<>
+        <circle {...trait} cx="9" cy="14" r="5" />
+        <circle {...trait} cx="17" cy="8" r="2.6" />
+        <circle cx="7.4" cy="12.3" r="1.2" fill="#fff" opacity=".8" />
+      </>)}
+      {nom === "coeur" && (<>
+        <path d="M12 20.5s-7.2-4.4-9.2-8.9C1.4 8.3 3.4 4.8 6.9 4.8c2 0 3.4 1.1 4.1 2.4.7-1.3 2.1-2.4 4.1-2.4 3.5 0 5.5 3.5 4.1 6.8-2 4.5-7.2 8.9-7.2 8.9z" fill="url(#pe-coeur-i)" />
+        <defs><linearGradient id="pe-coeur-i" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffc2e4" /><stop offset="1" stopColor="#ff5fae" /></linearGradient></defs>
+      </>)}
+      {nom === "boutique" && (<>
+        <path {...trait} d="M4.5 9.5V19h15V9.5M3.5 9.5l1.6-4.5h13.8l1.6 4.5c0 1.4-1.2 2.3-2.6 2.3s-2.4-1-2.4-2.3c0 1.4-1.1 2.3-2.5 2.3S9.5 10.9 9.5 9.5c0 1.4-1 2.3-2.4 2.3S3.5 10.9 3.5 9.5z" />
+        <path {...trait} d="M10 19v-4.5h4V19" />
+      </>)}
+      {nom === "fermer" && <path {...trait} d="M6.5 6.5l11 11M17.5 6.5l-11 11" />}
+    </svg>
+  );
+}
+
+/** Bouton du son : musique et bruitages se règlent séparément (volume, couper). */
 export function BoutonSon({ className = "" }: { className?: string }) {
   const [, maj] = useState(0);
   const [ouvert, setOuvert] = useState(false);
   useEffect(() => { musique.charger(); maj((x) => x + 1); return musique.ecouter(() => maj((x) => x + 1)); }, []);
   const r = musique.reglages;
-  const coupe = r.muet || r.volume === 0 || !musique.pret;
+  const toutCoupe = (r.muet || r.volume === 0) && (r.effetsMuets || r.effets === 0);
+  const ligne = (titre: string, icone: "musique" | "effets", vol: number, muet: boolean, regler: (v: number) => void, basculer: () => void) => (
+    <div className="mt-2.5 first:mt-0">
+      <div className="mb-1.5 flex items-center gap-2">
+        <Icone nom={icone} className="h-4 w-4 text-[#ffe7a3]" />
+        <span className="flex-1 text-xs font-semibold">{titre}</span>
+        <button type="button" onClick={basculer} className={`relative h-5 w-9 rounded-full transition ${muet ? "bg-white/15" : "bg-[#ffd36b]"}`} aria-label={muet ? `Activer : ${titre}` : `Couper : ${titre}`} aria-pressed={!muet}>
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${muet ? "left-0.5" : "left-[1.15rem]"}`} />
+        </button>
+      </div>
+      <input type="range" min={0} max={100} value={Math.round(vol * 100)} disabled={muet} onChange={(e) => regler(Number(e.target.value) / 100)} className="pe-volume w-full disabled:opacity-40" aria-label={`Volume : ${titre}`} />
+    </div>
+  );
   return (
     <div className={`relative ${className}`}>
-      <button type="button" onClick={() => { musique.demarrer(); setOuvert((o) => !o); }} className="pe-rond text-ink" aria-label="Musique" aria-expanded={ouvert}>
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none" />
-          {coupe ? <path d="m16 9 5 6M21 9l-5 6" /> : <><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></>}
-        </svg>
+      <button type="button" onClick={() => { musique.demarrer(); setOuvert((o) => !o); }} className="pe-rond relative" aria-label="Son" aria-expanded={ouvert}>
+        <IconeJeu nom="son" className={`h-6 w-6 ${toutCoupe || !musique.pret ? "opacity-45 grayscale-[.4]" : ""}`} />
+        {(toutCoupe || !musique.pret) && <span className="absolute h-[2px] w-7 rotate-45 rounded-full bg-[#ff9fb5] shadow" aria-hidden />}
       </button>
       {ouvert && (
-        <div className="pe-pop absolute right-0 top-12 z-40 w-56 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-3 text-sm text-ink shadow-2xl backdrop-blur" onPointerDown={(e) => e.stopPropagation()}>
-          <p className="mb-2 font-semibold">Musique d&apos;ambiance</p>
-          <label className="flex items-center gap-2 text-xs text-ink-soft">
-            <span aria-hidden>🔈</span>
-            <input type="range" min={0} max={100} value={Math.round(r.volume * 100)} onChange={(e) => { musique.demarrer(); musique.regler({ volume: Number(e.target.value) / 100, muet: false }); }} className="pe-volume flex-1" aria-label="Volume" />
-            <span aria-hidden>🔊</span>
-          </label>
-          <button type="button" onClick={() => { musique.demarrer(); musique.regler({ muet: !r.muet }); }} className="mt-3 w-full rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20">
-            {r.muet ? "Remettre le son" : "Couper le son"}
-          </button>
+        <div className="pe-pop absolute right-0 top-12 z-40 w-60 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-3 text-sm text-ink shadow-2xl backdrop-blur" onPointerDown={(e) => e.stopPropagation()}>
+          {ligne("Musique", "musique", r.volume, r.muet, (v) => { musique.demarrer(); musique.regler({ volume: v }); }, () => { musique.demarrer(); musique.regler({ muet: !r.muet }); })}
+          {ligne("Bruitages", "effets", r.effets, r.effetsMuets, (v) => { musique.regler({ effets: v }); musique.bloup(); }, () => { musique.regler({ effetsMuets: !r.effetsMuets }); })}
         </div>
       )}
-      <style>{`.pe-volume{accent-color:#ffd36b}`}</style>
+      <style>{`.pe-volume{accent-color:#ffd36b;height:1rem}`}</style>
     </div>
   );
 }

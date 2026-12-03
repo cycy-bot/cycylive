@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Prise } from "./api";
 import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, silhouette, srcCreature, tailleCreature, W, type Particule } from "./moteur";
 import { DispositionScene } from "./Cadre";
-import { Doigt } from "./Ornements";
+import { Doigt, Icone } from "./Ornements";
+import { musique } from "./musique";
 import type { Jeu } from "./PecheEtoiles";
 
 type Phase = "repos" | "lance" | "attente" | "ferrage" | "remonte" | "fuite" | "carte";
@@ -129,6 +130,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
         const e = String(r.e);
         const [w, h] = tailleCreature(e, 1, String(r.rarete));
         s.remonte = { src: srcCreature(e, 1), w: w * 1.5, h: h * 1.5 };
+        musique.tinte();
         const coul = COULEUR_RARETE[String(r.rarete)] || "#fff";
         gerbe(s.ps, s.hook.x, SURFACE, 60, [coul, "#ffffff", "#ffe7a3"], { vitesse: 440, taille: 10 });
         changer("remonte");
@@ -203,7 +205,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
       else if (s.phase === "lance") {
         const u = Math.max(0, Math.min(1, (tp - 0.35) / 0.55));
         s.hook = { x: repos.x + (CIBLE.x - repos.x) * u, y: repos.y + (SURFACE - repos.y) * u - Math.sin(u * Math.PI) * 220 };
-        if (u >= 1 && !s.ps.some((p) => p.couleur === "#bfe8ff")) gerbe(s.ps, CIBLE.x, SURFACE, 22, ["#bfe8ff", "#ffffff", "#f4c6ff"], { vitesse: 200, taille: 6 });
+        if (u >= 1 && !s.ps.some((p) => p.couleur === "#bfe8ff")) { gerbe(s.ps, CIBLE.x, SURFACE, 22, ["#bfe8ff", "#ffffff", "#f4c6ff"], { vitesse: 200, taille: 6 }); musique.plouf(); }
       } else if (s.phase === "attente") {
         const u = Math.min(1, tp / 0.8);
         const mord = tp > s.touche - 1.1 ? Math.abs(Math.sin(tp * 9)) * 16 : 0;
@@ -357,11 +359,11 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
       </span>
       {/* invitation à toucher la mer */}
       {phase === "repos" && reste > 0 && !plein && (
-        <button type="button" data-tuto="mer" onClick={() => lancer()} className="absolute left-[70%] top-[76%] flex h-[30%] w-[34%] -translate-x-1/2 -translate-y-1/2 items-center justify-center" aria-label="Lancer la ligne">
+        <button type="button" data-tuto="mer" onClick={() => lancer()} className="absolute left-[64%] top-[74%] flex h-[30%] w-[34%] -translate-x-1/2 -translate-y-1/2 items-center justify-center" aria-label="Commencer à pêcher">
           <span className="pe-onde left-1/2 top-1/2 h-24 w-24" />
           <span className="pe-onde left-1/2 top-1/2 h-24 w-24" style={{ animationDelay: ".9s" }} />
-          <Doigt className="left-[calc(50%-14px)] top-[calc(50%-6px)]" />
-          <span className="pe-verre absolute -bottom-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold text-[#ffe7a3] sm:text-sm">Touche la mer pour commencer à pêcher</span>
+          {etat.tuto.fini && <Doigt className="left-[calc(50%-21px)] top-[calc(50%-4px)]" />}
+          <span className="pe-verre absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-semibold text-[#ffe7a3] sm:px-3 sm:text-sm">Touche la mer pour commencer à pêcher</span>
         </button>
       )}
       {phase === "repos" && (reste <= 0 || plein) && (
@@ -486,7 +488,7 @@ function CartePrise({ carte, cat, reste, onFermer, aller }: { carte: Carte; cat:
       )}
       {carte.type === "echappee" && (
         <>
-          <p className="my-4 text-5xl" aria-hidden>🌫️</p>
+          <span className="mx-auto my-3 flex h-16 w-16 items-center justify-center rounded-full bg-white/5 text-[#c9b8ff]"><Icone nom="brume" className="h-10 w-10" /></span>
           <h3 className="font-display text-2xl font-bold text-ink">Elle s&apos;est échappée…</h3>
           <p className="mt-1 text-sm text-ink-soft">Elle reviendra rôder une autre fois.</p>
         </>

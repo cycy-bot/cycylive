@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
+import { musique } from "./musique";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
 
@@ -21,7 +22,7 @@ function Prix({ n }: { n: number }) {
 // ── Boutique ────────────────────────────────────────────────
 
 export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: string }) {
-  const [rayon, setRayon] = useState<"objets" | "decos" | "themes" | "cannes">("objets");
+  const [rayon, setRayon] = useState<"objets" | "decos" | "themes" | "cannes">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : "objets");
   const [occupe, setOccupe] = useState(false);
   const acheter = async (type: string, cle: string, qte = 1) => {
     if (occupe) return;
@@ -30,7 +31,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
       const n = await appel("acheter", { type, cle, qte });
       majEtat(n);
       signaler("achat", { type, cle });
-      toast(`${String(n.resultat?.achat || "Acheté")}${qte > 1 ? ` × ${qte}` : ""} ✨`, "ok");
+      toast(`${String(n.resultat?.achat || "Acheté")}${qte > 1 ? ` × ${qte}` : ""} : c'est à toi !`, "ok");
+      musique.tinte();
     } catch (e) { toast((e as Error).message, "erreur"); }
     setOccupe(false);
   };
@@ -87,11 +89,11 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations à bonus</h3>
           <p className="mb-4 text-center text-xs text-ink-soft/80">Leur bonus marche quand elles sont posées dans le Nébularium.</p>
           <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {Object.entries(cat.decos).filter(([, d]) => d.bonus).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
+            {Object.entries(cat.decos).filter(([, d]) => d.bonus && !d.special).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
           </div>
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations</h3>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {Object.entries(cat.decos).filter(([, d]) => !d.bonus).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
+            {Object.entries(cat.decos).filter(([, d]) => !d.bonus && !d.special).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
           </div>
         </>
       )}
@@ -170,7 +172,79 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
 
 // ── Missions ────────────────────────────────────────────────
 
-export function Missions({ etat, majEtat, toast, aller }: P) {
+const NOMS_OBJETS: Record<string, string> = { biscuit: "Biscuit", festin: "Festin", elixir: "Élixir", ticket: "Ticket de pêche", appat_rare: "Bonbon-planète", appat_legendaire: "Éclat de comète" };
+
+export function Missions(p: P) {
+  const { etat } = p;
+  const [onglet, setOnglet] = useState<"histoire" | "jour">(etat.histoire.pret || etat.missions.every((m) => m.faite) ? "histoire" : "jour");
+  const jourRestant = etat.missions.filter((m) => !m.faite).length;
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-white/5 p-1">
+        {([["histoire", "Histoire", etat.histoire.pret ? "!" : ""], ["jour", "Missions du jour", jourRestant ? String(jourRestant) : ""]] as const).map(([k, nom, b]) => (
+          <button key={k} type="button" onClick={() => setOnglet(k)} className={`relative rounded-full py-1.5 text-sm font-semibold ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:text-ink"}`}>
+            {nom}
+            {b && <span className={`ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${k === "histoire" ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>{b}</span>}
+          </button>
+        ))}
+      </div>
+      {onglet === "histoire" ? <Histoire {...p} /> : <MissionsJour {...p} />}
+    </div>
+  );
+}
+
+function Histoire({ etat, majEtat, toast }: P) {
+  const h = etat.histoire;
+  const [occupe, setOccupe] = useState(false);
+  if (h.fini) return <p className="rounded-3xl border border-[#ffe7a3]/30 bg-[#ffe7a3]/5 p-6 text-center text-ink">Tu as terminé toute l&apos;histoire. Bravo, gardien·ne des étoiles !</p>;
+  const reclamer = async () => {
+    setOccupe(true);
+    try { const n = await appel("histoire"); majEtat(n); musique.tinte(); toast(`Chapitre terminé : ${String(n.resultat?.chapitre || "")}`, "ok"); } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe(false);
+  };
+  return (
+    <div>
+      <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
+        <span className="font-semibold text-[#ffe7a3]">Chapitre {h.i + 1}</span>
+        <div className="flex flex-1 gap-1">{Array.from({ length: h.total }, (_, k) => <span key={k} className={`h-1.5 flex-1 rounded-full ${k < h.i ? "bg-[#ffe7a3]/70" : k === h.i ? "bg-[#ffe7a3]" : "bg-white/10"}`} />)}</div>
+        <span>{h.i + 1} / {h.total}</span>
+      </div>
+      <div className={`relative overflow-hidden rounded-3xl border p-5 ${h.pret ? "border-[#ffe7a3]/50 bg-[#ffe7a3]/[.07]" : "border-white/10 bg-card/75"}`}>
+        <div className="flex gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/peche/creatures/scintil-2.webp" alt="" className="h-14 w-14 shrink-0 object-contain" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xl font-semibold italic text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif" }}>{h.titre}</p>
+            <p className="mt-1 text-sm italic text-ink-soft">« {h.texte} »</p>
+          </div>
+        </div>
+        <div className="mt-4 rounded-2xl bg-white/5 p-3">
+          <p className="text-sm font-semibold text-ink">{h.objectif}</p>
+          <div className="mt-2 flex items-center gap-2">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#ffd36b] to-[#ffb3e6]" style={{ width: `${((h.n || 0) / (h.but || 1)) * 100}%` }} /></div>
+            <span className="text-xs text-ink-soft">{h.n} / {h.but}</span>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+          Récompense :
+          {h.gain?.poussiere ? <Prix n={h.gain.poussiere} /> : null}
+          {Object.entries(h.gain?.objets || {}).map(([k, n]) => (
+            <span key={k} className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ICONE_OBJET[k]} alt="" className="h-4 w-4 object-contain" />{n} {NOMS_OBJETS[k] || k}
+            </span>
+          ))}
+          <span className="rounded-full bg-white/5 px-2 py-0.5">+ niveau du Nébularium</span>
+        </div>
+        <button type="button" onClick={reclamer} disabled={!h.pret || occupe} className="pe-bouton pe-or mt-4 w-full rounded-full py-2 font-bold disabled:opacity-40">
+          {h.pret ? "Terminer le chapitre" : "En cours…"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MissionsJour({ etat, majEtat, toast, aller }: P) {
   const [occupe, setOccupe] = useState(false);
   const toutes = etat.missions.every((m) => m.faite);
   const cadeau = async () => {
@@ -178,13 +252,14 @@ export function Missions({ etat, majEtat, toast, aller }: P) {
     try {
       const n = await appel("cadeau");
       majEtat(n);
-      toast(`Cadeau envoyé sur ton compte Discord : ${(n.resultat?.given || []).join(", ").replace(/\*\*/g, "") || n.discord.label} 🎁`, "ok");
+      toast(`Cadeau envoyé sur ton compte Discord : ${(n.resultat?.given || []).join(", ").replace(/\*\*/g, "").replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/\s+/g, " ").trim() || n.discord.label}`, "ok");
+      musique.tinte();
     } catch (e) { toast((e as Error).message, "erreur"); }
     setOccupe(false);
   };
   const ou: Record<string, string> = { peche: "peche", nebularium: "nebularium", fusion: "fusion", boutique: "nebularium" };
   return (
-    <div className="mx-auto max-w-2xl">
+    <div>
       <p className="mb-4 text-center text-sm text-ink-soft">De nouvelles missions chaque jour à minuit. Chacune rapporte de la Poussière d&apos;étoile, et toutes finies : un cadeau sur Discord.</p>
       <ul className="space-y-2.5">
         {etat.missions.map((m) => (

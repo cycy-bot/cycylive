@@ -17,7 +17,7 @@ export type Catalogue = {
   cannes: Record<string, { nom: string; prix: number; zone: number; chance: number; texte: string }>;
   appats: Record<string, { nom: string; prix: number; texte: string }>;
   objets: Record<string, { nom: string; prix: number; texte: string }>;
-  decos: Record<string, { nom: string; prix: number; bonus?: string }>;
+  decos: Record<string, { nom: string; prix: number; bonus?: string; special?: boolean }>;
   themes: Record<string, { nom: string; prix: number; saison?: string; edition?: string }>;
   cadeau: { label: string };
   maxCreatures: number; lancersJour: number; niveauMax: number; calins: { max: number; recharge: number };
@@ -29,6 +29,8 @@ export type Etat = {
   lancers: { faits: number; max: number }; missions: Mission[]; discord: { pris: boolean; label: string };
   prise: Prise | null; stats: { prises: number; fusions: number }; nouveau: boolean;
   autel: boolean; tuto: { etape: string; fini: boolean; dons: string[] }; testeur: boolean;
+  nom: string; niveau: { n: number; xp: number; besoin: number; capacite: number }; nouveauxNiveaux?: number[];
+  histoire: { i: number; total: number; fini?: boolean; titre?: string; texte?: string; objectif?: string; n?: number; but?: number; pret?: boolean; gain?: { poussiere?: number; objets?: Record<string, number> } };
   saisons: Record<string, { dispo: boolean; quand: string }>;
   catalogue?: Catalogue;
   resultat?: Record<string, unknown> & { niveaux?: number[]; gain?: number; given?: string[] };

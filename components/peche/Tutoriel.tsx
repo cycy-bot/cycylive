@@ -24,6 +24,7 @@ type Etape = {
   suivant?: string; // bouton pour continuer (étape d'explication)
   don?: string; // cadeau donné par CycyBot en arrivant sur l'étape
   evenement?: string;
+  pres?: boolean; // bulle juste à côté de l'élément (icônes en haut du jeu)
   bulle?: "haut" | "bas"; // place préférée de la bulle (elle va de l'autre côté si elle cacherait la main)
   main?: string[] | ((c: Ctx) => string[]); // où la main vient tapoter (par défaut : l'élément mis en lumière)
   quand?: (c: Ctx) => boolean;
@@ -38,19 +39,19 @@ const ETAPES: Etape[] = [
   { id: "neb-calins", onglet: "nebularium", cible: ["scene-neb"], bulle: "haut", main: ["creature-guide"], texte: "**Touche ton Cométin** pour lui faire des câlins : chacun rapporte de la **Poussière d'étoile**. Fais-en **5** !" },
   { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], bulle: "haut", texte: "Donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
   { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], bulle: "haut", texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
-  { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], bulle: "bas", evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Tes créatures produisent aussi de la Poussière toutes seules. **Récolte-la** !" },
+  { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], pres: true, evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Tes créatures produisent aussi de la Poussière toutes seules. **Récolte-la** !" },
   { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", bulle: "haut", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
   { id: "boutique-aller", cible: ["dock-boutique"], bulle: "haut", quand: (c) => c.vue === "boutique", texte: "Pour fusionner, il faut l'**Autel de fusion**. Ouvre la **Boutique**." },
   { id: "boutique-autel", onglet: "boutique", cible: ["autel"], bulle: "bas", quand: (c) => c.etat.autel, texte: "Achète l'**Autel de fusion**." },
-  { id: "fusion-aller", cible: ["dock-fusion"], bulle: "haut", quand: (c) => c.vue === "fusion", texte: "Ouvre la **Fusion**." },
+  { id: "fusion-aller", cible: ["dock-fusion"], bulle: "haut", quand: (c) => c.vue === "fusion", texte: "Ton **Autel** est posé dans ton Nébularium (tu pourras le toucher pour fusionner). Pour l'instant, ouvre la **Fusion**." },
   { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], bulle: "bas", evenement: "fusion", texte: "Tes **3 Cométins** sont prêts : touche **Fusionner**." },
   { id: "fusion-fin", onglet: "fusion", cible: ["fusion-voir", "fusion-continuer"], bulle: "haut", evenement: "fusion-fin", texte: "Bravo, une **Comète** ! Retournons au **Nébularium**." },
-  { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["decorer", "dock-nebularium"], bulle: "bas", evenement: "decorer", texte: "Cadeau : des **Cristaux** pour ton Nébularium ! Touche **Décorer**." },
+  { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["outils-decorer", "outils", "dock-nebularium"], pres: true, evenement: "decorer", texte: "Cadeau : des **Cristaux** ! Touche le bouton **Aménager**, puis **Décorer**." },
   { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], bulle: "haut", evenement: "deco", texte: "Touche les **Cristaux** pour les poser sur l'îlot." },
   { id: "deco-placer", onglet: "nebularium", cible: ["zone-neb"], bulle: "haut", main: ["decorer"], evenement: "decorer-fin", texte: "Fais **glisser les Cristaux** où tu veux sur le sol, puis touche **Terminer**." },
   { id: "collection", cible: ["dock-collection"], bulle: "haut", quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
-  { id: "missions", cible: ["hud-missions"], bulle: "bas", quand: (c) => c.vue === "missions", texte: "Et voici tes **Missions du jour** : finis-les toutes pour un **cadeau sur Discord**." },
-  { id: "fin", don: "fin", bulle: "haut", suivant: "À moi de jouer !", texte: "Tu sais tout ! **+100 Poussière** pour bien commencer. Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche ✨" },
+  { id: "missions", cible: ["hud-missions"], pres: true, quand: (c) => c.vue === "missions", texte: "Tes **Missions** : l'**Histoire** te guide pas à pas, et les **Missions du jour** offrent un **cadeau sur Discord**." },
+  { id: "fin", don: "fin", bulle: "haut", suivant: "À moi de jouer !", texte: "Tu sais tout ! **+100 Poussière** pour bien commencer. Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche !" },
 ];
 
 // Reprise après un rechargement : certaines étapes n'ont de sens qu'au moment où elles arrivent
@@ -70,7 +71,7 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   const [id, setId] = useState(() => reprise(etat.tuto.etape, etat));
   const [cinema, setCinema] = useState(id === "intro");
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const [place, setPlace] = useState<{ v: "haut" | "bas"; h: "centre" | "gauche" | "droite" }>({ v: "haut", h: "centre" });
+  const [place, setPlace] = useState<{ v: "haut" | "bas"; h: "centre" | "gauche" | "droite" } | React.CSSProperties>({ v: "haut", h: "centre" });
   const calins = useRef(0);
   const [nbCalins, setNbCalins] = useState(0);
   const bulle = useRef<HTMLDivElement>(null);
@@ -153,7 +154,7 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   useEffect(() => {
     if (cinema || !etape) return;
     let raf = 0;
-    let placee = false;
+    let placee = "";
     const trouver = (liste: string[]) => {
       for (const c of liste) {
         const el = [...document.querySelectorAll<HTMLElement>(`[data-tuto="${c}"]`)].find((x) => x.offsetParent !== null);
@@ -173,15 +174,25 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
       if (main.current) {
         if (mb && mb.width > 0) {
           main.current.style.opacity = "1";
-          main.current.style.transform = `translate(${mb.x + mb.width / 2 - 14}px, ${mb.y + mb.height / 2 - 6}px)`;
+          main.current.style.transform = `translate(${mb.x + mb.width / 2 - 21}px, ${mb.y + mb.height / 2 - 3}px)`;
         } else main.current.style.opacity = "0";
       }
       // la bulle choisit une fois pour toutes, en haut ou en bas, le côté où elle ne cache pas la main
-      if (!placee && (mb || !cibles.length)) {
-        placee = true;
+      // (recalculée seulement si l'élément à toucher change, ex. le menu Aménager qui s'ouvre)
+      const quoi = m?.dataset.tuto || (cibles.length ? "" : "aucun");
+      if (quoi && placee !== quoi && (mb || !cibles.length)) {
+        placee = quoi;
         const cadre = document.querySelector(".pe-cadre")?.getBoundingClientRect();
         const pref = etape.bulle || "haut";
-        if (cadre && mb) {
+        if (cadre && mb && etape.pres) {
+          // juste sous l'élément (ou au-dessus s'il n'y a pas la place), du même côté que lui
+          const hB = bulle.current?.offsetHeight || 120;
+          const v: React.CSSProperties = mb.bottom + 12 + hB < cadre.bottom - 84 ? { top: mb.bottom + 12 } : { top: Math.max(cadre.top + 8, mb.top - 12 - hB) };
+          const droite = mb.left + mb.width / 2 > cadre.left + cadre.width / 2;
+          const lB = Math.min(window.innerWidth * 0.94, 432);
+          const x = droite ? Math.min(cadre.right - 8, mb.right + 8) - lB : Math.max(cadre.left + 8, mb.left - 8);
+          setPlace({ ...v, left: Math.max(8, Math.min(window.innerWidth - lB - 8, x)) });
+        } else if (cadre && mb) {
           // essaie : le côté préféré au centre, puis sur les bords, puis l'autre côté ; garde la première place qui ne cache pas la main
           const hB = bulle.current?.offsetHeight || 120, lB = Math.min(window.innerWidth * 0.94, 432);
           const ys = { haut: [cadre.top + 58, cadre.top + 58 + hB], bas: [cadre.bottom - 84 - hB, cadre.bottom - 84] };
@@ -214,7 +225,7 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   const m = 8;
   const trou = rect ? { x: rect.x - m, y: rect.y - m, w: rect.width + m * 2, h: rect.height + m * 2 } : null;
   const cadre = typeof document !== "undefined" ? document.querySelector(".pe-cadre")?.getBoundingClientRect() : null;
-  const style: React.CSSProperties = {
+  const style: React.CSSProperties = !("v" in place) ? place : {
     ...(place.v === "haut" ? { top: cadre ? cadre.top + 58 : 12 } : { bottom: cadre ? window.innerHeight - cadre.bottom + 84 : 12 }),
     ...(place.h === "centre" || !cadre ? { left: "50%", transform: "translateX(-50%)" } : place.h === "gauche" ? { left: cadre.left + 12 } : { right: window.innerWidth - cadre.right + 12 }),
   };
@@ -335,7 +346,10 @@ export function Cinematique({ fin }: { fin: () => void }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/peche/scene/hamecon.webp" alt="" className="pe-flotte relative mb-4 h-16 w-16 drop-shadow-[0_0_24px_rgba(255,220,120,.8)]" />
           <p className="pe-sous relative text-sm uppercase tracking-[0.5em] text-[#e9d5ff]/80" style={{ fontFamily: "system-ui, sans-serif" }}>Cycy présente</p>
-          <h1 className="pe-grand relative mt-3 text-5xl font-semibold sm:text-7xl md:text-8xl">La Pêche aux étoiles</h1>
+          <div className="relative mt-3">
+            <span className="pe-grand-lueur" aria-hidden />
+            <h1 className="pe-grand relative text-5xl font-semibold sm:text-7xl md:text-8xl">La Pêche aux étoiles</h1>
+          </div>
           <button type="button" onClick={fin} className="pe-commencer pe-bouton relative mt-10 rounded-full border border-[#ffe7a3]/60 bg-[#ffe7a3]/10 px-8 py-3 text-lg tracking-wide text-[#ffe7a3] backdrop-blur hover:bg-[#ffe7a3]/20" style={{ fontFamily: "system-ui, sans-serif" }}>
             Commencer l&apos;aventure
           </button>
@@ -373,8 +387,9 @@ export function Cinematique({ fin }: { fin: () => void }) {
         @keyframes pe-mot{to{opacity:1;filter:blur(0);transform:none}}
         .pe-bande{animation:pe-bande 1.6s cubic-bezier(.6,0,.2,1) both}
         @keyframes pe-bande{from{height:50vh}to{height:9vh}}
-        .pe-grand{background:linear-gradient(100deg,#ffe7a3 0%,#fff 22%,#f6c4ff 45%,#ffd36b 60%,#fff 78%,#ffe7a3 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 28px rgba(255,211,107,.35));animation:pe-grand-in 2.2s cubic-bezier(.2,.8,.2,1) both,pe-brille 5s linear 2.2s infinite}
-        @keyframes pe-grand-in{from{opacity:0;letter-spacing:.35em;filter:blur(12px)}to{opacity:1;letter-spacing:0;filter:drop-shadow(0 0 28px rgba(255,211,107,.35))}}
+        .pe-grand{background:linear-gradient(100deg,#ffe7a3 0%,#fff 22%,#f6c4ff 45%,#ffd36b 60%,#fff 78%,#ffe7a3 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;will-change:transform,opacity;animation:pe-grand-in 1.8s cubic-bezier(.2,.8,.2,1) both,pe-brille 6s linear 1.8s infinite}
+        .pe-grand-lueur{position:absolute;inset:-20% -10%;background:radial-gradient(ellipse at center,rgba(255,211,107,.22),transparent 65%);animation:pe-plan 2s ease .4s both;pointer-events:none}
+        @keyframes pe-grand-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
         @keyframes pe-brille{from{background-position:0% 0}to{background-position:250% 0}}
         .pe-sous{animation:pe-plan 1.6s ease .3s both}
         .pe-commencer{animation:pe-plan 1.2s ease 2.2s both}

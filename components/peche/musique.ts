@@ -9,7 +9,9 @@
 // Muet et volume sont gardés dans le navigateur.
 
 const CLE = "peche-etoiles-son";
-type Reglages = { volume: number; muet: boolean };
+// musique et petits bruitages (bulle quand on touche une créature, plouf de l'hameçon…) se règlent à part
+type Reglages = { volume: number; muet: boolean; effets: number; effetsMuets: boolean };
+const DEFAUT: Reglages = { volume: 0.55, muet: false, effets: 0.7, effetsMuets: false };
 
 const ACCORDS: number[][] = [
   [174.61, 220.0, 261.63, 329.63, 392.0], // Fa maj9
@@ -22,9 +24,9 @@ const ETOILES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51
 function lire(): Reglages {
   try {
     const r = JSON.parse(localStorage.getItem(CLE) || "");
-    if (typeof r.volume === "number") return { volume: Math.max(0, Math.min(1, r.volume)), muet: !!r.muet };
+    if (typeof r.volume === "number") return { ...DEFAUT, ...r, volume: Math.max(0, Math.min(1, r.volume)), effets: Math.max(0, Math.min(1, Number(r.effets ?? DEFAUT.effets))) };
   } catch { /* rien */ }
-  return { volume: 0.55, muet: false };
+  return { ...DEFAUT };
 }
 
 class Musique {
@@ -32,7 +34,8 @@ class Musique {
   maitre: GainNode | null = null;
   echo: ConvolverNode | null = null;
   retard: DelayNode | null = null;
-  reglages: Reglages = { volume: 0.55, muet: false };
+  reglages: Reglages = { ...DEFAUT };
+  bruitages: GainNode | null = null;
   private minuteur: ReturnType<typeof setInterval> | null = null;
   private prochainAccord = 0;
   private prochaineNote = 0;
@@ -65,6 +68,8 @@ class Musique {
       this.maitre.gain.value = 0;
       const comp = ctx.createDynamicsCompressor();
       this.maitre.connect(comp).connect(ctx.destination);
+      this.bruitages = ctx.createGain();
+      this.bruitages.connect(comp);
       // grand écho spatial
       this.echo = ctx.createConvolver();
       this.echo.buffer = this.reponse(ctx, 4.5);
@@ -81,7 +86,9 @@ class Musique {
       this.prochainAccord = ctx.currentTime + 0.1;
       this.prochaineNote = ctx.currentTime + 2;
       this.minuteur = setInterval(() => this.programmer(), 250);
+      // page cachée : on baisse juste le son (sans mettre le son en pause, ce qui le cassait au retour sur tablette)
       document.addEventListener("visibilitychange", () => this.appliquer());
+      window.addEventListener("pageshow", () => this.appliquer());
       this.pret = true;
     }
     this.appliquer();
@@ -102,6 +109,9 @@ class Musique {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running") return;
     const t = ctx.currentTime;
+    // retour après une pause : on reprend la musique à partir de maintenant (sans rattraper le retard)
+    if (this.prochainAccord < t - 1) this.prochainAccord = t + 0.1;
+    if (this.prochaineNote < t - 1) this.prochaineNote = t + 0.5;
     while (this.prochainAccord < t + 1) {
       this.accord(ACCORDS[this.n % ACCORDS.length], this.prochainAccord, 11);
       this.n++;
@@ -165,12 +175,68 @@ class Musique {
   private appliquer() {
     const ctx = this.ctx;
     if (!ctx || !this.maitre) return;
-    const actif = !this.reglages.muet && this.reglages.volume > 0 && !document.hidden;
-    const v = actif ? this.reglages.volume * 0.9 : 0;
+    const visible = !document.hidden;
+    const v = !this.reglages.muet && visible ? this.reglages.volume * 0.9 : 0;
     this.maitre.gain.cancelScheduledValues(ctx.currentTime);
-    this.maitre.gain.setTargetAtTime(v, ctx.currentTime, 0.6);
-    if (actif && ctx.state !== "running") ctx.resume().catch(() => {});
-    if (!actif) setTimeout(() => { if ((this.reglages.muet || document.hidden) && ctx.state === "running") ctx.suspend().catch(() => {}); }, 2500);
+    this.maitre.gain.setTargetAtTime(v, ctx.currentTime, 0.5);
+    if (this.bruitages) this.bruitages.gain.value = this.reglages.effetsMuets ? 0 : this.reglages.effets;
+    if (visible && ctx.state !== "running") ctx.resume().catch(() => {});
+  }
+
+  // ── Bruitages ──
+  private pretPourEffet() {
+    if (!this.ctx) this.demarrer();
+    if (!this.ctx || !this.bruitages || this.reglages.effetsMuets || this.reglages.effets <= 0) return null;
+    if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+    return this.ctx;
+  }
+  /** Petite bulle d'eau (« bloup ») quand on touche une créature. */
+  bloup() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime, f = 380 + Math.random() * 160;
+    const o = ctx.createOscillator(), g = ctx.createGain(), filtre = ctx.createBiquadFilter();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 2.6, t + 0.09);
+    filtre.type = "lowpass"; filtre.frequency.value = 2400;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.28, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(filtre).connect(g).connect(this.bruitages!);
+    o.start(t); o.stop(t + 0.18);
+  }
+  /** Plouf de l'hameçon qui entre dans les nuages. */
+  plouf() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const n = Math.floor(ctx.sampleRate * 0.35);
+    const b = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = ctx.createBufferSource(); src.buffer = b;
+    const filtre = ctx.createBiquadFilter(); filtre.type = "bandpass"; filtre.Q.value = 1.2;
+    filtre.frequency.setValueAtTime(1400, t); filtre.frequency.exponentialRampToValueAtTime(380, t + 0.3);
+    const g = ctx.createGain(); g.gain.value = 0.35;
+    src.connect(filtre).connect(g).connect(this.bruitages!);
+    src.start(t);
+    for (let k = 0; k < 3; k++) setTimeout(() => this.bloup(), 120 + k * 110);
+  }
+  /** Petit carillon (prise, amélioration, achat, mission). */
+  tinte() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [1046.5, 1318.5, 1568].forEach((f, k) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + k * 0.07);
+      g.gain.exponentialRampToValueAtTime(0.12, t + k * 0.07 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + k * 0.07 + 0.9);
+      o.connect(g).connect(this.bruitages!);
+      o.start(t + k * 0.07); o.stop(t + k * 0.07 + 1);
+    });
   }
 
   regler(r: Partial<Reglages>) {

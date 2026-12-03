@@ -22,11 +22,12 @@ export function useTaille<T extends HTMLElement>() {
   return [ref, taille] as const;
 }
 
-export function DispositionScene({ scene, dansScene, console: cons, tuto, zone, surcouche }: { scene: ReactNode; dansScene?: ReactNode; console?: ReactNode; tuto?: string; zone?: string; surcouche?: ReactNode }) {
+export function DispositionScene({ scene, dansScene, console: cons, tuto, zone, surcouche, apart = 0 }: { scene: ReactNode; dansScene?: ReactNode; console?: ReactNode; tuto?: string; zone?: string; surcouche?: ReactNode; apart?: number }) {
   const [ref, { w, h }] = useTaille<HTMLDivElement>();
-  const sw = Math.max(0, Math.min(w, h * 1.5));
+  // « apart » : la console a besoin de place sous la scène (ex. décorer : il faut voir tout le sol)
+  const sw = Math.max(0, Math.min(w, (h - (apart && h - Math.min(w, h * 1.5) / 1.5 < apart ? apart : 0)) * 1.5));
   const sh = sw / 1.5;
-  const portrait = h - sh >= 150;
+  const portrait = h - sh >= 150 || (apart > 0 && h - sh >= apart - 4);
   return (
     <div ref={ref} data-tuto={zone} className="relative flex h-full w-full touch-manipulation flex-col items-center justify-center overscroll-contain">
       {(

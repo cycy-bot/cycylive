@@ -18,7 +18,7 @@ import Fusion from "./Fusion";
 import { Boutique, Collection, Missions } from "./Onglets";
 import { precharger } from "./moteur";
 import Tutoriel, { Cinematique } from "./Tutoriel";
-import { BoutonSon } from "./Ornements";
+import { BoutonSon, Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
 
 type Vue = "peche" | "nebularium" | "fusion" | "boutique" | "missions" | "collection";
@@ -71,7 +71,8 @@ export default function PecheEtoiles() {
     if (e.catalogue) setCat(e.catalogue);
     setEtat(e);
     setRecu(Date.now());
-    for (const m of e.missionsFinies || []) toast(`Mission accomplie : ${m.texte} · +${m.gain} ✦`, "ok");
+    for (const m of e.missionsFinies || []) { toast(`Mission accomplie : ${m.texte} · +${m.gain} ✦`, "ok"); musique.tinte(); }
+    for (const n of e.nouveauxNiveaux || []) { toast(`Ton Nébularium passe au niveau ${n} ! +2 places et +10 câlins`, "ok"); musique.tinte(); }
   }, [toast]);
 
   const charger = useCallback(async () => {
@@ -98,12 +99,25 @@ export default function PecheEtoiles() {
     return () => clearInterval(i);
   }, []);
 
-  // Le cadre du jeu se cale sous le menu du site, à la taille de l'écran
+  // Le cadre du jeu se cale sous le menu du site et s'arrête juste au bas de l'écran visible
+  // (mesuré en direct : sur tablette, la barre du navigateur change la hauteur utile)
   const pretAffiche = !!etat;
   useEffect(() => {
     if (!pretAffiche || !cadre.current) return;
-    const r = cadre.current.getBoundingClientRect();
-    if (Math.abs(r.top - 86) > 30) window.scrollTo({ top: window.scrollY + r.top - 86 });
+    const el = cadre.current;
+    const r0 = el.getBoundingClientRect();
+    if (Math.abs(r0.top - 86) > 4) window.scrollTo({ top: window.scrollY + r0.top - 86 });
+    const ajuster = () => {
+      const vh = window.visualViewport?.height || window.innerHeight;
+      const barre = window.innerWidth < 768 ? 68 : 0; // barre Twitch / Discord du site en bas sur téléphone
+      const top = Math.max(0, el.getBoundingClientRect().top);
+      el.style.height = `${Math.max(420, Math.floor(vh - top - barre - 10))}px`;
+    };
+    ajuster();
+    const t = setTimeout(ajuster, 400);
+    window.addEventListener("resize", ajuster);
+    window.visualViewport?.addEventListener("resize", ajuster);
+    return () => { clearTimeout(t); window.removeEventListener("resize", ajuster); window.visualViewport?.removeEventListener("resize", ajuster); };
   }, [pretAffiche]);
 
   const [focus, setFocus] = useState("");
@@ -173,6 +187,12 @@ export default function PecheEtoiles() {
 
   const jeu: Jeu | null = etat && cat ? { etat, cat, majEtat, toast, aller, taper, calins } : null;
   const missionsFaites = etat ? etat.missions.filter((m) => m.faite).length : 0;
+  const [renommer, setRenommer] = useState(false);
+  useEffect(() => {
+    const f = (ev: Event) => { if ((ev as CustomEvent).detail?.type === "renommer") setRenommer(true); };
+    window.addEventListener("pe-evenement", f);
+    return () => window.removeEventListener("pe-evenement", f);
+  }, []);
   const poussiere = etat ? Math.floor(etat.poussiere + enCours.gain) : 0;
   const panneau = PANNEAUX[vue];
 
@@ -205,21 +225,34 @@ export default function PecheEtoiles() {
             <span data-tuto="hud-calins">
               <Compteur coeur valeur={`${calins}/${jeu.etat.calins.max}`} titre={`Câlins : 1 de plus toutes les ${jeu.etat.calins.recharge} s`} couleur="#ffb3dd" jauge={calins / jeu.etat.calins.max} />
             </span>
-            <p className="pointer-events-none mx-auto hidden truncate text-center font-display text-sm font-semibold tracking-wide text-ink/80 lg:block">La Pêche aux étoiles</p>
-            <span className="flex-1 lg:hidden" />
+            <p className="pe-titre-jeu pointer-events-none hidden shrink-0 pl-1 text-[1.3rem] leading-none lg:block">La Pêche aux étoiles</p>
+            <button type="button" onClick={() => setRenommer(true)} className="pe-verre hidden h-10 min-w-0 items-center gap-2 rounded-full pl-1.5 pr-3 text-left md:flex" title="Ton Nébularium : touche pour le renommer">
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#3b1a6e]" style={{ background: `conic-gradient(#ffd36b ${(jeu.etat.niveau.xp / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.15) 0)` }}>
+                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#ffe7a3]">{jeu.etat.niveau.n}</span>
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-sm font-semibold text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif", fontStyle: "italic" }}>{jeu.etat.nom}</span>
+                <span className="block text-[10px] text-ink-soft/70">Nébularium niv. {jeu.etat.niveau.n}</span>
+              </span>
+              <IconeJeu nom="crayon" className="h-4 w-4 shrink-0 opacity-80" />
+            </button>
+            <span className="flex-1" />
             <button type="button" data-tuto="hud-missions" onClick={() => aller("missions")} className={`pe-rond relative ${vue === "missions" ? "pe-rond-on" : ""}`} aria-label="Missions du jour">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
-              {(missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
-                <span className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-full bg-[#ff7ec0] px-1 text-center text-[10px] font-bold leading-[1.1rem] text-white">{missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : "🎁"}</span>
+              {(jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
+                <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
+                  {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-3 w-3" />}
+                </span>
               )}
             </button>
             <BoutonSon />
             <div className="relative">
-              <button type="button" onClick={() => setMenu((m) => !m)} className="pe-rond text-lg text-ink" aria-label="Menu" aria-expanded={menu}>⋯</button>
+              <button type="button" onClick={() => setMenu((m) => !m)} className={`pe-rond ${menu ? "pe-rond-on" : ""}`} aria-label="Réglages" aria-expanded={menu}><IconeJeu nom="reglages" className="h-6 w-6" /></button>
               {menu && (
                 <div className="pe-pop absolute right-0 top-12 z-30 w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 text-sm shadow-2xl backdrop-blur">
                   <p className="px-3 py-2 text-xs text-ink-soft/70">Connecté·e : <strong className="text-ink">{compte.joueur.name}</strong></p>
+                  <button type="button" className="pe-menu" onClick={() => { setMenu(false); setRenommer(true); }}>Renommer mon Nébularium</button>
                   <button type="button" className="pe-menu" onClick={() => { setMenu(false); setIntro(true); }}>Revoir l&apos;introduction</button>
                   {jeu.etat.testeur && <button type="button" className="pe-menu" onClick={recommencer}>Recommencer ma partie (test)</button>}
                   <button type="button" className="pe-menu text-ink-soft" onClick={() => { setMenu(false); compte.deconnecter(); }}>Changer de compte</button>
@@ -273,6 +306,7 @@ export default function PecheEtoiles() {
             </div>
           </nav>
 
+          {renommer && <Renommer nom={jeu.etat.nom} fermer={() => setRenommer(false)} valider={async (nom) => { try { majEtat(await appel("nommer", { nom })); setRenommer(false); toast(`Ton Nébularium s'appelle maintenant « ${nom} »`, "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }} />}
           {tuto.actif && <Tutoriel key={tuto.n} etat={jeu.etat} majEtat={majEtat} vue={vue} aller={aller} onFin={finTuto} />}
         </div>
       )}
@@ -286,8 +320,9 @@ export default function PecheEtoiles() {
       </div>
 
       <style>{`
-        .pe-cadre{height:calc(100dvh - 80px - 14px);min-height:520px}
-        @media (max-width:767px){.pe-cadre{height:calc(100dvh - 80px - 64px - 10px);min-height:480px;border-radius:24px}}
+        .pe-cadre{height:calc(100dvh - 80px - 14px);min-height:420px}
+        @media (max-width:767px){.pe-cadre{height:calc(100dvh - 80px - 64px - 10px);border-radius:24px}}
+        .pe-titre-jeu{font-family:var(--font-peche),Georgia,serif;font-style:italic;font-weight:600;letter-spacing:.01em;background:linear-gradient(100deg,#ffe7a3 0%,#fff 30%,#f6c4ff 55%,#ffd36b 80%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,211,107,.25))}
         .pe-rond{display:flex;height:2.5rem;width:2.5rem;align-items:center;justify-content:center;border-radius:9999px;border:1px solid rgba(255,255,255,.1);background:rgba(20,11,44,.7);transition:transform .15s,background .15s}
         .pe-rond:hover{background:rgba(255,255,255,.1)}
         .pe-rond-on{border-color:rgba(255,231,163,.5);background:rgba(255,231,163,.1)}
@@ -331,7 +366,7 @@ export default function PecheEtoiles() {
         .pe-onde{position:absolute;border-radius:9999px;border:2px solid rgba(255,240,200,.8);animation:pe-onde 1.8s ease-out infinite}
         @keyframes pe-onde{from{transform:translate(-50%,-50%) scale(.2);opacity:.9}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
         .pe-doigt{animation:pe-doigt 1.8s ease-in-out infinite}
-        .pe-main-doigt{transform-origin:22% 10%;animation:pe-tape 1.5s ease-in-out infinite}
+        .pe-main-doigt{transform-origin:43% 4%;animation:pe-tape 1.5s ease-in-out infinite}
         @keyframes pe-tape{0%,100%{transform:translate(7px,9px) rotate(-6deg)}38%{transform:translate(0,0) rotate(0)}48%{transform:translate(0,0) scale(.9)}60%{transform:translate(1px,1px)}}
         .pe-main-onde{opacity:0;animation:pe-main-onde 1.5s ease-out infinite}
         @keyframes pe-main-onde{0%,40%{opacity:0;transform:translate(-50%,-50%) scale(.3)}48%{opacity:.95}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
@@ -368,5 +403,26 @@ function Compteur({ icone, coeur, valeur, titre, couleur, jauge }: { icone?: str
       <span className="relative tabular-nums">{valeur}</span>
       <span className="sr-only">{titre}</span>
     </span>
+  );
+}
+
+function Renommer({ nom, fermer, valider }: { nom: string; fermer: () => void; valider: (n: string) => void }) {
+  const [v, setV] = useState(nom);
+  const idees = ["Cocon céleste", "Jardin des nébuleuses", "Bulle aux merveilles", "Lagon d'étoiles", "Refuge lunaire"];
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0b0718]/70 p-4" onPointerDown={fermer}>
+      <form className="pe-pop w-full max-w-sm rounded-3xl border border-white/10 bg-[#1a0f38] p-5 shadow-2xl" onPointerDown={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); valider(v); }}>
+        <div className="mb-3 flex items-center gap-2">
+          <IconeJeu nom="crayon" className="h-7 w-7" />
+          <p className="flex-1 font-display text-lg font-bold text-ink">Nommer ton Nébularium</p>
+          <button type="button" onClick={fermer} className="text-ink-soft hover:text-ink" aria-label="Fermer"><Icone nom="fermer" /></button>
+        </div>
+        <input value={v} onChange={(e) => setV(e.target.value.slice(0, 24))} maxLength={24} autoFocus className="w-full rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 text-lg italic text-ink outline-none focus:border-[#ffe7a3]/60" style={{ fontFamily: "var(--font-peche), Georgia, serif" }} />
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {idees.map((i) => <button key={i} type="button" onClick={() => setV(i)} className="rounded-full bg-white/5 px-2.5 py-1 text-xs text-ink-soft hover:bg-white/10">{i}</button>)}
+        </div>
+        <button type="submit" className="pe-bouton pe-or mt-4 w-full rounded-full py-2 font-bold">Valider</button>
+      </form>
+    </div>
   );
 }
