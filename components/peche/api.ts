@@ -14,6 +14,7 @@ export type Prise = { type: "creature" | "tresor"; e: string | null; rarete: Rar
 export type Catalogue = {
   especes: Record<string, { rarete: Rarete; noms: string[] }>;
   raretes: Record<string, string>;
+  autel: { nom: string; prix: number; texte: string };
   cannes: Record<string, { nom: string; prix: number; zone: number; chance: number; texte: string }>;
   appats: Record<string, { nom: string; prix: number; texte: string }>;
   objets: Record<string, { nom: string; prix: number; texte: string }>;
@@ -28,6 +29,7 @@ export type Etat = {
   themes: string[]; theme: string; vus: Record<string, number>;
   lancers: { faits: number; max: number }; missions: Mission[]; discord: { pris: boolean; label: string };
   prise: Prise | null; stats: { prises: number; fusions: number }; nouveau: boolean;
+  autel: boolean; tuto: { etape: string; fini: boolean; dons: string[] }; testeur: boolean;
   saisons: Record<string, { dispo: boolean; quand: string }>;
   catalogue?: Catalogue;
   resultat?: Record<string, unknown> & { niveaux?: number[]; gain?: number; given?: string[] };
@@ -58,3 +60,8 @@ export const ICONE_OBJET: Record<string, string> = {
 };
 export const ICONE_CANNE: Record<string, string> = { lune: "/peche/scene/canne-1.webp", cristal: "/peche/scene/canne-2.webp", comete: "/peche/scene/canne-3.webp" };
 export const POUSSIERE = "/peche/objets/etoile-poussiere.webp";
+
+/** Petits événements du jeu, écoutés par le tutoriel (créature choisie, soin donné, fusion terminée…). */
+export function signaler(type: string, detail: Record<string, unknown> = {}) {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pe-evenement", { detail: { type, ...detail } }));
+}

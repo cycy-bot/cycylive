@@ -5,14 +5,15 @@
 // de la Poussière d'étoile. Mode « Décorer » : on pose et déplace les décorations sur l'îlot.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, type Catalogue, type Creature, type Etat, type Placement } from "./api";
+import { appel, COULEUR_RARETE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Etat, type Placement } from "./api";
 import {
-  ajuster, AVEC_DODO, dessinerCreature, dessinerParticules, gerbe, H, hautIlot, img, MODES, pointScene, pret, srcCreature, srcDeco, tailleCreature, tailleDeco, W, type Particule,
+  ajuster, AVEC_DODO, DE_FACE, dessinerParticules, dessinerVivante, gerbe, H, hautIlot, img, MODES, pointScene, pret, srcCreature, srcDeco, tailleCreature, tailleDeco, W, type Particule,
 } from "./moteur";
 
 type Agent = {
-  id: number; e: string; s: number; rarete: string; x: number; y: number; tx: number; ty: number; vx: number; vy: number;
-  dir: number; tourne: number; ph: number; w: number; h: number; attente: number; dodo: number; cligne: number; saut: number; bonheur: number;
+  id: number; e: string; s: number; rarete: string; x: number; y: number; z: number; tx: number; ty: number; tz: number; vx: number; vy: number;
+  face: number; faceCible: number; tourneP: number; incl: number; ph: number; w: number; h: number; attente: number; dodo: number; cligne: number; saut: number; bonheur: number;
+  ech: number; echX: number; sombre: number; force: number;
 };
 type Effet = { type: "objet" | "jouet" | "brosse" | "texte"; id?: number; src?: string; texte?: string; couleur?: string; x?: number; y?: number; t0: number; duree: number };
 
@@ -51,7 +52,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
       const a = m.get(c.id);
       if (a) { if (a.s !== c.s) { a.s = c.s; a.w = w; a.h = h; } continue; }
       const p = cible(c.e);
-      m.set(c.id, { id: c.id, e: c.e, s: c.s, rarete: c.rarete, x: p[0], y: p[1], tx: p[0], ty: p[1], vx: 0, vy: 0, dir: Math.random() < 0.5 ? -1 : 1, tourne: 1, ph: Math.random() * 10, w, h, attente: Math.random() * 2, dodo: 0, cligne: 2 + Math.random() * 4, saut: 0, bonheur: 0 });
+      const face = DE_FACE.has(c.e) ? -1 : Math.random() < 0.5 ? -1 : 1;
+      m.set(c.id, { id: c.id, e: c.e, s: c.s, rarete: c.rarete, x: p[0], y: p[1], z: p[2], tx: p[0], ty: p[1], tz: p[2], vx: 0, vy: 0, face, faceCible: face, tourneP: -1, incl: 0, ph: Math.random() * 10, w, h, attente: Math.random() * 2, dodo: 0, cligne: 2 + Math.random() * 4, saut: 0, bonheur: 0, ech: 1, echX: 1, sombre: 0, force: 1 });
     }
   }, [etat.creatures]);
 
@@ -129,11 +131,27 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
       const actifs = [...agents.current.values()];
       for (const a of actifs) {
         bouger(a, dt, t);
-        const dessin = () => dessinerAgent(c, a, t, v.choisie === a.id, v.decorer);
-        if (MODES[a.e] === "crabe") items.push({ y: a.y + a.h / 2, dessin });
+        const dessin = () => dessinerAgent(c, a, t, v.choisie === a.id, v.decorer, k);
+        if (MODES[a.e] === "crabe") items.push({ y: a.y + (a.h * a.ech) / 2, dessin });
+      }
+      // ombres douces des créatures sur l'îlot : elles donnent la profondeur
+      for (const a of actifs) {
+        if (MODES[a.e] === "crabe" || a.x < W * 0.07 || a.x > W * 0.93) continue;
+        const sol = (hautIlot(a.x / W) + 0.03 + a.z * 0.17) * H;
+        const haut = Math.max(0, sol - a.y);
+        const f = Math.max(0.15, 1 - haut / 650);
+        const rx = a.w * a.ech * 0.4 * (0.7 + 0.3 * f);
+        c.save();
+        c.globalAlpha = (v.decorer ? 0.08 : 0.2) * f;
+        const og = c.createRadialGradient(a.x, sol, 1, a.x, sol, rx);
+        og.addColorStop(0, "rgba(20,6,45,1)"); og.addColorStop(1, "rgba(20,6,45,0)");
+        c.fillStyle = og;
+        c.translate(0, sol); c.scale(1, 0.24); c.translate(0, -sol);
+        c.fillRect(a.x - rx, sol - rx, rx * 2, rx * 2);
+        c.restore();
       }
       items.sort((p, q) => p.y - q.y).forEach((i) => i.dessin());
-      for (const a of actifs.filter((a) => MODES[a.e] !== "crabe").sort((p, q) => p.y - q.y)) dessinerAgent(c, a, t, v.choisie === a.id, v.decorer);
+      for (const a of actifs.filter((a) => MODES[a.e] !== "crabe").sort((p, q) => p.z - q.z)) dessinerAgent(c, a, t, v.choisie === a.id, v.decorer, k);
 
       // effets des soins
       const fx = effets.current;
@@ -141,6 +159,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
         const f = fx[i];
         const u = (t - f.t0) / f.duree;
         if (u >= 1) { fx.splice(i, 1); continue; }
+        if (u < 0) continue;
         const a = f.id != null ? agents.current.get(f.id) : null;
         if (f.type === "texte") {
           c.save();
@@ -184,37 +203,37 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  function dessinerAgent(c: CanvasRenderingContext2D, a: Agent, t: number, choisi: boolean, attenue: boolean) {
+  function dessinerAgent(c: CanvasRenderingContext2D, a: Agent, t: number, choisi: boolean, attenue: boolean, k: number) {
     const enDodo = AVEC_DODO.has(a.e) && (a.dodo > t || (a.cligne < t && a.cligne > t - 0.14));
     if (a.cligne < t - 0.14) a.cligne = t + 2.5 + Math.random() * 4.5;
     const im = img(srcCreature(a.e, a.s, enDodo));
     const base = img(srcCreature(a.e, a.s));
     const i = pret(im) ? im : base;
     if (!pret(i)) return;
+    const crabe = MODES[a.e] === "crabe";
     const saut = a.saut > t ? Math.sin((1 - (a.saut - t) / 0.6) * Math.PI) : 0;
-    const y = a.y + Math.sin(t * 1.3 + a.ph) * (MODES[a.e] === "crabe" ? 1.5 : 7) - saut * 26;
-    c.save();
-    if (attenue) c.globalAlpha = 0.45;
+    const y = a.y + Math.sin(t * 1.3 + a.ph) * (crabe ? 1.5 : 6) * a.ech - saut * 26;
+    const w = a.w * a.ech, h = a.h * a.ech;
     if (choisi) {
       c.save();
       c.globalCompositeOperation = "lighter";
-      const R = Math.max(a.w, a.h) * 0.75;
+      const R = Math.max(w, h) * 0.75;
       const g = c.createRadialGradient(a.x, y, 10, a.x, y, R);
       g.addColorStop(0, `rgba(255,230,170,${0.28 + Math.sin(t * 3) * 0.06})`); g.addColorStop(1, "rgba(255,230,170,0)");
       c.fillStyle = g;
       c.fillRect(a.x - R, y - R, R * 2, R * 2);
       c.restore();
     }
-    c.translate(a.x, y);
-    c.scale(Math.max(0.12, Math.abs(a.tourne)) * (1 + saut * 0.06), 1 - saut * 0.04);
-    const force = a.bonheur > t ? 1.8 : 1;
-    dessinerCreature(c, i, 0, 0, a.w, a.h, MODES[a.e] || "flotte", t, a.ph, a.tourne >= 0 ? 1 : -1, force);
-    c.restore();
+    dessinerVivante(c, i, {
+      x: a.x, y, w: a.w, h: a.h, mode: MODES[a.e] || "flotte", t, ph: a.ph, face: a.face, force: a.force * (a.bonheur > t ? 1.5 : 1),
+      echelle: a.ech * (1 + Math.sin(t * 2 + a.ph) * 0.012) * (1 + saut * 0.05), echelleX: a.echX, etirement: 1 + a.sombre * 0.12 - saut * 0.03,
+      incl: a.incl, brume: crabe ? 0 : (1 - a.z) * 0.26, sombre: a.sombre, k, alpha: attenue ? 0.45 : 1,
+    });
     // Poussière prête à récolter
     const cr = etatCreatures.current.get(a.id);
     if (cr && cr.res >= 1) {
       const p = img(POUSSIERE);
-      if (pret(p)) { c.globalAlpha = 0.85 + Math.sin(t * 3 + a.ph) * 0.15; c.drawImage(p, a.x + a.w * 0.3, y - a.h * 0.62 + Math.sin(t * 2 + a.ph) * 4, 30, 33); c.globalAlpha = 1; }
+      if (pret(p)) { c.globalAlpha = 0.85 + Math.sin(t * 3 + a.ph) * 0.15; c.drawImage(p, a.x + w * 0.3, y - h * 0.62 + Math.sin(t * 2 + a.ph) * 4, 30, 33); c.globalAlpha = 1; }
     }
   }
 
@@ -238,10 +257,11 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
       setDecoChoisie(null);
       return;
     }
-    const liste = [...agents.current.values()].sort((p, q) => q.y - p.y);
+    const liste = [...agents.current.values()].sort((p, q) => q.z - p.z);
     for (const a of liste) {
-      if (Math.abs(x - a.x) < a.w * 0.45 && Math.abs(y - a.y) < a.h * 0.45) {
+      if (Math.abs(x - a.x) < a.w * a.ech * 0.45 && Math.abs(y - a.y) < a.h * a.ech * 0.45) {
         setChoisie(a.id);
+        signaler("choisie", { id: a.id });
         a.attente = 2.5; a.vx *= 0.2; a.vy *= 0.2;
         return;
       }
@@ -263,7 +283,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
     if (!g?.bouge) return;
     const p = places.current.find((q) => q.cle === g.cle);
     if (!p) return;
-    try { majEtat(await appel("placer", { cle: p.cle, x: p.x, y: p.y, f: p.f })); } catch (e) { toast((e as Error).message, "erreur"); }
+    try { majEtat(await appel("placer", { cle: p.cle, x: p.x, y: p.y, f: p.f })); signaler("deco"); } catch (e) { toast((e as Error).message, "erreur"); }
   };
 
   const agir = useCallback(async (action: string, corps: Record<string, unknown> = {}) => {
@@ -272,6 +292,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
     try {
       const n = await appel(action, { id: choisie, ...corps });
       majEtat(n);
+      signaler("soin", { action, niveaux: n.resultat?.niveaux || [] });
       const a = agents.current.get(choisie);
       const t = performance.now() / 1000;
       if (a) {
@@ -283,7 +304,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
         if (action === "elixir") { gerbe(ps.current, a.x, a.y, 34, ["#c48bff", "#ff9fe0", "#ffffff"], { vitesse: 200, taille: 8 }); effets.current.push({ type: "texte", id: a.id, texte: "+120 XP", couleur: "#e2c2ff", t0: t, duree: 1.6 }); }
         if (action === "nourrir" || action === "caresser") a.dodo = Math.max(a.dodo, t + (action === "nourrir" ? 1.4 : 1.6));
         for (const niv of n.resultat?.niveaux || []) {
-          effets.current.push({ type: "texte", id: a.id, texte: `Niveau ${niv} !`, couleur: "#ffe7a3", t0: t + 0.4, duree: 2 });
+          effets.current.push({ type: "texte", id: a.id, texte: `Niveau ${niv} !`, couleur: "#ffe7a3", t0: t + (action === "elixir" ? 1.3 : 0.3) + 0.9 * (n.resultat?.niveaux || []).indexOf(niv), duree: 1.8 });
           gerbe(ps.current, a.x, a.y, 40, ["#ffd36b", "#ffffff", "#ffb3e6"], { vitesse: 260, taille: 8 });
         }
       }
@@ -305,6 +326,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
       }
       effets.current.push({ type: "texte", texte: `+${n.resultat?.gain || 0} Poussière d'étoile`, x: 768, y: 330, t0: t, duree: 2 });
       majEtat(n);
+      signaler("recolte");
     } catch (e) {
       toast((e as Error).message, "erreur");
     }
@@ -318,6 +340,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
       const n = await appel("placer", { ...base, ...corps, cle });
       majEtat(n);
       setDecoChoisie(cle);
+      signaler("deco");
     } catch (e) { toast((e as Error).message, "erreur"); }
   };
   const rangerDeco = async (cle: string) => {
@@ -345,12 +368,12 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
           </span>
           <div className="pointer-events-auto flex flex-wrap justify-end gap-2">
             {!decorer && (
-              <button type="button" onClick={recolter} disabled={occupe || aRecolter < 1} className="pe-bouton inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-2.5 py-1 text-xs font-bold text-[#3b1a6e] shadow disabled:opacity-50 sm:px-3.5 sm:py-1.5 sm:text-sm">
+              <button type="button" data-tuto="recolter" onClick={recolter} disabled={occupe || aRecolter < 1} className="pe-bouton inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-2.5 py-1 text-xs font-bold text-[#3b1a6e] shadow disabled:opacity-50 sm:px-3.5 sm:py-1.5 sm:text-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={POUSSIERE} alt="" className="h-4 w-4 sm:h-5 sm:w-5" /> Récolter {aRecolter > 0 ? `(${aRecolter})` : ""}
               </button>
             )}
-            <button type="button" onClick={() => { setDecorer((d) => !d); setChoisie(null); setDecoChoisie(null); }} className={`rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur sm:px-3.5 sm:py-1.5 sm:text-sm ${decorer ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-[#140b2c]/70 text-ink hover:bg-[#140b2c]/90"}`}>
+            <button type="button" data-tuto="decorer" onClick={() => { setDecorer((d) => !d); setChoisie(null); setDecoChoisie(null); signaler(decorer ? "decorer-fin" : "decorer"); }} className={`rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur sm:px-3.5 sm:py-1.5 sm:text-sm ${decorer ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-[#140b2c]/70 text-ink hover:bg-[#140b2c]/90"}`}>
               {decorer ? "Terminer" : "Décorer"}
             </button>
           </div>
@@ -368,11 +391,11 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
 
       {/* Toutes les créatures, pour les choisir facilement (surtout sur téléphone) */}
       {!decorer && etat.creatures.length > 0 && (
-        <div className="mx-auto mt-3 flex max-w-5xl gap-2 overflow-x-auto pb-1" role="list" aria-label="Tes créatures">
+        <div className="mx-auto mt-3 flex max-w-5xl gap-2 overflow-x-auto pb-1" role="list" aria-label="Tes créatures" data-tuto="vignettes">
           {etat.creatures.map((c) => {
             const basse = Math.min(c.sat, c.joie, c.ecl) < 30;
             return (
-              <button key={c.id} type="button" role="listitem" onClick={() => setChoisie(c.id)} className={`relative flex w-16 shrink-0 flex-col items-center rounded-2xl border p-1.5 ${choisie === c.id ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`} title={c.nom}>
+              <button key={c.id} type="button" role="listitem" onClick={() => { setChoisie(c.id); signaler("choisie", { id: c.id }); }} className={`relative flex w-16 shrink-0 flex-col items-center rounded-2xl border p-1.5 ${choisie === c.id ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`} title={c.nom}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={srcCreature(c.e, c.s)} alt={c.nom} className="h-11 w-11 object-contain" />
                 <span className="text-[10px] text-ink-soft">Niv. {c.n}</span>
@@ -413,7 +436,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
                 {etat.decos.possedees.map((k) => {
                   const posee = etat.decos.placees.some((p) => p.cle === k);
                   return (
-                    <button key={k} type="button" onClick={() => (posee ? setDecoChoisie(k) : placerDeco(k))} className={`relative flex w-24 flex-col items-center rounded-2xl border p-2 text-[11px] leading-tight transition ${decoChoisie === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
+                    <button key={k} type="button" data-tuto={`deco-${k}`} onClick={() => (posee ? setDecoChoisie(k) : placerDeco(k))} className={`relative flex w-24 flex-col items-center rounded-2xl border p-2 text-[11px] leading-tight transition ${decoChoisie === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={srcDeco(k)} alt="" className="h-14 w-14 object-contain" />
                       <span className="mt-1 text-ink-soft">{cat.decos[k]?.nom}</span>
@@ -450,7 +473,7 @@ function FicheCreature({ c, cat, objets, occupe, cd, agir, fermer }: { c: Creatu
   const attente = (s: number) => (s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`);
   const btn = "pe-soin flex flex-col items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-ink transition hover:bg-white/10 disabled:opacity-40";
   return (
-    <div className="pe-pop mx-auto mt-4 grid max-w-5xl gap-4 rounded-3xl border border-white/10 bg-card/80 p-4 sm:p-5 md:grid-cols-[auto_1fr]">
+    <div data-tuto="fiche" className="pe-pop mx-auto mt-4 grid max-w-5xl gap-4 rounded-3xl border border-white/10 bg-card/80 p-4 sm:p-5 md:grid-cols-[auto_1fr]">
       <div className="flex items-center gap-4 md:flex-col md:items-center">
         <div className="relative h-24 w-24 shrink-0 md:h-28 md:w-28">
           <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${coul}55, transparent 68%)` }} />
@@ -474,7 +497,7 @@ function FicheCreature({ c, cat, objets, occupe, cd, agir, fermer }: { c: Creatu
           </div>
           <button type="button" onClick={fermer} className="rounded-full px-2 text-lg text-ink-soft hover:text-ink" aria-label="Fermer">×</button>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" data-tuto="soins">
           <button type="button" className={btn} disabled={occupe || cd(c.cd.caresser) > 0} onClick={() => agir("caresser")}>
             <span className="text-xl" aria-hidden>💜</span>{cd(c.cd.caresser) > 0 ? attente(cd(c.cd.caresser)) : "Caresser"}
           </button>
@@ -494,7 +517,7 @@ function FicheCreature({ c, cat, objets, occupe, cd, agir, fermer }: { c: Creatu
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/peche/objets/brosse.webp" alt="" className="h-7 w-7 object-contain" />{cd(c.cd.brosser) > 0 ? attente(cd(c.cd.brosser)) : "Brosser"}
           </button>
-          <button type="button" className={btn} disabled={occupe || !(objets.elixir > 0) || c.n >= cat.niveauMax} onClick={() => agir("elixir")}>
+          <button type="button" data-tuto="elixir" className={btn} disabled={occupe || !(objets.elixir > 0) || c.n >= cat.niveauMax} onClick={() => agir("elixir")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ICONE_OBJET.elixir} alt="" className="h-7 w-7 object-contain" />Élixir × {objets.elixir || 0}
           </button>
@@ -535,34 +558,82 @@ export function Barre({ v, max, couleur, fine }: { v: number; max: number; coule
 }
 
 // ── Déplacements ──
+// Nage pilotée : la créature accélère et freine en douceur, décrit des courbes (elle ne
+// peut pas tourner sur place), avance et recule en profondeur (plus petite et brumeuse
+// au loin), s'incline dans le sens de la nage et fait de vrais demi-tours.
 
-function cible(e: string): [number, number] {
+function cible(e: string): [number, number, number] {
   if (MODES[e] === "crabe") {
     const x = 0.24 + Math.random() * 0.52;
-    return [x * W, (hautIlot(x) + 0.06 + Math.random() * 0.12) * H];
+    const y = hautIlot(x) + 0.06 + Math.random() * 0.12;
+    return [x * W, y * H, 1];
   }
   for (let i = 0; i < 20; i++) {
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
     const x = BULLE.cx + Math.cos(a) * BULLE.rx * r, y = BULLE.cy + Math.sin(a) * BULLE.ry * r;
-    if (y < 610 && y > 150) return [x, y];
+    if (y < 610 && y > 150) return [x, y, 0.15 + Math.random() * 0.85];
   }
-  return [768, 400];
+  return [768, 400, 0.6];
 }
 
 function bouger(a: Agent, dt: number, t: number) {
   const mode = MODES[a.e];
   const crabe = mode === "crabe";
+  const vMax = (crabe ? 60 : 42 + 46 / a.s) * (a.bonheur > t ? 1.5 : 1);
+  let vise = 0;
   if (a.attente > 0) {
     a.attente -= dt;
-    a.vx *= Math.pow(0.2, dt); a.vy *= Math.pow(0.2, dt);
-    if (a.attente <= 0) { const [x, y] = cible(a.e); a.tx = x; a.ty = y; }
+    // sur place : elle flotte doucement au lieu de s'arrêter net
+    a.vx += (Math.sin(t * 0.6 + a.ph) * 6 - a.vx) * Math.min(1, dt * 1.5);
+    a.vy += (Math.cos(t * 0.5 + a.ph) * 4 - a.vy) * Math.min(1, dt * 1.5);
+    if (a.attente <= 0) { const [x, y, z] = cible(a.e); a.tx = x; a.ty = y; a.tz = z; }
   } else {
-    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
-    const vit = (crabe ? 55 : 38 + 50 / a.s) * (a.bonheur > t ? 1.6 : 1);
-    if (d < 12) a.attente = crabe ? 1 + Math.random() * 3 : 1.5 + Math.random() * 3.5;
-    else { a.vx += ((dx / d) * vit - a.vx) * Math.min(1, dt * 1.4); a.vy += ((dy / d) * vit * (crabe ? 0.4 : 0.7) - a.vy) * Math.min(1, dt * 1.4); }
+    const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 16) a.attente = crabe ? 0.8 + Math.random() * 2.5 : 1.2 + Math.random() * 3.5;
+    let v = vMax * Math.min(1, d / 150);
+    // la méduse et la pieuvre avancent par poussées, au rythme de leur ombrelle
+    if (mode === "meduse") v *= 0.3 + 1.15 * Math.max(0, Math.sin(t * 1.8 * a.force + a.ph));
+    // le crabe trottine par petits pas
+    if (crabe) v *= 0.55 + 0.45 * Math.abs(Math.sin(t * 7 + a.ph));
+    // petite ondulation de trajectoire
+    const ox = (-dy / d) * Math.sin(t * 0.8 + a.ph) * 0.25, oy = (dx / d) * Math.sin(t * 0.8 + a.ph) * 0.25;
+    const vx = (dx / d + ox) * v, vy = (dy / d + oy) * v * (crabe ? 0.5 : 0.85);
+    const acc = (crabe ? 140 : mode === "queue" ? 70 : 45) * dt;
+    const ax = vx - a.vx, ay = vy - a.vy, am = Math.hypot(ax, ay);
+    const f = am > acc ? acc / am : 1;
+    a.vx += ax * f; a.vy += ay * f;
+    vise = Math.sign(dx);
   }
+  // pendant un demi-tour, elle ralentit
+  if (a.tourneP >= 0) { a.vx *= 1 - Math.min(0.9, dt * 2.2); }
   a.x += a.vx * dt; a.y += a.vy * dt;
-  if (Math.abs(a.vx) > 8) a.dir = a.vx > 0 ? 1 : -1;
-  a.tourne += (a.dir - a.tourne) * Math.min(1, dt * 4);
+  a.z += (a.tz - a.z) * Math.min(1, dt * 0.35);
+  const vit = Math.hypot(a.vx, a.vy);
+  a.force = crabe ? 1 : 0.65 + Math.min(1.3, vit / Math.max(1, vMax)) * 0.9;
+
+  // demi-tour (espèces de profil) : la créature s'aplatit, passe de profil, puis repart de l'autre côté
+  if (!DE_FACE.has(a.e)) {
+    const voulu = a.vx > 14 ? 1 : a.vx < -14 ? -1 : vise && Math.abs(a.vx) > 4 ? vise : a.face;
+    if (voulu !== a.face && a.tourneP < 0) { a.tourneP = 0; a.faceCible = voulu; }
+  }
+  if (a.tourneP >= 0) {
+    a.tourneP += dt / 0.7;
+    if (a.tourneP >= 0.5 && a.face !== a.faceCible) a.face = a.faceCible;
+    if (a.tourneP >= 1) a.tourneP = -1;
+  }
+  const p = a.tourneP >= 0 ? a.tourneP : 1;
+  const ease = 0.5 - 0.5 * Math.cos(p * Math.PI); // 0 → 1 en douceur
+  a.echX = a.tourneP >= 0 ? Math.max(0.07, Math.abs(Math.cos(ease * Math.PI))) : 1;
+  a.sombre = a.tourneP >= 0 ? Math.sin(ease * Math.PI) * 0.3 : 0;
+
+  // inclinaison dans le sens de la nage
+  const s = Math.max(30, vit);
+  let incl = 0;
+  if (crabe) incl = 0;
+  else if (DE_FACE.has(a.e) || mode === "vertical") incl = (a.vx / s) * 0.14;
+  else incl = (-a.vy / s) * 0.34 * (a.face < 0 ? 1 : -1);
+  a.incl += (incl - a.incl) * Math.min(1, dt * 2.5);
+
+  // taille selon la profondeur (le crabe : selon sa place sur l'îlot)
+  a.ech = crabe ? 0.85 + (a.y / H - 0.72) * 1.1 : 0.78 + 0.36 * a.z;
 }

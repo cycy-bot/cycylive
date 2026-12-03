@@ -15,6 +15,7 @@ import Nebularium from "./Nebularium";
 import Fusion from "./Fusion";
 import { Boutique, Collection, Missions } from "./Onglets";
 import { precharger } from "./moteur";
+import Tutoriel, { Cinematique } from "./Tutoriel";
 
 const ONGLETS = [
   { cle: "peche", nom: "Pêche" },
@@ -34,6 +35,8 @@ export default function PecheEtoiles() {
   const [onglet, setOnglet] = useState<Onglet>("peche");
   const [erreur, setErreur] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [tuto, setTuto] = useState<{ actif: boolean; n: number }>({ actif: false, n: 0 });
+  const [intro, setIntro] = useState(false);
   const n = useRef(0);
 
   const toast = useCallback((texte: string, type: "erreur" | "ok" = "ok") => {
@@ -53,7 +56,8 @@ export default function PecheEtoiles() {
     try {
       const e = await appel("etat");
       majEtat(e);
-      if (e.nouveau) setOnglet("peche");
+      if (!e.tuto.fini) setTuto((t) => ({ actif: true, n: t.n + 1 }));
+      else if (e.nouveau) setOnglet("peche");
       else if (!e.prise) setOnglet("nebularium");
     } catch (e) {
       if (e instanceof ConnexionRequise) compte.oublier();
@@ -76,6 +80,15 @@ export default function PecheEtoiles() {
   }, []);
 
   const p = etat && cat ? { etat, cat, majEtat, toast, aller } : null;
+  const finTuto = useCallback(() => setTuto((t) => ({ ...t, actif: false })), []);
+  const recommencer = async () => {
+    try {
+      const e = await appel("recommencer");
+      majEtat(e);
+      setOnglet("peche");
+      setTuto((t) => ({ actif: true, n: t.n + 1 }));
+    } catch (err) { toast((err as Error).message, "erreur"); }
+  };
   const missionsFaites = etat ? etat.missions.filter((m) => m.faite).length : 0;
 
   return (
@@ -121,7 +134,7 @@ export default function PecheEtoiles() {
             {ONGLETS.map((o) => {
               const badge = o.cle === "missions" ? (missionsFaites < p.etat.missions.length ? `${missionsFaites}/${p.etat.missions.length}` : !p.etat.discord.pris ? "🎁" : "") : o.cle === "peche" ? (p.etat.lancers.max - p.etat.lancers.faits > 0 ? String(p.etat.lancers.max - p.etat.lancers.faits) : "") : "";
               return (
-                <button key={o.cle} type="button" onClick={() => setOnglet(o.cle)} className={`pe-onglet relative flex flex-col items-center gap-1 rounded-2xl border px-2 py-2 text-xs font-semibold transition ${onglet === o.cle ? "border-[#ffe7a3]/50 bg-white/10 text-ink" : "border-white/10 bg-card/60 text-ink-soft hover:bg-white/5"}`} aria-current={onglet === o.cle ? "page" : undefined}>
+                <button key={o.cle} type="button" data-tuto={`onglet-${o.cle}`} onClick={() => setOnglet(o.cle)} className={`pe-onglet relative flex flex-col items-center gap-1 rounded-2xl border px-2 py-2 text-xs font-semibold transition ${onglet === o.cle ? "border-[#ffe7a3]/50 bg-white/10 text-ink" : "border-white/10 bg-card/60 text-ink-soft hover:bg-white/5"}`} aria-current={onglet === o.cle ? "page" : undefined}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/peche/icones/${o.cle}.webp`} alt="" className="h-9 w-9 object-contain" />
                   {o.nom}
@@ -137,6 +150,13 @@ export default function PecheEtoiles() {
           {onglet === "boutique" && <Boutique {...p} />}
           {onglet === "missions" && <Missions {...p} />}
           {onglet === "collection" && <Collection {...p} />}
+
+          <div className="mt-10 flex flex-wrap justify-center gap-4 text-xs text-ink-soft/60">
+            <button type="button" onClick={() => setIntro(true)} className="underline hover:text-ink-soft">Revoir l&apos;introduction</button>
+            {p.etat.testeur && <button type="button" onClick={recommencer} className="underline hover:text-ink-soft">Recommencer ma partie depuis le début (test)</button>}
+          </div>
+          {tuto.actif && <Tutoriel key={tuto.n} etat={p.etat} majEtat={majEtat} onglet={onglet} aller={aller} onFin={finTuto} />}
+          {intro && <Cinematique fin={() => setIntro(false)} />}
         </>
       )}
 

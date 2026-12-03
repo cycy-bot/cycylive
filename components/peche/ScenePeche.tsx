@@ -5,7 +5,7 @@
 // La prise est tirée par CycyBot au lancer ; le site ne fait que l'animer.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, type Catalogue, type Etat, type Prise } from "./api";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat, type Prise } from "./api";
 import { ajuster, dessinerParticules, gerbe, H, img, pret, silhouette, srcCreature, tailleCreature, W, type Particule } from "./moteur";
 
 type Phase = "repos" | "lance" | "attente" | "ferrage" | "remonte" | "fuite" | "carte";
@@ -44,6 +44,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: { etat:
     S.current.phase = p;
     S.current.t0 = performance.now() / 1000;
     setPhase(p);
+    signaler("peche", { phase: p });
   }, []);
 
   // Une prise déjà en cours (page rechargée pendant la pêche) : on reprend où on en était
@@ -342,7 +343,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: { etat:
               <div className="absolute inset-y-0 rounded-full bg-white/80" style={{ left: `${(zone.c - zone.l / 6) * 100}%`, width: `${(zone.l / 3) * 100}%`, boxShadow: "0 0 14px #fff" }} />
               <div ref={curseur} className="absolute -top-2 h-10 w-1.5 -translate-x-1/2 rounded-full bg-[#ff9de6] shadow-[0_0_12px_#ff9de6]" />
             </div>
-            <button type="button" onClick={ferrer} className="pe-bouton mt-1 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-8 py-2.5 text-base font-bold text-[#3b1a6e] shadow-lg">
+            <button type="button" data-tuto="ferrer" onClick={ferrer} className="pe-bouton mt-1 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-8 py-2.5 text-base font-bold text-[#3b1a6e] shadow-lg">
               Ferrer !
             </button>
           </div>
@@ -395,7 +396,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: { etat:
             Lancers aujourd&apos;hui : <strong className="text-ink">{Math.max(0, reste)}</strong> / {etat.lancers.max}
           </p>
           {reste > 0 ? (
-            <button type="button" onClick={lancer} disabled={occupe || enPeche || plein} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-9 py-3 text-base font-bold text-white shadow-glow disabled:opacity-50">
+            <button type="button" data-tuto="lancer" onClick={lancer} disabled={occupe || enPeche || plein} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-9 py-3 text-base font-bold text-white shadow-glow disabled:opacity-50">
               Lancer la ligne
             </button>
           ) : etat.objets.ticket > 0 ? (
@@ -456,7 +457,7 @@ function CartePrise({ carte, cat, reste, onFermer, aller }: { carte: Carte; cat:
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {carte.type === "creature" && (
-          <button type="button" onClick={() => { onFermer(); aller("nebularium"); }} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">
+          <button type="button" data-tuto="voir-nebularium" onClick={() => { onFermer(); aller("nebularium"); }} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">
             Voir au Nébularium
           </button>
         )}

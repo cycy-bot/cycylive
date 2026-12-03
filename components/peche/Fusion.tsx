@@ -4,7 +4,7 @@
 // se mélangent dans un éclat de lumière, l'œuf d'évolution apparaît… et la créature évoluée en sort.
 
 import { useMemo, useState } from "react";
-import { appel, COULEUR_RARETE, NOMS_RARETE, POUSSIERE, type Catalogue, type Creature, type Etat } from "./api";
+import { appel, COULEUR_RARETE, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature } from "./moteur";
 
 const STADES = ["Bébé", "Jeune", "Adulte"];
@@ -42,6 +42,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
       await attendre(1700);
       setAnim({ etape: "fin", avant, apres: r });
       majEtat(n);
+      signaler("fusion");
       setGroupe(null); setChoix([]);
     } catch (e) {
       setAnim(null);
@@ -80,8 +81,8 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
               <img src={POUSSIERE} alt="" className="h-5 w-5" /> +{a.gain}
             </p>
             <div className="relative mt-4 flex gap-2">
-              <button type="button" onClick={() => { setAnim(null); aller("nebularium"); }} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">Voir au Nébularium</button>
-              <button type="button" onClick={() => setAnim(null)} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-5 py-2 text-sm font-bold text-white">Continuer</button>
+              <button type="button" data-tuto="fusion-voir" onClick={() => { setAnim(null); aller("nebularium"); signaler("fusion-fin"); }} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">Voir au Nébularium</button>
+              <button type="button" data-tuto="fusion-continuer" onClick={() => { setAnim(null); signaler("fusion-fin"); }} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-5 py-2 text-sm font-bold text-white">Continuer</button>
             </div>
           </div>
         )}
@@ -100,7 +101,12 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
         </p>
       </div>
 
-      {groupes.length === 0 ? (
+      {!etat.autel ? (
+        <div className="rounded-3xl border border-white/10 bg-card/70 p-6 text-center">
+          <p className="text-ink-soft">Pour fusionner, il te faut l&apos;<strong className="text-ink">Autel de fusion</strong>. Il s&apos;achète une seule fois à la boutique.</p>
+          <button type="button" onClick={() => aller("boutique")} className="pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-5 py-2 text-sm font-bold text-white">Aller à la boutique</button>
+        </div>
+      ) : groupes.length === 0 ? (
         <p className="rounded-3xl border border-white/10 bg-card/70 p-6 text-center text-ink-soft">
           Aucune créature à fusionner pour l&apos;instant.{" "}
           <button type="button" onClick={() => aller("peche")} className="font-semibold text-lilac underline">Va pêcher</button> pour en réunir trois pareilles !
@@ -112,7 +118,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
             const pret = liste.length >= 3;
             const suivant = cat.especes[c.e]?.noms[c.s];
             return (
-              <button key={k} type="button" disabled={!pret} onClick={() => choisir(k, liste)} className={`flex items-center gap-3 rounded-3xl border p-3 text-left transition ${groupe === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-card/70 hover:bg-white/5"} disabled:cursor-default disabled:opacity-60`}>
+              <button key={k} type="button" data-tuto={pret ? "fusion-groupe" : undefined} disabled={!pret} onClick={() => choisir(k, liste)} className={`flex items-center gap-3 rounded-3xl border p-3 text-left transition ${groupe === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-card/70 hover:bg-white/5"} disabled:cursor-default disabled:opacity-60`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={srcCreature(c.e, c.s)} alt="" className="h-16 w-16 object-contain" />
                 <span className="flex-1">
@@ -139,7 +145,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
               </button>
             ))}
           </div>
-          <button type="button" onClick={fusionner} disabled={choix.length !== 3} className="pe-bouton mt-4 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-8 py-3 font-bold text-white shadow-glow disabled:opacity-50">
+          <button type="button" data-tuto="fusionner" onClick={fusionner} disabled={choix.length !== 3} className="pe-bouton mt-4 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-8 py-3 font-bold text-white shadow-glow disabled:opacity-50">
             Fusionner
           </button>
         </div>

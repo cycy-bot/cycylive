@@ -205,3 +205,48 @@ export function pointScene(cv: HTMLCanvasElement, ev: { clientX: number; clientY
   const r = cv.getBoundingClientRect();
   return [((ev.clientX - r.left) / r.width) * W, ((ev.clientY - r.top) / r.height) * H];
 }
+
+// ── Créature « vivante » : relief, profondeur et demi-tour ──
+// La créature est d'abord dessinée (avec ses ondulations) dans un tampon, puis éclairée :
+// lumière douce en haut à droite, ombre en bas à gauche, brume quand elle s'éloigne,
+// assombrie de profil pendant un demi-tour. Le tampon est ensuite posé dans la scène,
+// écrasé horizontalement pendant le demi-tour et incliné selon la nage.
+let tampon: HTMLCanvasElement | null = null;
+export type Vivante = {
+  x: number; y: number; w: number; h: number; mode: Mode; t: number; ph: number; face: number; force: number;
+  echelle: number; echelleX: number; etirement: number; incl: number; brume: number; sombre: number; k: number; alpha?: number;
+};
+export function dessinerVivante(c: CanvasRenderingContext2D, im: HTMLImageElement, o: Vivante) {
+  const pad = 1.34;
+  const r = Math.min(2, Math.max(0.5, o.k * o.echelle));
+  const bw = Math.ceil(o.w * pad * r), bh = Math.ceil(o.h * pad * r);
+  if (!tampon) tampon = document.createElement("canvas");
+  if (tampon.width < bw || tampon.height < bh) { tampon.width = Math.max(tampon.width, bw); tampon.height = Math.max(tampon.height, bh); }
+  const b = tampon.getContext("2d")!;
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.clearRect(0, 0, bw + 2, bh + 2);
+  b.setTransform(r, 0, 0, r, bw / 2, bh / 2);
+  dessinerCreature(b, im, 0, 0, o.w, o.h, o.mode, o.t, o.ph, o.face, o.force);
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.globalCompositeOperation = "source-atop";
+  const g = b.createLinearGradient(bw * 0.88, bh * 0.08, bw * 0.12, bh * 0.96);
+  g.addColorStop(0, "rgba(255,246,255,0.28)");
+  g.addColorStop(0.4, "rgba(255,246,255,0)");
+  g.addColorStop(0.58, "rgba(28,10,58,0)");
+  g.addColorStop(1, "rgba(28,10,58,0.36)");
+  b.fillStyle = g;
+  b.fillRect(0, 0, bw, bh);
+  if (o.brume > 0.01) { b.fillStyle = `rgba(86,56,150,${o.brume})`; b.fillRect(0, 0, bw, bh); }
+  if (o.sombre > 0.01) { b.fillStyle = `rgba(22,8,46,${o.sombre})`; b.fillRect(0, 0, bw, bh); }
+  b.globalCompositeOperation = "source-over";
+  c.save();
+  if (o.alpha != null) c.globalAlpha = o.alpha;
+  c.translate(o.x, o.y);
+  c.rotate(o.incl);
+  c.scale(o.echelle * o.echelleX, o.echelle * o.etirement);
+  c.drawImage(tampon, 0, 0, bw, bh, (-o.w * pad) / 2, (-o.h * pad) / 2, o.w * pad, o.h * pad);
+  c.restore();
+}
+
+/** Espèces dessinées de face : elles ne font pas demi-tour, elles s'inclinent seulement. */
+export const DE_FACE = new Set(["aurorae", "bulloto", "draconis", "meteocrabe", "pieuvrastre", "scintil", "meduzaline"]);

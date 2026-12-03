@@ -3,7 +3,7 @@
 // Boutique, missions du jour et collection de la Pêche aux étoiles.
 
 import { useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, type Catalogue, type Etat } from "./api";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
@@ -29,6 +29,7 @@ export function Boutique({ etat, cat, majEtat, toast }: P) {
     try {
       const n = await appel("acheter", { type, cle, qte });
       majEtat(n);
+      signaler("achat", { type, cle });
       toast(`${String(n.resultat?.achat || "Acheté")}${qte > 1 ? ` × ${qte}` : ""} ✨`, "ok");
     } catch (e) { toast((e as Error).message, "erreur"); }
     setOccupe(false);
@@ -46,6 +47,21 @@ export function Boutique({ etat, cat, majEtat, toast }: P) {
       </div>
 
       {rayon === "objets" && (
+        <>
+        <div className={`mb-4 flex flex-col items-center gap-4 rounded-3xl border p-4 text-center sm:flex-row sm:text-left ${etat.autel ? "border-white/10 bg-card/60" : "border-[#ffe7a3]/40 bg-[#ffe7a3]/5 shadow-glow"}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/peche/decos/autel-fusion.webp" alt="" className="h-24 w-24 object-contain" />
+          <div className="flex-1">
+            <p className="font-display text-lg font-bold text-ink">{cat.autel.nom}</p>
+            <p className="text-sm text-ink-soft">{cat.autel.texte}</p>
+          </div>
+          {etat.autel ? <p className="text-sm text-[#8ff0b5]">Débloqué ✓</p> : (
+            <div className="flex flex-col items-center">
+              <Prix n={cat.autel.prix} />
+              <button type="button" data-tuto="autel" className={bouton} disabled={occupe || etat.poussiere < cat.autel.prix} onClick={() => acheter("autel", "autel")}>Acheter</button>
+            </div>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {Object.entries(cat.objets).map(([k, o]) => (
             <div key={k} className={carte}>
@@ -62,6 +78,7 @@ export function Boutique({ etat, cat, majEtat, toast }: P) {
             </div>
           ))}
         </div>
+        </>
       )}
 
       {rayon === "decos" && (
