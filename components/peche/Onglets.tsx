@@ -1,0 +1,245 @@
+"use client";
+
+// Boutique, missions du jour et collection de la Pêche aux étoiles.
+
+import { useState } from "react";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, type Catalogue, type Etat } from "./api";
+import { srcCreature, srcDeco } from "./moteur";
+
+type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
+
+function Prix({ n }: { n: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 font-bold text-[#ffe7a3]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={POUSSIERE} alt="" className="h-4 w-4" />
+      {n}
+    </span>
+  );
+}
+
+// ── Boutique ────────────────────────────────────────────────
+
+export function Boutique({ etat, cat, majEtat, toast }: P) {
+  const [rayon, setRayon] = useState<"objets" | "decos" | "themes" | "cannes">("objets");
+  const [occupe, setOccupe] = useState(false);
+  const acheter = async (type: string, cle: string, qte = 1) => {
+    if (occupe) return;
+    setOccupe(true);
+    try {
+      const n = await appel("acheter", { type, cle, qte });
+      majEtat(n);
+      toast(`${String(n.resultat?.achat || "Acheté")}${qte > 1 ? ` × ${qte}` : ""} ✨`, "ok");
+    } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe(false);
+  };
+  const rayons = [["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"]] as const;
+  const carte = "flex flex-col items-center rounded-3xl border border-white/10 bg-card/75 p-4 text-center";
+  const bouton = "pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white disabled:opacity-40";
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-5 flex flex-wrap justify-center gap-2">
+        {rayons.map(([k, nom]) => (
+          <button key={k} type="button" onClick={() => setRayon(k)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${rayon === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-white/5 text-ink-soft hover:bg-white/10"}`}>{nom}</button>
+        ))}
+      </div>
+
+      {rayon === "objets" && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {Object.entries(cat.objets).map(([k, o]) => (
+            <div key={k} className={carte}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ICONE_OBJET[k]} alt="" className="h-16 w-16 object-contain" />
+              <p className="mt-2 text-sm font-semibold text-ink">{o.nom}</p>
+              <p className="mt-1 flex-1 text-[11px] leading-snug text-ink-soft/80">{o.texte}</p>
+              <p className="mt-1 text-[11px] text-ink-soft">Tu en as : {etat.objets[k] || 0}</p>
+              <Prix n={o.prix} />
+              <div className="flex gap-1.5">
+                <button type="button" className={bouton} disabled={occupe || etat.poussiere < o.prix} onClick={() => acheter("objet", k)}>× 1</button>
+                {o.prix <= 30 && <button type="button" className={bouton} disabled={occupe || etat.poussiere < o.prix * 5} onClick={() => acheter("objet", k, 5)}>× 5</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {rayon === "decos" && (
+        <>
+          <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations à bonus</h3>
+          <p className="mb-4 text-center text-xs text-ink-soft/80">Leur bonus marche quand elles sont posées dans le Nébularium.</p>
+          <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {Object.entries(cat.decos).filter(([, d]) => d.bonus).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
+          </div>
+          <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations</h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {Object.entries(cat.decos).filter(([, d]) => !d.bonus).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
+          </div>
+        </>
+      )}
+
+      {rayon === "themes" && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Object.entries(cat.themes).map(([k, th]) => {
+            const a = etat.themes.includes(k);
+            const s = etat.saisons[k];
+            return (
+              <div key={k} className={carte}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/peche/themes/${k}-mini.webp`} alt="" className="aspect-[3/2] w-full rounded-2xl object-cover" />
+                <p className="mt-2 font-semibold text-ink">{th.nom}</p>
+                {th.edition && <p className="text-[11px] font-semibold text-[#ffb3e6]">{th.edition}{s?.dispo ? ` · ${s.quand}` : ""}</p>}
+                {a ? (
+                  etat.theme === k ? <p className="mt-3 text-sm text-[#8ff0b5]">Thème actuel</p> : (
+                    <button type="button" className="mt-3 rounded-full bg-white/10 px-4 py-1.5 text-sm text-ink hover:bg-white/20" onClick={async () => { try { majEtat(await appel("theme", { cle: k })); } catch (e) { toast((e as Error).message, "erreur"); } }}>Utiliser</button>
+                  )
+                ) : s && !s.dispo ? (
+                  <p className="mt-3 text-xs text-ink-soft/70">Revient pendant sa saison</p>
+                ) : (
+                  <>
+                    <div className="mt-2"><Prix n={th.prix} /></div>
+                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < th.prix} onClick={() => acheter("theme", k)}>Acheter</button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {rayon === "cannes" && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {Object.entries(cat.cannes).map(([k, cn]) => {
+            const a = etat.cannes.includes(k);
+            return (
+              <div key={k} className={carte}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ICONE_CANNE[k]} alt="" className="h-28 w-28 object-contain" />
+                <p className="mt-2 font-semibold text-ink">Canne {cn.nom}</p>
+                <p className="mt-1 flex-1 text-xs text-ink-soft/80">{cn.texte}</p>
+                {a ? <p className="mt-3 text-sm text-[#8ff0b5]">{etat.canne === k ? "Dans ta barque" : "Achetée"}</p> : (
+                  <>
+                    <div className="mt-2"><Prix n={cn.prix} /></div>
+                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < cn.prix} onClick={() => acheter("canne", k)}>Acheter</button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  function CarteDeco({ k, d }: { k: string; d: { nom: string; prix: number; bonus?: string } }) {
+    const a = etat.decos.possedees.includes(k);
+    return (
+      <div className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={srcDeco(k)} alt="" className="h-20 w-20 object-contain" />
+        <p className="mt-2 text-sm font-semibold text-ink">{d.nom}</p>
+        {d.bonus && <p className="mt-1 flex-1 text-[11px] leading-snug text-[#ffe7a3]/90">{d.bonus}</p>}
+        {a ? <p className="mt-3 text-xs text-[#8ff0b5]">Dans ta collection</p> : (
+          <>
+            <div className="mt-2"><Prix n={d.prix} /></div>
+            <button type="button" className={bouton} disabled={occupe || etat.poussiere < d.prix} onClick={() => acheter("deco", k)}>Acheter</button>
+          </>
+        )}
+      </div>
+    );
+  }
+}
+
+// ── Missions ────────────────────────────────────────────────
+
+export function Missions({ etat, majEtat, toast, aller }: P) {
+  const [occupe, setOccupe] = useState(false);
+  const toutes = etat.missions.every((m) => m.faite);
+  const cadeau = async () => {
+    setOccupe(true);
+    try {
+      const n = await appel("cadeau");
+      majEtat(n);
+      toast(`Cadeau envoyé sur ton compte Discord : ${(n.resultat?.given || []).join(", ").replace(/\*\*/g, "") || n.discord.label} 🎁`, "ok");
+    } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe(false);
+  };
+  const ou: Record<string, string> = { peche: "peche", nebularium: "nebularium", fusion: "fusion", boutique: "nebularium" };
+  return (
+    <div className="mx-auto max-w-2xl">
+      <p className="mb-4 text-center text-sm text-ink-soft">De nouvelles missions chaque jour à minuit. Chacune rapporte de la Poussière d&apos;étoile, et toutes finies : un cadeau sur Discord.</p>
+      <ul className="space-y-2.5">
+        {etat.missions.map((m) => (
+          <li key={m.cle} className={`flex items-center gap-3 rounded-3xl border p-3 ${m.faite ? "border-[#8ff0b5]/30 bg-[#8ff0b5]/5" : "border-white/10 bg-card/75"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/peche/icones/${m.icone}.webp`} alt="" className="h-11 w-11 object-contain" />
+            <div className="flex-1">
+              <p className={`font-semibold ${m.faite ? "text-[#8ff0b5]" : "text-ink"}`}>{m.texte}</p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#c79bff] to-[#ffb3e6]" style={{ width: `${(m.n / m.but) * 100}%` }} /></div>
+                <span className="text-xs text-ink-soft">{m.n} / {m.but}</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <Prix n={m.gain} />
+              {!m.faite && <button type="button" onClick={() => aller(ou[m.icone] || "nebularium")} className="mt-1 block text-xs text-lilac underline">Y aller</button>}
+              {m.faite && <p className="text-xs text-[#8ff0b5]">Faite ✓</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className={`mt-5 rounded-3xl border p-5 text-center ${toutes && !etat.discord.pris ? "border-[#ffe7a3]/50 bg-[#ffe7a3]/10 shadow-glow" : "border-white/10 bg-card/75"}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/peche/objets/sac-poussiere.webp" alt="" className={`mx-auto h-16 w-16 object-contain ${toutes && !etat.discord.pris ? "pe-flotte" : "opacity-70"}`} />
+        <p className="mt-2 font-display text-lg font-bold text-ink">Cadeau du jour sur Discord</p>
+        <p className="text-sm text-ink-soft">{etat.discord.label}, ajoutés directement à ton compte.</p>
+        {etat.discord.pris ? (
+          <p className="mt-3 text-sm font-semibold text-[#8ff0b5]">Reçu aujourd&apos;hui ✓ À demain !</p>
+        ) : (
+          <button type="button" onClick={cadeau} disabled={!toutes || occupe} className="pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-6 py-2.5 font-bold text-[#3b1a6e] disabled:opacity-40">
+            {toutes ? "Récupérer mon cadeau" : "Termine toutes les missions"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Collection ──────────────────────────────────────────────
+
+export function Collection({ etat, cat }: P) {
+  const especes = Object.entries(cat.especes);
+  const total = especes.length * 3;
+  const vus = especes.reduce((t, [k]) => t + (etat.vus[k] || 0), 0);
+  return (
+    <div className="mx-auto max-w-6xl">
+      <p className="mb-5 text-center text-sm text-ink-soft">
+        <strong className="text-ink">{vus}</strong> / {total} découvertes · {etat.stats.prises} prise{etat.stats.prises > 1 ? "s" : ""} · {etat.stats.fusions} fusion{etat.stats.fusions > 1 ? "s" : ""}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {especes.map(([k, sp]) => (
+          <div key={k} className="rounded-3xl border border-white/10 bg-card/75 p-3">
+            <p className="mb-2 flex items-center justify-between px-1 text-xs">
+              <span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>
+              <span className="text-ink-soft/70">{etat.vus[k] || 0} / 3</span>
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((s) => {
+                const vu = (etat.vus[k] || 0) >= s;
+                return (
+                  <div key={s} className="flex flex-col items-center text-center">
+                    <div className="flex h-20 w-full items-center justify-center rounded-2xl bg-white/5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={srcCreature(k, s)} alt={vu ? sp.noms[s - 1] : "Créature inconnue"} className="max-h-16 max-w-[80%] object-contain" style={vu ? undefined : { filter: "brightness(0) opacity(.35)" }} />
+                    </div>
+                    <p className="mt-1 text-[11px] leading-tight text-ink-soft">{vu ? sp.noms[s - 1] : "???"}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
