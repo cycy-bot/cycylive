@@ -66,7 +66,7 @@ const TAILLE_DECO: Record<string, number> = {
 /** Taille d'une décoration posée à la profondeur y (0,66 au fond de l'îlot → 0,97 devant). */
 export function tailleDeco(cle: string, y: number): [number, number] {
   const d = IMG_DECOS[cle] || [360, 360];
-  const persp = 0.72 + ((y - 0.66) / 0.31) * 0.5;
+  const persp = 0.72 + ((Math.max(y, 0.7) - 0.66) / 0.31) * 0.5; // en l'air : taille d'un objet au milieu de l'îlot
   const h = (TAILLE_DECO[cle] || 130) * persp;
   return [h * (d[0] / d[1]), h];
 }
