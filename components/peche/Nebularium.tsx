@@ -5,7 +5,9 @@
 // de la Poussière d'étoile. Mode « Décorer » : on pose et déplace les décorations sur l'îlot.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Etat, type Placement } from "./api";
+import { appel, COULEUR_RARETE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Placement } from "./api";
+import { DispositionScene } from "./Cadre";
+import type { Jeu } from "./PecheEtoiles";
 import {
   ajuster, AVEC_DODO, DE_FACE, dessinerParticules, dessinerVivante, gerbe, H, hautIlot, img, MODES, pointScene, pret, srcCreature, srcDeco, tailleCreature, tailleDeco, W, type Particule,
 } from "./moteur";
@@ -15,13 +17,13 @@ type Agent = {
   face: number; faceCible: number; tourneP: number; incl: number; ph: number; w: number; h: number; attente: number; dodo: number; cligne: number; saut: number; bonheur: number;
   ech: number; echX: number; sombre: number; force: number;
 };
-type Effet = { type: "objet" | "jouet" | "brosse" | "texte"; id?: number; src?: string; texte?: string; couleur?: string; x?: number; y?: number; t0: number; duree: number };
+type Effet = { type: "objet" | "jouet" | "brosse" | "texte"; id?: number; src?: string; texte?: string; couleur?: string; x?: number; y?: number; t0: number; duree: number; petit?: boolean };
 
 const STADES = ["Bébé", "Jeune", "Adulte"];
 // Zone de nage : l'intérieur de la bulle, au-dessus de l'îlot
 const BULLE = { cx: 768, cy: 430, rx: 560, ry: 290 };
 
-export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void }) {
+export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, actif }: Jeu & { actif: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const agents = useRef(new Map<number, Agent>());
   const ps = useRef<Particule[]>([]);
@@ -30,17 +32,16 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
   const [decorer, setDecorer] = useState(false);
   const [decoChoisie, setDecoChoisie] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
-  const [recu, setRecu] = useState(Date.now());
-  const [, forcer] = useState(0);
+
   const places = useRef<Placement[]>(etat.decos.placees);
   const glisse = useRef<{ cle: string; dx: number; dy: number; bouge: boolean } | null>(null);
+  const actifRef = useRef(actif);
+  actifRef.current = actif;
   const vue = useRef({ choisie: null as number | null, decorer: false, decoChoisie: null as string | null, theme: etat.theme });
   vue.current = { choisie, decorer, decoChoisie, theme: etat.theme };
 
   useEffect(() => { if (!glisse.current) places.current = etat.decos.placees; }, [etat.decos.placees]);
-  useEffect(() => setRecu(Date.now()), [etat]);
-  // horloge des temps d'attente (caresser, jouer, brosser)
-  useEffect(() => { const i = setInterval(() => forcer((n) => n + 1), 15000); return () => clearInterval(i); }, []);
+
 
   // Agents : un par créature, créés à leur arrivée, adaptés après une fusion
   useEffect(() => {
@@ -69,7 +70,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
     const ambiance: Particule[] = [];
     const boucle = () => {
       raf = requestAnimationFrame(boucle);
-      if (document.hidden) return;
+      if (document.hidden || !actifRef.current) { prec = performance.now() / 1000; return; }
       const t = performance.now() / 1000;
       const dt = Math.min(0.05, t - prec);
       prec = t;
@@ -164,9 +165,9 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
         if (f.type === "texte") {
           c.save();
           c.globalAlpha = u < 0.8 ? 1 : (1 - u) / 0.2;
-          c.font = "bold 40px system-ui, sans-serif"; c.textAlign = "center";
+          c.font = `bold ${f.petit ? 34 : 40}px system-ui, sans-serif`; c.textAlign = "center";
           c.lineWidth = 6; c.strokeStyle = "#2a1255"; c.fillStyle = f.couleur || "#ffe7a3";
-          const x = a ? a.x : f.x || 768, y = (a ? a.y - a.h * 0.6 : f.y || 400) - u * 70;
+          const x = a ? a.x : f.x || 768, y = (a ? a.y - a.h * 0.6 : f.y || 400) - u * (f.petit ? 90 : 70);
           c.strokeText(f.texte || "", x, y); c.fillText(f.texte || "", x, y);
           c.restore();
           continue;
@@ -262,7 +263,17 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
       if (Math.abs(x - a.x) < a.w * a.ech * 0.45 && Math.abs(y - a.y) < a.h * a.ech * 0.45) {
         setChoisie(a.id);
         signaler("choisie", { id: a.id });
-        a.attente = 2.5; a.vx *= 0.2; a.vy *= 0.2;
+        a.attente = Math.max(a.attente, 1.6); a.vx *= 0.3; a.vy *= 0.3;
+        // un câlin : de la Poussière tout de suite, des cœurs, et elle ferme les yeux de bonheur
+        const gain = taper(a.id);
+        const t = performance.now() / 1000;
+        a.saut = t + 0.45; a.bonheur = t + 1.5;
+        if (gain > 0) {
+          a.dodo = t + 0.7;
+          gerbe(ps.current, x, y - 10, 4, ["#ff9fd2", "#ffc2e4", "#ff7ec0"], { vitesse: 90, taille: 8, haut: 110, forme: "coeur", vie: 1 });
+          effets.current.push({ type: "texte", texte: `+${gain >= 10 ? Math.round(gain) : Math.round(gain * 10) / 10}`, couleur: "#ffe7a3", x: x + (Math.random() - 0.5) * 40, y: y - 20, t0: t, duree: 0.9, petit: true });
+          signaler("calin");
+        }
         return;
       }
     }
@@ -297,17 +308,12 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
       const t = performance.now() / 1000;
       if (a) {
         a.saut = t + 0.6; a.bonheur = t + 2.5;
-        if (action === "caresser") { a.dodo = t + 1.6; gerbe(ps.current, a.x, a.y - a.h * 0.3, 10, ["#ff9fd2", "#ffc2e4", "#ff7ec0"], { vitesse: 70, taille: 9, haut: 90, forme: "coeur", vie: 1.3 }); }
-        if (action === "nourrir") effets.current.push({ type: "objet", id: a.id, src: ICONE_OBJET[corps.objet === "festin" ? "festin" : "biscuit"], t0: t, duree: 1.1 });
-        if (action === "jouer") effets.current.push({ type: "jouet", id: a.id, src: "/peche/objets/jouet-comete.webp", t0: t, duree: 2.2 });
-        if (action === "brosser") effets.current.push({ type: "brosse", id: a.id, src: "/peche/objets/brosse.webp", t0: t, duree: 1.6 });
-        if (action === "elixir") { gerbe(ps.current, a.x, a.y, 34, ["#c48bff", "#ff9fe0", "#ffffff"], { vitesse: 200, taille: 8 }); effets.current.push({ type: "texte", id: a.id, texte: "+120 XP", couleur: "#e2c2ff", t0: t, duree: 1.6 }); }
-        if (action === "nourrir" || action === "caresser") a.dodo = Math.max(a.dodo, t + (action === "nourrir" ? 1.4 : 1.6));
-        for (const niv of n.resultat?.niveaux || []) {
-          effets.current.push({ type: "texte", id: a.id, texte: `Niveau ${niv} !`, couleur: "#ffe7a3", t0: t + (action === "elixir" ? 1.3 : 0.3) + 0.9 * (n.resultat?.niveaux || []).indexOf(niv), duree: 1.8 });
-          gerbe(ps.current, a.x, a.y, 40, ["#ffd36b", "#ffffff", "#ffb3e6"], { vitesse: 260, taille: 8 });
-        }
+        if (action === "nourrir") { effets.current.push({ type: "objet", id: a.id, src: ICONE_OBJET[corps.objet === "festin" ? "festin" : "biscuit"], t0: t, duree: 1.1 }); a.dodo = t + 1.4; }
+        if (action === "ameliorer" || action === "elixir") gerbe(ps.current, a.x, a.y, 40, ["#ffd36b", "#ffffff", "#c48bff"], { vitesse: 260, taille: 8 });
+        for (const niv of n.resultat?.niveaux || []) effets.current.push({ type: "texte", id: a.id, texte: `Niveau ${niv} !`, couleur: "#ffe7a3", t0: t + 0.1, duree: 1.8 });
+        if (action === "relacher") setChoisie(null);
       }
+      if (action === "relacher") { setChoisie(null); toast(`${String(n.resultat?.nom || "Elle")} est retournée dans la mer de nébuleuses (+${n.resultat?.gain || 0} ✦)`, "ok"); }
     } catch (e) {
       toast((e as Error).message, "erreur");
     }
@@ -348,188 +354,167 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller }: { etat:
   };
 
   const aRecolter = Math.floor(etat.creatures.reduce((t, c) => t + c.res, 0));
-  const cd = (s: number) => Math.max(0, s - Math.floor((Date.now() - recu) / 1000));
 
-  return (
-    <div>
-      <div className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/10 shadow-glow" style={{ aspectRatio: "3 / 2" }}>
-        <canvas
-          ref={cv}
-          className={`absolute inset-0 h-full w-full touch-none ${decorer ? "cursor-move" : "cursor-pointer"}`}
-          onPointerDown={toucher}
-          onPointerMove={deplacer}
-          onPointerUp={lacher}
-          onPointerCancel={lacher}
-          aria-label="Le Nébularium, la bulle où vivent tes créatures"
-        />
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
-          <span className="pointer-events-auto hidden rounded-full bg-[#140b2c]/70 px-3 py-1 text-xs text-ink-soft backdrop-blur sm:inline">
-            {etat.creatures.length} / {etat.maxCreatures} créatures
-          </span>
-          <div className="pointer-events-auto flex flex-wrap justify-end gap-2">
-            {!decorer && (
-              <button type="button" data-tuto="recolter" onClick={recolter} disabled={occupe || aRecolter < 1} className="pe-bouton inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-2.5 py-1 text-xs font-bold text-[#3b1a6e] shadow disabled:opacity-50 sm:px-3.5 sm:py-1.5 sm:text-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={POUSSIERE} alt="" className="h-4 w-4 sm:h-5 sm:w-5" /> Récolter {aRecolter > 0 ? `(${aRecolter})` : ""}
-              </button>
-            )}
-            <button type="button" data-tuto="decorer" onClick={() => { setDecorer((d) => !d); setChoisie(null); setDecoChoisie(null); signaler(decorer ? "decorer-fin" : "decorer"); }} className={`rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur sm:px-3.5 sm:py-1.5 sm:text-sm ${decorer ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-[#140b2c]/70 text-ink hover:bg-[#140b2c]/90"}`}>
-              {decorer ? "Terminer" : "Décorer"}
+  const sceneNeb = (
+    <>
+      <canvas
+        ref={cv}
+        className={`absolute inset-0 h-full w-full touch-none ${decorer ? "cursor-move" : "cursor-pointer"}`}
+        onPointerDown={toucher}
+        onPointerMove={deplacer}
+        onPointerUp={lacher}
+        onPointerCancel={lacher}
+        aria-label="Le Nébularium : touche tes créatures pour leur faire des câlins"
+      />
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
+        <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
+        <span className="flex-1 sm:hidden" />
+        <div className="pointer-events-auto flex gap-1.5 sm:gap-2">
+          {!decorer && aRecolter >= 1 && (
+            <button type="button" data-tuto="recolter" onClick={recolter} disabled={occupe} className="pe-bouton pe-or inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold sm:text-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={POUSSIERE} alt="" className="h-4 w-4 sm:h-5 sm:w-5" /> Récolter {aRecolter}
             </button>
+          )}
+          <button type="button" data-tuto="decorer" onClick={() => { setDecorer((d) => !d); setChoisie(null); setDecoChoisie(null); signaler(decorer ? "decorer-fin" : "decorer"); }} className={`pe-bouton rounded-full px-3 py-1.5 text-xs font-bold sm:text-sm ${decorer ? "pe-or" : "pe-verre text-ink"}`}>
+            {decorer ? "Terminer" : "🎨 Décorer"}
+          </button>
+        </div>
+      </div>
+      {etat.creatures.length === 0 && !decorer && (
+        <div className="absolute inset-0 flex items-center justify-center p-4">
+          <div className="pe-verre pe-pop max-w-xs rounded-3xl p-5 text-center">
+            <p className="font-display text-lg font-bold text-ink">Ton Nébularium attend ses habitants</p>
+            <p className="mt-1 text-sm text-ink-soft">Chaque créature pêchée viendra flotter ici.</p>
+            <button type="button" onClick={() => aller("peche")} className="pe-bouton pe-violet mt-3 rounded-full px-5 py-2 text-sm font-bold">Aller pêcher</button>
           </div>
         </div>
-        {etat.creatures.length === 0 && !decorer && (
-          <div className="absolute inset-0 flex items-center justify-center p-6">
-            <div className="pe-pop max-w-sm rounded-3xl bg-[#140b2c]/75 p-6 text-center backdrop-blur">
-              <p className="font-display text-xl font-bold text-ink">Ton Nébularium attend ses habitants</p>
-              <p className="mt-2 text-sm text-ink-soft">Lance ta ligne dans la mer de nébuleuses : chaque créature pêchée viendra flotter ici.</p>
-              <button type="button" onClick={() => aller("peche")} className="pe-bouton mt-4 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-6 py-2.5 font-bold text-white">Aller pêcher</button>
+      )}
+    </>
+  );
+
+  let console_: React.ReactNode = null;
+  if (decorer) {
+    console_ = (
+      <div className="pe-verre w-full max-w-3xl rounded-[20px] p-2">
+        {etat.decos.possedees.length === 0 ? (
+          <p className="p-2 text-center text-sm text-ink-soft">
+            Pas encore de décoration. <button type="button" onClick={() => aller("boutique")} className="font-semibold text-lilac underline">Va voir la boutique</button>
+          </p>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 px-1 pb-1.5">
+              <p className="flex-1 text-[11px] text-ink-soft/80">{decoChoisie ? cat.decos[decoChoisie]?.nom : "Touche une décoration pour la poser, puis fais-la glisser sur l'îlot."}</p>
+              {decoChoisie && (
+                <>
+                  <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) placerDeco(decoChoisie, { f: p.f ? 0 : 1 }); }} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-ink hover:bg-white/20">↔ Retourner</button>
+                  <button type="button" onClick={() => rangerDeco(decoChoisie)} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-ink hover:bg-white/20">Ranger</button>
+                </>
+              )}
             </div>
-          </div>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {etat.decos.possedees.map((k) => {
+                const posee = etat.decos.placees.some((p) => p.cle === k);
+                return (
+                  <button key={k} type="button" data-tuto={`deco-${k}`} onClick={() => (posee ? setDecoChoisie(k) : placerDeco(k))} className={`relative flex w-16 shrink-0 flex-col items-center rounded-2xl border p-1 text-[10px] leading-tight ${decoChoisie === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`} title={cat.decos[k]?.nom}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={srcDeco(k)} alt="" className="h-10 w-10 object-contain" />
+                    <span className="line-clamp-1 text-ink-soft">{cat.decos[k]?.nom}</span>
+                    {posee && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#8ff0b5]" title="Posée" />}
+                  </button>
+                );
+              })}
+              {etat.themes.length > 1 && <span className="mx-1 w-px shrink-0 bg-white/15" />}
+              {etat.themes.length > 1 && etat.themes.map((k) => (
+                <button key={k} type="button" onClick={async () => { try { majEtat(await appel("theme", { cle: k })); } catch (e) { toast((e as Error).message, "erreur"); } }} className={`shrink-0 overflow-hidden rounded-xl border-2 ${etat.theme === k ? "border-[#ffe7a3]" : "border-transparent opacity-80 hover:opacity-100"}`} title={`Thème ${cat.themes[k]?.nom}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/peche/themes/${k}-mini.webp`} alt={cat.themes[k]?.nom} className="h-[3.4rem] w-20 object-cover" />
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </div>
-
-      {/* Toutes les créatures, pour les choisir facilement (surtout sur téléphone) */}
-      {!decorer && etat.creatures.length > 0 && (
-        <div className="mx-auto mt-3 flex max-w-5xl gap-2 overflow-x-auto pb-1" role="list" aria-label="Tes créatures" data-tuto="vignettes">
-          {etat.creatures.map((c) => {
-            const basse = Math.min(c.sat, c.joie, c.ecl) < 30;
-            return (
-              <button key={c.id} type="button" role="listitem" onClick={() => { setChoisie(c.id); signaler("choisie", { id: c.id }); }} className={`relative flex w-16 shrink-0 flex-col items-center rounded-2xl border p-1.5 ${choisie === c.id ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`} title={c.nom}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={srcCreature(c.e, c.s)} alt={c.nom} className="h-11 w-11 object-contain" />
-                <span className="text-[10px] text-ink-soft">Niv. {c.n}</span>
-                {basse && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[#ff7a9a] shadow-[0_0_6px_#ff7a9a]" title="A besoin de soins" />}
-              </button>
-            );
-          })}
+    );
+  } else if (creature) {
+    console_ = <FicheCreature c={creature} cat={cat} objets={etat.objets} poussiere={etat.poussiere} occupe={occupe} agir={agir} fermer={() => setChoisie(null)} />;
+  } else if (etat.creatures.length > 0) {
+    console_ = (
+      <div className="pe-verre flex w-full max-w-3xl items-center gap-1.5 rounded-[20px] p-1.5" data-tuto="vignettes">
+        <p className="hidden shrink-0 px-2 text-[11px] leading-tight text-ink-soft/80 sm:block">Touche une créature<br />pour un câlin ✦</p>
+        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+          {etat.creatures.map((c) => (
+            <button key={c.id} type="button" onClick={() => { setChoisie(c.id); signaler("choisie", { id: c.id }); }} className="relative flex w-14 shrink-0 flex-col items-center rounded-2xl border border-white/10 bg-white/5 p-1 hover:bg-white/10" title={c.nom}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={srcCreature(c.e, c.s)} alt={c.nom} className="h-9 w-9 object-contain" />
+              <span className="text-[10px] text-ink-soft">Niv. {c.n}</span>
+              {c.bon < 30 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#ff7a9a] shadow-[0_0_6px_#ff7a9a]" title="Triste : nourris-la" />}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {/* Fiche de la créature choisie */}
-      {!decorer && creature && (
-        <FicheCreature c={creature} cat={cat} objets={etat.objets} occupe={occupe} cd={cd} agir={agir} fermer={() => setChoisie(null)} />
-      )}
-      {!decorer && !creature && etat.creatures.length > 0 && (
-        <p className="mt-4 text-center text-sm text-ink-soft/80">Touche une créature pour t&apos;en occuper. Heureuses, elles produisent de la Poussière d&apos;étoile à récolter.</p>
-      )}
-
-      {/* Mode décoration */}
-      {decorer && (
-        <div className="mx-auto mt-4 max-w-5xl rounded-3xl border border-white/10 bg-card/70 p-4">
-          {decoChoisie && (
-            <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
-              <span className="text-sm text-ink">{cat.decos[decoChoisie]?.nom}</span>
-              <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) placerDeco(decoChoisie, { f: p.f ? 0 : 1 }); }} className="rounded-full bg-white/10 px-3 py-1 text-sm text-ink hover:bg-white/20">Retourner</button>
-              <button type="button" onClick={() => rangerDeco(decoChoisie)} className="rounded-full bg-white/10 px-3 py-1 text-sm text-ink hover:bg-white/20">Ranger</button>
-            </div>
-          )}
-          {etat.decos.possedees.length === 0 ? (
-            <p className="text-center text-sm text-ink-soft">
-              Tu n&apos;as pas encore de décoration.{" "}
-              <button type="button" onClick={() => aller("boutique")} className="font-semibold text-lilac underline">Va voir la boutique</button>
-            </p>
-          ) : (
-            <>
-              <p className="mb-3 text-center text-xs text-ink-soft/80">Touche une décoration pour la poser, puis fais-la glisser sur l&apos;îlot.</p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {etat.decos.possedees.map((k) => {
-                  const posee = etat.decos.placees.some((p) => p.cle === k);
-                  return (
-                    <button key={k} type="button" data-tuto={`deco-${k}`} onClick={() => (posee ? setDecoChoisie(k) : placerDeco(k))} className={`relative flex w-24 flex-col items-center rounded-2xl border p-2 text-[11px] leading-tight transition ${decoChoisie === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={srcDeco(k)} alt="" className="h-14 w-14 object-contain" />
-                      <span className="mt-1 text-ink-soft">{cat.decos[k]?.nom}</span>
-                      {posee && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-[#8ff0b5]" title="Posée" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-          {etat.themes.length > 1 && (
-            <div className="mt-4 border-t border-white/10 pt-4">
-              <p className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-ink-soft/70">Thème</p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {etat.themes.map((k) => (
-                  <button key={k} type="button" onClick={async () => { try { majEtat(await appel("theme", { cle: k })); } catch (e) { toast((e as Error).message, "erreur"); } }} className={`overflow-hidden rounded-xl border-2 ${etat.theme === k ? "border-[#ffe7a3]" : "border-transparent opacity-80 hover:opacity-100"}`} title={cat.themes[k]?.nom}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/peche/themes/${k}-mini.webp`} alt={cat.themes[k]?.nom} className="h-14 w-20 object-cover" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  return <DispositionScene scene={sceneNeb} console={console_} tuto="scene-neb" />;
 }
 
-function FicheCreature({ c, cat, objets, occupe, cd, agir, fermer }: { c: Creature; cat: Catalogue; objets: Record<string, number>; occupe: boolean; cd: (s: number) => number; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void }) {
-  const [relacher, setRelacher] = useState(false);
-  useEffect(() => setRelacher(false), [c.id]);
+function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void }) {
+  const [plus, setPlus] = useState(false);
+  useEffect(() => setPlus(false), [c.id]);
   const coul = COULEUR_RARETE[c.rarete];
-  const attente = (s: number) => (s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`);
-  const btn = "pe-soin flex flex-col items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-ink transition hover:bg-white/10 disabled:opacity-40";
+  const max = c.n >= cat.niveauMax;
+  const petit = "pe-bouton flex h-11 items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-ink hover:bg-white/10 disabled:opacity-40";
+  const humeur = c.bon >= 70 ? "Heureuse" : c.bon >= 50 ? "Contente" : c.bon >= 20 ? "Un peu triste" : "Triste";
   return (
-    <div data-tuto="fiche" className="pe-pop mx-auto mt-4 grid max-w-5xl gap-4 rounded-3xl border border-white/10 bg-card/80 p-4 sm:p-5 md:grid-cols-[auto_1fr]">
-      <div className="flex items-center gap-4 md:flex-col md:items-center">
-        <div className="relative h-24 w-24 shrink-0 md:h-28 md:w-28">
-          <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${coul}55, transparent 68%)` }} />
+    <div className="pe-verre pe-pop flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-[20px] p-2 pr-3 sm:flex-nowrap">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="relative h-12 w-12 shrink-0">
+          <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${coul}66, transparent 70%)` }} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={srcCreature(c.e, c.s)} alt={c.nom} className="relative h-full w-full object-contain" />
+          <img src={srcCreature(c.e, c.s)} alt="" className="relative h-full w-full object-contain" />
         </div>
-        <div className="md:text-center">
-          <p className="font-display text-xl font-bold text-ink">{c.nom}</p>
-          <p className="text-xs font-semibold" style={{ color: coul }}>{NOMS_RARETE[c.rarete]} · {STADES[c.s - 1]}</p>
-          <p className="mt-1 text-xs text-ink-soft">Niveau {c.n} / {cat.niveauMax}</p>
-          {c.xpMax > 0 && <Barre v={c.xp} max={c.xpMax} couleur="#c79bff" fine />}
-          <p className="mt-1 text-[11px] text-ink-soft/70">≈ {c.prod} Poussière / heure si heureuse</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold text-ink">{c.nom} <span className="font-semibold text-[#ffe7a3]">· Niv. {c.n}</span></p>
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span className="text-xs" aria-hidden>💗</span>
+            <div className="h-1.5 max-w-[9rem] flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></div>
+            <span className="text-[10px] text-ink-soft">{humeur}</span>
+          </div>
+          <p className="mt-0.5 text-[10px] text-ink-soft/80"><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{c.parCalin} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
         </div>
       </div>
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="grid flex-1 gap-2 sm:grid-cols-3">
-            <Jauge nom="Satiété" v={c.sat} couleur="#ffb27a" icone={ICONE_OBJET.biscuit} />
-            <Jauge nom="Joie" v={c.joie} couleur="#ff8fd0" icone="/peche/objets/jouet-comete.webp" />
-            <Jauge nom="Éclat" v={c.ecl} couleur="#9fd8ff" icone="/peche/objets/brosse.webp" />
-          </div>
-          <button type="button" onClick={fermer} className="rounded-full px-2 text-lg text-ink-soft hover:text-ink" aria-label="Fermer">×</button>
-        </div>
-        <div className="flex flex-wrap gap-2" data-tuto="soins">
-          <button type="button" className={btn} disabled={occupe || cd(c.cd.caresser) > 0} onClick={() => agir("caresser")}>
-            <span className="text-xl" aria-hidden>💜</span>{cd(c.cd.caresser) > 0 ? attente(cd(c.cd.caresser)) : "Caresser"}
-          </button>
-          <button type="button" className={btn} disabled={occupe || !(objets.biscuit > 0) || c.sat >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })}>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button type="button" data-tuto="nourrir" className={petit} disabled={occupe || !(objets.biscuit > 0) || c.bon >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Nourrir : +35 de bonheur">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ICONE_OBJET.biscuit} alt="Biscuit" className="h-7 w-7 object-contain" />×{objets.biscuit || 0}
+        </button>
+        {objets.festin > 0 && (
+          <button type="button" className={petit} disabled={occupe} onClick={() => agir("nourrir", { objet: "festin" })} title="Festin : bonheur au maximum et 20 câlins">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ICONE_OBJET.biscuit} alt="" className="h-7 w-7 object-contain" />Biscuit × {objets.biscuit || 0}
+            <img src={ICONE_OBJET.festin} alt="Festin" className="h-7 w-7 object-contain" />×{objets.festin}
           </button>
-          <button type="button" className={btn} disabled={occupe || !(objets.festin > 0)} onClick={() => agir("nourrir", { objet: "festin" })}>
+        )}
+        {objets.elixir > 0 && !max && (
+          <button type="button" className={petit} disabled={occupe} onClick={() => agir("elixir")} title="Élixir : un niveau gratuit">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ICONE_OBJET.festin} alt="" className="h-7 w-7 object-contain" />Festin × {objets.festin || 0}
+            <img src={ICONE_OBJET.elixir} alt="Élixir" className="h-7 w-7 object-contain" />×{objets.elixir}
           </button>
-          <button type="button" className={btn} disabled={occupe || cd(c.cd.jouer) > 0} onClick={() => agir("jouer")}>
+        )}
+        <button type="button" data-tuto="ameliorer" disabled={occupe || max || poussiere < c.cout} onClick={() => agir("ameliorer")} className="pe-bouton pe-or flex h-11 flex-col items-center justify-center rounded-2xl px-3 leading-tight disabled:opacity-50" title="Améliorer : +1 niveau, plus de Poussière par câlin">
+          <span className="text-[11px] font-bold">{max ? "Niveau max" : "Améliorer"}</span>
+          {!max && <span className="flex items-center gap-0.5 text-xs font-bold">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/peche/objets/jouet-comete.webp" alt="" className="h-7 w-7 object-contain" />{cd(c.cd.jouer) > 0 ? attente(cd(c.cd.jouer)) : "Jouer"}
-          </button>
-          <button type="button" className={btn} disabled={occupe || cd(c.cd.brosser) > 0} onClick={() => agir("brosser")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/peche/objets/brosse.webp" alt="" className="h-7 w-7 object-contain" />{cd(c.cd.brosser) > 0 ? attente(cd(c.cd.brosser)) : "Brosser"}
-          </button>
-          <button type="button" data-tuto="elixir" className={btn} disabled={occupe || !(objets.elixir > 0) || c.n >= cat.niveauMax} onClick={() => agir("elixir")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ICONE_OBJET.elixir} alt="" className="h-7 w-7 object-contain" />Élixir × {objets.elixir || 0}
-          </button>
-          <span className="flex-1" />
-          {relacher ? (
-            <span className="flex items-center gap-2 text-xs text-ink-soft">
-              La relâcher ?
-              <button type="button" className="rounded-full bg-[#ff9fb5]/20 px-3 py-1.5 text-[#ffc2d0] hover:bg-[#ff9fb5]/30" onClick={() => agir("relacher")}>Oui</button>
-              <button type="button" className="rounded-full bg-white/10 px-3 py-1.5 hover:bg-white/20" onClick={() => setRelacher(false)}>Non</button>
-            </span>
-          ) : (
-            <button type="button" className="self-end text-xs text-ink-soft/60 underline hover:text-ink-soft" onClick={() => setRelacher(true)}>Relâcher</button>
+            <img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{c.cout}
+          </span>}
+        </button>
+        <div className="relative">
+          <button type="button" onClick={() => setPlus((p) => !p)} className="flex h-11 w-8 items-center justify-center rounded-xl text-ink-soft hover:bg-white/10" aria-label="Plus d'options">⋯</button>
+          {plus && (
+            <div className="pe-pop absolute bottom-12 right-0 z-10 w-48 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 text-xs shadow-2xl">
+              <button type="button" className="pe-menu" onClick={fermer}>Fermer la fiche</button>
+              <button type="button" className="pe-menu text-[#ffc2d0]" onClick={() => { setPlus(false); agir("relacher"); }}>La relâcher dans la mer</button>
+            </div>
           )}
         </div>
       </div>
@@ -537,18 +522,6 @@ function FicheCreature({ c, cat, objets, occupe, cd, agir, fermer }: { c: Creatu
   );
 }
 
-function Jauge({ nom, v, couleur, icone }: { nom: string; v: number; couleur: string; icone: string }) {
-  return (
-    <div className="flex items-center gap-2">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={icone} alt="" className="h-7 w-7 object-contain" />
-      <div className="flex-1">
-        <div className="flex justify-between text-[11px] text-ink-soft"><span>{nom}</span><span>{v}</span></div>
-        <Barre v={v} max={100} couleur={couleur} />
-      </div>
-    </div>
-  );
-}
 export function Barre({ v, max, couleur, fine }: { v: number; max: number; couleur: string; fine?: boolean }) {
   return (
     <div className={`${fine ? "h-1.5" : "h-2.5"} w-full overflow-hidden rounded-full bg-white/10`}>

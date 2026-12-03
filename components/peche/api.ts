@@ -5,8 +5,7 @@ const BOT = process.env.NEXT_PUBLIC_CYCYBOT_URL || "https://bot.cycylive.fr";
 
 export type Rarete = "commune" | "rare" | "epique" | "legendaire";
 export type Creature = {
-  id: number; e: string; s: number; nom: string; rarete: Rarete; n: number; xp: number; xpMax: number;
-  sat: number; joie: number; ecl: number; res: number; prod: number; cd: { caresser: number; jouer: number; brosser: number };
+  id: number; e: string; s: number; nom: string; rarete: Rarete; n: number; bon: number; res: number; prod: number; parCalin: number; cout: number;
 };
 export type Placement = { cle: string; x: number; y: number; f: number };
 export type Mission = { cle: string; texte: string; but: number; gain: number; icone: string; n: number; faite: boolean };
@@ -21,11 +20,11 @@ export type Catalogue = {
   decos: Record<string, { nom: string; prix: number; bonus?: string }>;
   themes: Record<string, { nom: string; prix: number; saison?: string; edition?: string }>;
   cadeau: { label: string };
-  maxCreatures: number; lancersJour: number; niveauMax: number;
+  maxCreatures: number; lancersJour: number; niveauMax: number; calins: { max: number; recharge: number };
 };
 export type Etat = {
   poussiere: number; objets: Record<string, number>; cannes: string[]; canne: string;
-  creatures: Creature[]; maxCreatures: number; decos: { possedees: string[]; placees: Placement[] };
+  creatures: Creature[]; maxCreatures: number; calins: { n: number; max: number; recharge: number; prochain: number }; decos: { possedees: string[]; placees: Placement[] };
   themes: string[]; theme: string; vus: Record<string, number>;
   lancers: { faits: number; max: number }; missions: Mission[]; discord: { pris: boolean; label: string };
   prise: Prise | null; stats: { prises: number; fusions: number }; nouveau: boolean;

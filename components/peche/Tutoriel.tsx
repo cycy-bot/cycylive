@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { appel, type Etat } from "./api";
 
-type Ctx = { etat: Etat; onglet: string };
+type Ctx = { etat: Etat; vue: string };
 type Etape = {
   id: string;
   texte: string | ((c: Ctx) => string);
@@ -22,50 +22,54 @@ type Etape = {
   suivant?: string; // bouton pour continuer (étape d'explication)
   don?: string; // cadeau donné par CycyBot en arrivant sur l'étape
   evenement?: string;
+  enHaut?: boolean; // bulle en haut du cadre (quand l'élément à toucher est toute la scène)
   quand?: (c: Ctx) => boolean;
   sauter?: (c: Ctx) => boolean;
 };
 
 const ETAPES: Etape[] = [
-  { id: "peche-lancer", onglet: "peche", cible: ["lancer"], texte: "Bienvenue à bord ! Je suis Scintilla, je vais te montrer comment tout fonctionne. Pour commencer, touche « Lancer la ligne »." },
-  { id: "peche-ferrer", onglet: "peche", cible: ["ferrer"], quand: (c) => c.etat.stats.prises >= 1, texte: "Une silhouette rôde sous les nuages… Quand ça mord, appuie sur « Ferrer ! » au moment où le curseur passe dans la zone dorée. Au centre, c'est un ferrage parfait !" },
-  { id: "peche-carte", onglet: "peche", cible: ["voir-nebularium"], quand: (c) => c.onglet === "nebularium", texte: "Bravo, ton tout premier Cométin ! Chaque nouvelle espèce rejoint ta collection. Allons l'installer dans le Nébularium." },
-  { id: "neb-choisir", onglet: "nebularium", cible: ["vignettes"], evenement: "choisie", texte: "Voici le Nébularium, la bulle où vivent tes créatures. Touche ton Cométin, dans la bulle ou juste ici, pour t'en occuper." },
-  { id: "neb-soins", onglet: "nebularium", cible: ["soins", "vignettes"], evenement: "soins-faits", texte: "Chaque créature a 3 jauges : Satiété, Joie et Éclat. Donne-lui un biscuit, joue avec elle et brosse-la : elle gagne de l'XP et monte de niveau." },
-  { id: "neb-elixir", onglet: "nebularium", cible: ["elixir", "vignettes"], evenement: "elixir", sauter: (c) => !(c.etat.objets.elixir > 0), texte: "Je t'ai glissé un Élixir de nébuleuse dans ton sac : il donne beaucoup d'XP d'un coup. Essaie-le !" },
-  { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Tu vois l'étoile dorée au-dessus d'elle ? Les créatures heureuses produisent de la Poussière d'étoile, la monnaie du jeu. Récolte-la !" },
-  { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", suivant: "Merci Scintilla !", texte: "Tiens, un cadeau : deux autres Cométins ! Tu en as maintenant trois identiques… Et trois créatures identiques peuvent fusionner pour évoluer." },
-  { id: "boutique-aller", cible: ["onglet-boutique"], quand: (c) => c.onglet === "boutique", texte: "Pour fusionner, il faut l'Autel de fusion. Direction la boutique !" },
-  { id: "boutique-autel", onglet: "boutique", cible: ["autel"], quand: (c) => c.etat.autel, texte: "Achète l'Autel de fusion avec ta Poussière d'étoile. Ici, tu trouveras aussi de la nourriture, des appâts, des cannes, des décorations et des thèmes." },
-  { id: "fusion-aller", cible: ["onglet-fusion"], quand: (c) => c.onglet === "fusion", texte: "L'autel est à toi ! Allons l'essayer." },
+  { id: "peche-lancer", onglet: "peche", cible: ["mer"], texte: "Bienvenue à bord ! Je suis Scintilla, ta guide. Touche la mer pour lancer ta ligne." },
+  { id: "peche-ferrer", onglet: "peche", cible: ["scene-peche"], enHaut: true, quand: (c) => c.etat.stats.prises >= 1, texte: "Une silhouette approche… Quand ça mord, touche l'écran au moment où le curseur passe dans la zone dorée !" },
+  { id: "peche-carte", onglet: "peche", cible: ["voir-nebularium", "dock-nebularium"], quand: (c) => c.vue === "nebularium", texte: "Ton premier Cométin ! Allons l'installer dans ton Nébularium, ta maison sous la bulle." },
+  { id: "neb-calins", onglet: "nebularium", cible: ["scene-neb"], enHaut: true, texte: "Touche ton Cométin pour lui faire des câlins : chaque câlin te rapporte de la Poussière d'étoile ✦ Fais-lui-en 5 !" },
+  { id: "neb-calins-info", onglet: "nebularium", cible: ["hud-calins"], suivant: "Compris !", texte: "Tes câlins sont ici. Ils se rechargent tout seuls avec le temps, alors reviens souvent !" },
+  { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], evenement: "nourri", texte: "Une créature heureuse rapporte plus. Donne-lui un biscuit pour remplir son bonheur 💗" },
+  { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], evenement: "ameliore", texte: "Avec ta Poussière, améliore-la : elle monte de niveau et chaque câlin rapporte davantage." },
+  { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Même quand tu n'es pas là, tes créatures heureuses produisent de la Poussière. Récolte-la !" },
+  { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", suivant: "Merci Scintilla !", texte: "Tiens, un cadeau : deux autres Cométins ! Avec trois créatures identiques, tu peux les fusionner pour qu'elles évoluent." },
+  { id: "boutique-aller", cible: ["dock-boutique"], quand: (c) => c.vue === "boutique", texte: "Pour fusionner, il faut l'Autel de fusion. Direction la boutique !" },
+  { id: "boutique-autel", onglet: "boutique", cible: ["autel"], quand: (c) => c.etat.autel, texte: "Achète l'Autel de fusion. Ici, tu trouveras aussi de la nourriture, des appâts, des cannes, des décorations et des thèmes." },
+  { id: "fusion-aller", cible: ["dock-fusion"], quand: (c) => c.vue === "fusion", texte: "L'autel est à toi ! Allons l'essayer." },
   { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], evenement: "fusion", texte: "Choisis tes trois Cométins, puis touche « Fusionner »." },
-  { id: "fusion-fin", onglet: "fusion", cible: ["fusion-continuer"], evenement: "fusion-fin", texte: "Magnifique ! Ton Cométin a évolué en Comète. Plus une créature évolue, plus elle est belle… et plus elle produit de Poussière !" },
-  { id: "deco-don", don: "cristaux", cible: ["onglet-nebularium"], quand: (c) => c.onglet === "nebularium", texte: "Dernière chose : je t'offre des Cristaux pour décorer ton Nébularium. Retournons-y !" },
+  { id: "fusion-fin", onglet: "fusion", cible: ["fusion-voir", "fusion-continuer"], evenement: "fusion-fin", texte: "Magnifique, une Comète ! Plus une créature évolue, plus elle est belle… et plus ses câlins rapportent." },
+  { id: "deco-don", don: "cristaux", cible: ["dock-nebularium"], quand: (c) => c.vue === "nebularium", texte: "Je t'offre des Cristaux pour décorer ton Nébularium. On y retourne ?" },
   { id: "deco-mode", onglet: "nebularium", cible: ["decorer"], evenement: "decorer", texte: "Touche « Décorer »." },
-  { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], evenement: "deco", texte: "Touche les Cristaux pour les poser, puis fais-les glisser où tu veux sur l'îlot. Certaines décorations donnent même des bonus !" },
-  { id: "deco-fin", onglet: "nebularium", cible: ["decorer"], evenement: "decorer-fin", texte: "Joli ! Tu peux encore les déplacer. Touche « Terminer » quand c'est parfait." },
-  { id: "collection", cible: ["onglet-collection"], quand: (c) => c.onglet === "collection", texte: "Ta Collection garde toutes tes découvertes. Jetons-y un œil !" },
-  { id: "collection-info", onglet: "collection", suivant: "Compris", texte: "12 espèces, 3 évolutions chacune : communes, rares, épiques et légendaires. Celles que tu n'as pas encore trouvées restent dans l'ombre…" },
-  { id: "missions", cible: ["onglet-missions"], quand: (c) => c.onglet === "missions", texte: "Et voici les missions du jour." },
-  { id: "missions-info", onglet: "missions", suivant: "Super !", texte: "Chaque jour, de nouvelles missions te rapportent de la Poussière. Termine-les toutes et tu reçois un cadeau directement sur ton compte Discord !" },
-  { id: "fin", don: "fin", suivant: "À moi de jouer !", texte: "Tu sais tout ! Voici 100 Poussière d'étoile pour bien commencer. Tu as 3 lancers par jour : bonne pêche, gardien·ne du Nébularium ✨" },
+  { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], evenement: "deco", texte: "Touche les Cristaux pour les poser, puis fais-les glisser sur l'îlot. Certaines décorations donnent même des bonus !" },
+  { id: "deco-fin", onglet: "nebularium", cible: ["decorer"], evenement: "decorer-fin", texte: "Joli ! Touche « Terminer » quand c'est parfait." },
+  { id: "collection", cible: ["dock-collection"], quand: (c) => c.vue === "collection", texte: "Ta Collection garde toutes tes découvertes. Jetons-y un œil !" },
+  { id: "collection-info", onglet: "collection", suivant: "Compris", texte: "12 espèces, 3 évolutions chacune, des communes aux légendaires. Celles que tu n'as pas encore trouvées restent dans l'ombre…" },
+  { id: "missions", cible: ["hud-missions"], quand: (c) => c.vue === "missions", texte: "Et voici tes missions du jour." },
+  { id: "missions-info", onglet: "missions", suivant: "Super !", texte: "Chaque jour, de nouvelles missions te rapportent de la Poussière. Termine-les toutes : un cadeau t'attend sur ton compte Discord !" },
+  { id: "fin", don: "fin", suivant: "À moi de jouer !", texte: "Tu sais tout ! Voici 100 Poussière d'étoile pour bien commencer. Bonne pêche, gardien·ne du Nébularium ✨" },
 ];
 
 // Reprise après un rechargement : certaines étapes n'ont de sens qu'au moment où elles arrivent
 function reprise(id: string, etat: Etat): string {
   if (id === "intro" || id === "") return "intro";
   if (id === "peche-ferrer" || id === "peche-carte") return etat.stats.prises >= 1 ? "neb-choisir" : "peche-lancer";
+  if (id === "neb-calins-info") return "neb-nourrir";
   if (id === "fusion-faire" || id === "fusion-fin") return etat.stats.fusions >= 1 ? "deco-don" : etat.autel ? "fusion-aller" : "boutique-aller";
   return ETAPES.some((e) => e.id === id) ? id : "peche-lancer";
 }
 
-export default function Tutoriel({ etat, majEtat, onglet, aller, onFin }: { etat: Etat; majEtat: (e: Etat) => void; onglet: string; aller: (o: string) => void; onFin: () => void }) {
+export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: Etat; majEtat: (e: Etat) => void; vue: string; aller: (o: string) => void; onFin: () => void }) {
   const [id, setId] = useState(() => reprise(etat.tuto.etape, etat));
   const [cinema, setCinema] = useState(id === "intro");
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const soins = useRef(new Set<string>());
-  const ctx = useRef<Ctx>({ etat, onglet });
-  ctx.current = { etat, onglet };
+  const calins = useRef(0);
+  const hauteurBulle = useRef(0);
+  const ctx = useRef<Ctx>({ etat, vue });
+  ctx.current = { etat, vue };
   const i = ETAPES.findIndex((e) => e.id === id);
   const etape = i >= 0 ? ETAPES[i] : null;
 
@@ -91,7 +95,7 @@ export default function Tutoriel({ etat, majEtat, onglet, aller, onFin }: { etat
 
   // Au démarrage (ou à la reprise) : le bon onglet, et l'étape enregistrée
   useEffect(() => {
-    if (etape?.onglet && etape.onglet !== onglet) aller(etape.onglet);
+    if (etape?.onglet && etape.onglet !== vue) aller(etape.onglet);
     if (etape && etat.tuto.etape !== etape.id) enregistrer(etape);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -99,8 +103,8 @@ export default function Tutoriel({ etat, majEtat, onglet, aller, onFin }: { etat
   // Conditions remplies (prise faite, onglet ouvert, autel acheté…)
   useEffect(() => {
     if (cinema || !etape?.quand) return;
-    if (etape.quand({ etat, onglet })) avancer();
-  }, [etat, onglet, etape, cinema, avancer]);
+    if (etape.quand({ etat, vue })) avancer();
+  }, [etat, vue, etape, cinema, avancer]);
 
   // Raté pendant le tutoriel : on revient à « lancer la ligne »
   useEffect(() => {
@@ -113,10 +117,14 @@ export default function Tutoriel({ etat, majEtat, onglet, aller, onFin }: { etat
         if (id === "peche-ferrer" && d.phase === "carte" && ctx.current.etat.stats.prises < 1) setId("peche-lancer");
         return;
       }
+      if (d.type === "calin") {
+        calins.current++;
+        if (id === "neb-calins" && calins.current >= 5) avancer();
+        return;
+      }
       if (d.type === "soin") {
-        if (d.action) soins.current.add(d.action);
-        if (id === "neb-soins" && ["nourrir", "jouer", "brosser"].every((a) => soins.current.has(a))) avancer();
-        if (id === "neb-elixir" && d.action === "elixir") avancer();
+        if (id === "neb-nourrir" && d.action === "nourrir") avancer();
+        if (id === "neb-ameliorer" && (d.action === "ameliorer" || d.action === "elixir")) avancer();
         return;
       }
       if (e.evenement && e.evenement === d.type) avancer();
@@ -160,16 +168,27 @@ export default function Tutoriel({ etat, majEtat, onglet, aller, onFin }: { etat
   if (cinema) return <Cinematique fin={() => { setCinema(false); aller("peche"); aller_a("peche-lancer"); }} />;
   if (!etape || etat.tuto.fini && id !== "fin") return null;
 
-  const texte = typeof etape.texte === "function" ? etape.texte({ etat, onglet }) : etape.texte;
+  const texte = typeof etape.texte === "function" ? etape.texte({ etat, vue }) : etape.texte;
   const explication = !!etape.suivant;
   const m = 8;
-  const trou = rect && !explication ? { x: rect.x - m, y: rect.y - m, w: rect.width + m * 2, h: rect.height + m * 2 } : null;
-  const enBas = !trou || trou.y + trou.h / 2 < window.innerHeight * 0.55;
+  const trou = rect ? { x: rect.x - m, y: rect.y - m, w: rect.width + m * 2, h: rect.height + m * 2 } : null;
+  // La bulle de Scintilla se place dans le cadre du jeu, là où il reste de la place :
+  // sous l'élément à toucher, sinon au-dessus, sinon en haut du cadre (elle ne le cache jamais).
+  const cadre = typeof document !== "undefined" ? document.querySelector(".pe-cadre")?.getBoundingClientRect() : null;
+  const hB = hauteurBulle.current || 130;
+  const limHaut = cadre ? cadre.top + 58 : 8;
+  const limBas = cadre ? cadre.bottom - 84 : window.innerHeight - 8;
+  let place: React.CSSProperties;
+  if (trou && trou.y + trou.h + 10 + hB <= limBas) place = { top: trou.y + trou.h + 10 };
+  else if (trou && trou.y - 10 - hB >= limHaut) place = { top: trou.y - 10 - hB };
+  else if (trou && trou.y + trou.h / 2 < (limHaut + limBas) / 2 && !etape.enHaut) place = { top: limBas - hB };
+  else place = { top: limHaut };
   const bloque = "pointer-events-auto absolute bg-transparent";
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[90]" aria-live="polite">
       {/* voile et zone mise en lumière */}
+      {trou && explication && <div className="pointer-events-auto absolute inset-0" />}
       {trou ? (
         <>
           <div className="pe-trou absolute rounded-2xl transition-all duration-300" style={{ left: trou.x, top: trou.y, width: trou.w, height: trou.h }} />
@@ -183,22 +202,26 @@ export default function Tutoriel({ etat, majEtat, onglet, aller, onFin }: { etat
       ) : null}
 
       {/* Scintilla */}
-      <div className={`pe-guide pointer-events-auto absolute left-1/2 w-[min(94vw,30rem)] -translate-x-1/2 ${enBas ? "bottom-3 sm:bottom-5" : "top-3 sm:top-5"}`} key={etape.id}>
-        <div className="relative flex gap-3 rounded-3xl border border-[#ffe7a3]/30 bg-gradient-to-b from-[#2a1659]/95 to-[#160c33]/95 p-4 pl-3 shadow-2xl backdrop-blur" style={{ boxShadow: "0 10px 50px rgba(0,0,0,.5), 0 0 40px rgba(255,211,107,.15)" }}>
+      <div ref={(el) => { if (el) hauteurBulle.current = el.offsetHeight; }} className="pe-guide pointer-events-auto absolute left-1/2 w-[min(94vw,27rem)] -translate-x-1/2 transition-[top] duration-300" style={place} key={etape.id}>
+        <div className="relative rounded-[22px] border border-[#ffe7a3]/35 bg-gradient-to-br from-[#33196b]/95 via-[#22114a]/95 to-[#170c35]/95 p-3 pl-[4.6rem] shadow-2xl backdrop-blur" style={{ boxShadow: "0 12px 40px rgba(0,0,0,.55), 0 0 30px rgba(255,211,107,.12)" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/peche/creatures/scintil-2.webp" alt="" className="pe-flotte h-16 w-16 shrink-0 object-contain drop-shadow-[0_0_14px_rgba(255,220,120,.6)]" />
-          <div className="flex-1">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#ffe7a3]">Scintilla</p>
-            <p className="mt-1 text-sm leading-relaxed text-ink">{texte}</p>
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <button type="button" onClick={passer} className="text-[11px] text-ink-soft/60 underline hover:text-ink-soft">Passer le tutoriel</button>
-              <span className="text-[11px] text-ink-soft/50">{i + 1} / {ETAPES.length}</span>
-              {etape.suivant && (
-                <button type="button" onClick={() => { if (etape.id === "fin") setId("termine"); else avancer(); }} className="pe-bouton rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-4 py-1.5 text-sm font-bold text-[#3b1a6e]">
-                  {etape.suivant}
-                </button>
-              )}
+          <img src="/peche/creatures/scintil-2.webp" alt="" className="pe-flotte absolute -left-2 -top-5 h-[4.6rem] w-[4.6rem] object-contain drop-shadow-[0_0_16px_rgba(255,220,120,.7)]" />
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#ffe7a3]">Scintilla</p>
+            <div className="ml-auto flex gap-[3px]" aria-label={`Étape ${i + 1} sur ${ETAPES.length}`}>
+              {ETAPES.map((_, k) => <span key={k} className={`h-1 rounded-full ${k < i ? "w-1.5 bg-[#ffe7a3]/70" : k === i ? "w-3 bg-[#ffe7a3]" : "w-1.5 bg-white/15"}`} />)}
             </div>
+          </div>
+          <p className="mt-1 text-[13px] leading-snug text-ink sm:text-sm">{texte}</p>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <button type="button" onClick={passer} className="text-[11px] text-ink-soft/55 underline hover:text-ink-soft">Passer le tutoriel</button>
+            {etape.suivant ? (
+              <button type="button" onClick={() => { if (etape.id === "fin") setId("termine"); else avancer(); }} className="pe-bouton pe-or rounded-full px-4 py-1.5 text-sm font-bold">
+                {etape.suivant}
+              </button>
+            ) : (
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-[#ffe7a3]/80"><span className="pe-clignote">●</span> À toi !</span>
+            )}
           </div>
         </div>
       </div>
@@ -206,6 +229,8 @@ export default function Tutoriel({ etat, majEtat, onglet, aller, onFin }: { etat
         .pe-trou{box-shadow:0 0 0 200vmax rgba(8,4,20,.6),0 0 0 3px #ffe7a3,0 0 30px 6px rgba(255,211,107,.55);animation:pe-trou 1.6s ease-in-out infinite}
         @keyframes pe-trou{0%,100%{box-shadow:0 0 0 200vmax rgba(8,4,20,.6),0 0 0 3px #ffe7a3,0 0 24px 4px rgba(255,211,107,.45)}50%{box-shadow:0 0 0 200vmax rgba(8,4,20,.6),0 0 0 4px #fff3c4,0 0 40px 10px rgba(255,211,107,.7)}}
         .pe-guide{animation:pe-guide .45s cubic-bezier(.3,1.4,.5,1) both}
+        .pe-clignote{animation:pe-clignote 1.2s ease-in-out infinite}
+        @keyframes pe-clignote{50%{opacity:.25}}
         @keyframes pe-guide{from{opacity:0;transform:translate(-50%,16px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
       `}</style>
     </div>

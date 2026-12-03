@@ -53,9 +53,9 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
   if (anim) {
     const a = anim.apres;
     return (
-      <div className="relative mx-auto flex aspect-[3/2] w-full max-w-4xl items-center justify-center overflow-hidden rounded-[28px] border border-white/10 bg-[radial-gradient(ellipse_at_center,#3a1d78,#120a28_70%)] shadow-glow">
+      <div className="relative mx-auto flex h-[min(27rem,68vh)] w-full max-w-4xl items-center justify-center overflow-hidden rounded-[28px] sm:aspect-[3/2] sm:h-auto border border-white/10 bg-[radial-gradient(ellipse_at_center,#3a1d78,#120a28_70%)] shadow-glow">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/peche/decos/autel-fusion.webp" alt="" className={`pe-autel absolute bottom-[3%] left-1/2 w-[32%] -translate-x-1/2 ${anim.etape === "tourbillon" ? "pe-autel-on" : ""} ${anim.etape === "fin" ? "opacity-25" : ""}`} />
+        <img src="/peche/decos/autel-fusion.webp" alt="" className={`pe-autel absolute bottom-[3%] left-1/2 w-[55%] -translate-x-1/2 sm:w-[32%] ${anim.etape === "tourbillon" ? "pe-autel-on" : ""} ${anim.etape === "fin" ? "opacity-25" : ""}`} />
         {anim.etape === "tourbillon" && anim.avant.map((c, i) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={c.id} src={srcCreature(c.e, c.s)} alt="" className="pe-aspire absolute left-1/2 top-[64%] w-[16%]" style={{ ["--a" as string]: `${i * 120}deg` }} />
@@ -69,10 +69,10 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
           </>
         )}
         {anim.etape === "fin" && a && (
-          <div className="pe-pop relative z-10 flex flex-col items-center text-center">
+          <div className="pe-pop relative z-10 flex flex-col items-center pt-24 text-center sm:pt-16">
             <span className="pe-rayons absolute left-1/2 top-[28%] aspect-square w-[150%]" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={srcCreature(a.e, a.s)} alt={a.nom} className="pe-flotte relative h-48 w-48 object-contain sm:h-60 sm:w-60" />
+            <img src={srcCreature(a.e, a.s)} alt={a.nom} className="pe-flotte relative h-36 w-36 object-contain sm:h-48 sm:w-48" />
             {a.nouvelleEtape && <p className="relative mt-1 rounded-full bg-[#ffd36b] px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-[#3b1a6e]">Nouvelle évolution découverte !</p>}
             <p className="relative mt-2 text-sm text-ink-soft">Évolution réussie</p>
             <h3 className="relative font-display text-3xl font-bold text-ink">{a.nom}</h3>

@@ -3,12 +3,14 @@
 // ============================================================
 // LA PÊCHE AUX ÉTOILES — le jeu (cycylive.fr/jeux/peche)
 // ============================================================
-// Pêche, Nébularium, Fusion, Boutique, Missions, Collection.
-// La partie est gardée par CycyBot sur le compte Discord du joueur :
-// on la retrouve sur n'importe quel appareil.
+// Un cadre de jeu qui tient toujours à l'écran (comme un jeu mobile) :
+//  • en haut, la barre du joueur : Poussière d'étoile, câlins, missions, menu ;
+//  • au centre, la scène (pêche ou Nébularium) ou un panneau (boutique…) ;
+//  • en bas, le dock : Collection, Pêche, Nébularium (la maison), Fusion, Boutique.
+// La partie est gardée par CycyBot sur le compte Discord du joueur.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BandeauDiscord, BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
+import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
 import { appel, ConnexionRequise, POUSSIERE, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
@@ -17,38 +19,57 @@ import { Boutique, Collection, Missions } from "./Onglets";
 import { precharger } from "./moteur";
 import Tutoriel, { Cinematique } from "./Tutoriel";
 
-const ONGLETS = [
+type Vue = "peche" | "nebularium" | "fusion" | "boutique" | "missions" | "collection";
+const DOCK: { cle: Vue; nom: string }[] = [
+  { cle: "collection", nom: "Collection" },
   { cle: "peche", nom: "Pêche" },
   { cle: "nebularium", nom: "Nébularium" },
   { cle: "fusion", nom: "Fusion" },
   { cle: "boutique", nom: "Boutique" },
-  { cle: "missions", nom: "Missions" },
-  { cle: "collection", nom: "Collection" },
-] as const;
-type Onglet = (typeof ONGLETS)[number]["cle"];
+];
+const PANNEAUX: Partial<Record<Vue, string>> = { fusion: "Autel de fusion", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
 type Toast = { id: number; texte: string; type: "erreur" | "ok" };
+
+export type Jeu = {
+  etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void;
+  /** Un câlin sur une créature : renvoie la Poussière gagnée (0 si plus de câlins). */
+  taper: (id: number) => number;
+  calins: number;
+};
 
 export default function PecheEtoiles() {
   const compte = useCompteDiscord();
   const [etat, setEtat] = useState<Etat | null>(null);
   const [cat, setCat] = useState<Catalogue | null>(null);
-  const [onglet, setOnglet] = useState<Onglet>("peche");
+  const [vue, setVue] = useState<Vue>("nebularium");
+  const [scene, setScene] = useState<"peche" | "nebularium">("nebularium");
   const [erreur, setErreur] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [tuto, setTuto] = useState<{ actif: boolean; n: number }>({ actif: false, n: 0 });
   const [intro, setIntro] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [recu, setRecu] = useState(0);
+  const [, tic] = useState(0);
+  const cadre = useRef<HTMLDivElement>(null);
   const n = useRef(0);
+
+  // câlins tapés pas encore confirmés par CycyBot (envoyés par paquets)
+  const attente = useRef<Record<number, number>>({});
+  const [enCours, setEnCours] = useState({ calins: 0, gain: 0 });
+  const envoi = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const plusDeCalins = useRef(0);
 
   const toast = useCallback((texte: string, type: "erreur" | "ok" = "ok") => {
     const id = ++n.current;
-    setToasts((t) => [...t.slice(-3), { id, texte, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), type === "erreur" ? 4500 : 3800);
+    setToasts((t) => [...t.slice(-2), { id, texte, type }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), type === "erreur" ? 4200 : 3400);
   }, []);
 
   const majEtat = useCallback((e: Etat) => {
     if (e.catalogue) setCat(e.catalogue);
     setEtat(e);
-    for (const m of e.missionsFinies || []) toast(`Mission accomplie : ${m.texte} (+${m.gain} Poussière)`, "ok");
+    setRecu(Date.now());
+    for (const m of e.missionsFinies || []) toast(`Mission accomplie : ${m.texte} · +${m.gain} ✦`, "ok");
   }, [toast]);
 
   const charger = useCallback(async () => {
@@ -57,8 +78,7 @@ export default function PecheEtoiles() {
       const e = await appel("etat");
       majEtat(e);
       if (!e.tuto.fini) setTuto((t) => ({ actif: true, n: t.n + 1 }));
-      else if (e.nouveau) setOnglet("peche");
-      else if (!e.prise) setOnglet("nebularium");
+      else if (e.prise || e.nouveau) { setVue("peche"); setScene("peche"); }
     } catch (e) {
       if (e instanceof ConnexionRequise) compte.oublier();
       else setErreur((e as Error).message);
@@ -72,128 +92,224 @@ export default function PecheEtoiles() {
 
   useEffect(() => {
     precharger(["/peche/fonds/peche.webp", "/peche/scene/barque.webp", "/peche/fonds/reflet.webp", "/peche/themes/nebuleuse.webp"]);
+    const i = setInterval(() => tic((x) => x + 1), 1000);
+    return () => clearInterval(i);
   }, []);
+
+  // Le cadre du jeu se cale sous le menu du site, à la taille de l'écran
+  const pretAffiche = !!etat;
+  useEffect(() => {
+    if (!pretAffiche || !cadre.current) return;
+    const r = cadre.current.getBoundingClientRect();
+    if (Math.abs(r.top - 86) > 30) window.scrollTo({ top: window.scrollY + r.top - 86, behavior: "smooth" });
+  }, [pretAffiche]);
 
   const aller = useCallback((o: string) => {
-    setOnglet(o as Onglet);
-    requestAnimationFrame(() => document.getElementById("pe-jeu")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    const v = o as Vue;
+    setVue(v);
+    setMenu(false);
+    if (v === "peche" || v === "nebularium") setScene(v);
   }, []);
 
-  const p = etat && cat ? { etat, cat, majEtat, toast, aller } : null;
-  const finTuto = useCallback(() => setTuto((t) => ({ ...t, actif: false })), []);
+  // Câlins disponibles : la réserve se recharge aussi pendant qu'on regarde
+  let calinsServeur = 0;
+  if (etat) {
+    const c = etat.calins;
+    calinsServeur = c.n;
+    if (c.n < c.max && recu) {
+      const ecoule = Date.now() - recu;
+      const prochain = c.prochain * 1000;
+      const plus = ecoule >= prochain ? 1 + Math.floor((ecoule - prochain) / (c.recharge * 1000)) : 0;
+      calinsServeur = Math.min(c.max, c.n + plus);
+    }
+  }
+  const calins = Math.max(0, calinsServeur - enCours.calins);
+
+  const envoyer = useCallback(async () => {
+    envoi.current = null;
+    const taps = attente.current;
+    attente.current = {};
+    const nb = Object.values(taps).reduce((t, x) => t + x, 0);
+    if (!nb) return;
+    try {
+      const e = await appel("calins", { taps });
+      majEtat(e);
+    } catch (err) {
+      toast((err as Error).message, "erreur");
+    }
+    setEnCours((c) => ({ calins: Math.max(0, c.calins - nb), gain: 0 }));
+  }, [majEtat, toast]);
+
+  const taper = useCallback((id: number) => {
+    if (!etat) return 0;
+    if (calins <= 0) {
+      if (Date.now() - plusDeCalins.current > 4000) { plusDeCalins.current = Date.now(); toast(`Plus de câlins pour l'instant : ils reviennent tout seuls (1 toutes les ${etat.calins.recharge} s).`, "erreur"); }
+      return 0;
+    }
+    const c = etat.creatures.find((x) => x.id === id);
+    if (!c) return 0;
+    attente.current[id] = (attente.current[id] || 0) + 1;
+    setEnCours((e) => ({ calins: e.calins + 1, gain: e.gain + c.parCalin }));
+    if (!envoi.current) envoi.current = setTimeout(envoyer, 900);
+    return c.parCalin;
+  }, [etat, calins, envoyer, toast]);
+
   const recommencer = async () => {
+    setMenu(false);
     try {
       const e = await appel("recommencer");
       majEtat(e);
-      setOnglet("peche");
+      aller("peche");
       setTuto((t) => ({ actif: true, n: t.n + 1 }));
     } catch (err) { toast((err as Error).message, "erreur"); }
   };
+  const finTuto = useCallback(() => setTuto((t) => ({ ...t, actif: false })), []);
+
+  const jeu: Jeu | null = etat && cat ? { etat, cat, majEtat, toast, aller, taper, calins } : null;
   const missionsFaites = etat ? etat.missions.filter((m) => m.faite).length : 0;
+  const poussiere = etat ? Math.floor(etat.poussiere + enCours.gain) : 0;
+  const panneau = PANNEAUX[vue];
 
   return (
-    <section className="pe-jeu relative" id="pe-jeu">
-      <header className="mb-6 text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-lilac/80">Jeux Cycylive</p>
-        <h1 className="mt-1 font-display text-4xl font-bold text-ink md:text-5xl">La Pêche aux étoiles</h1>
-        <p className="mx-auto mt-2 max-w-xl text-ink-soft">Pêche des créatures célestes depuis ta barque-croissant, prends-en soin dans ton Nébularium et fais-les évoluer.</p>
-      </header>
-
+    <section className="pe-jeu relative" aria-label="La Pêche aux étoiles">
+      <h1 className="sr-only">La Pêche aux étoiles</h1>
       {!compte.pret ? (
         <div className="h-40" aria-hidden />
       ) : compte.injoignable ? (
         <BotInjoignable reessayer={compte.reessayer} />
       ) : !compte.joueur ? (
-        <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-card/70 p-6">
+        <Accueil>
           <BoutonDiscord texte="Ta partie (créatures, décorations, Poussière d'étoile) est gardée sur ton compte Discord : tu la retrouves sur tous tes appareils." erreur={compte.erreur} />
-        </div>
+        </Accueil>
       ) : erreur ? (
-        <div className="text-center">
+        <Accueil>
           <p className="mb-3 text-ink-soft">{erreur}</p>
           <button type="button" onClick={charger} className="rounded-full bg-violet px-6 py-2.5 font-semibold text-ink hover:bg-violet-light">Réessayer</button>
-        </div>
-      ) : !p ? (
-        <div className="flex h-60 items-center justify-center">
+        </Accueil>
+      ) : !jeu ? (
+        <div className="pe-cadre flex items-center justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/peche/scene/hamecon.webp" alt="Chargement…" className="pe-flotte h-16 w-16" />
         </div>
       ) : (
-        <>
-          {/* barre du joueur */}
-          <div className="mx-auto mb-4 flex max-w-6xl flex-wrap items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#ffe7a3]/25 bg-[#140b2c]/80 px-4 py-1.5 text-lg font-bold text-[#ffe7a3] shadow-glow-sm">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={POUSSIERE} alt="" className="h-6 w-6" />
-              <span key={p.etat.poussiere} className="pe-compte">{p.etat.poussiere}</span>
-              <span className="sr-only">Poussière d&apos;étoile</span>
+        <div ref={cadre} className="pe-cadre relative mx-auto flex max-w-[1500px] flex-col overflow-hidden rounded-[30px] border border-white/10 bg-[radial-gradient(ellipse_at_top,#2b1660_0%,#140b2c_55%,#0b0718_100%)] shadow-glow">
+          {/* ── Barre du joueur ── */}
+          <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
+            <Compteur icone={POUSSIERE} valeur={poussiere} titre="Poussière d'étoile" couleur="#ffe7a3" />
+            <span data-tuto="hud-calins">
+              <Compteur coeur valeur={`${calins}/${jeu.etat.calins.max}`} titre={`Câlins : 1 de plus toutes les ${jeu.etat.calins.recharge} s`} couleur="#ffb3dd" jauge={calins / jeu.etat.calins.max} />
             </span>
-            <BandeauDiscord compte={compte} />
-          </div>
-          {/* onglets */}
-          <nav className="mx-auto mb-5 grid max-w-4xl grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Pêche aux étoiles">
-            {ONGLETS.map((o) => {
-              const badge = o.cle === "missions" ? (missionsFaites < p.etat.missions.length ? `${missionsFaites}/${p.etat.missions.length}` : !p.etat.discord.pris ? "🎁" : "") : o.cle === "peche" ? (p.etat.lancers.max - p.etat.lancers.faits > 0 ? String(p.etat.lancers.max - p.etat.lancers.faits) : "") : "";
-              return (
-                <button key={o.cle} type="button" data-tuto={`onglet-${o.cle}`} onClick={() => setOnglet(o.cle)} className={`pe-onglet relative flex flex-col items-center gap-1 rounded-2xl border px-2 py-2 text-xs font-semibold transition ${onglet === o.cle ? "border-[#ffe7a3]/50 bg-white/10 text-ink" : "border-white/10 bg-card/60 text-ink-soft hover:bg-white/5"}`} aria-current={onglet === o.cle ? "page" : undefined}>
+            <p className="pointer-events-none mx-auto hidden truncate text-center font-display text-sm font-semibold tracking-wide text-ink/80 lg:block">La Pêche aux étoiles</p>
+            <span className="flex-1 lg:hidden" />
+            <button type="button" data-tuto="hud-missions" onClick={() => aller("missions")} className={`pe-rond relative ${vue === "missions" ? "pe-rond-on" : ""}`} aria-label="Missions du jour">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
+              {(missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
+                <span className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-full bg-[#ff7ec0] px-1 text-center text-[10px] font-bold leading-[1.1rem] text-white">{missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : "🎁"}</span>
+              )}
+            </button>
+            <div className="relative">
+              <button type="button" onClick={() => setMenu((m) => !m)} className="pe-rond text-lg text-ink" aria-label="Menu" aria-expanded={menu}>⋯</button>
+              {menu && (
+                <div className="pe-pop absolute right-0 top-12 z-30 w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 text-sm shadow-2xl backdrop-blur">
+                  <p className="px-3 py-2 text-xs text-ink-soft/70">Connecté·e : <strong className="text-ink">{compte.joueur.name}</strong></p>
+                  <button type="button" className="pe-menu" onClick={() => { setMenu(false); setIntro(true); }}>Revoir l&apos;introduction</button>
+                  {jeu.etat.testeur && <button type="button" className="pe-menu" onClick={recommencer}>Recommencer ma partie (test)</button>}
+                  <button type="button" className="pe-menu text-ink-soft" onClick={() => { setMenu(false); compte.deconnecter(); }}>Changer de compte</button>
+                </div>
+              )}
+            </div>
+          </header>
+
+          {/* ── Scène ou panneau ── */}
+          <div className="relative min-h-0 flex-1 px-2 sm:px-3" onPointerDown={() => menu && setMenu(false)}>
+            <div className={`h-full ${panneau ? "invisible" : ""}`}>
+              {scene === "peche" ? <ScenePeche {...jeu} /> : <Nebularium {...jeu} actif={!panneau} />}
+            </div>
+            {panneau && (
+              <div className="pe-panneau absolute inset-0 mx-2 flex flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#120a28]/95 backdrop-blur sm:mx-3" key={vue}>
+                <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/peche/icones/${o.cle}.webp`} alt="" className="h-9 w-9 object-contain" />
-                  {o.nom}
-                  {badge && <span className="absolute -right-1 -top-1 rounded-full bg-[#ff8fd0] px-1.5 text-[10px] font-bold text-white">{badge}</span>}
-                </button>
-              );
-            })}
+                  <img src={`/peche/icones/${vue}.webp`} alt="" className="h-8 w-8 object-contain" />
+                  <h2 className="flex-1 font-display text-lg font-bold text-ink">{panneau}</h2>
+                  <button type="button" onClick={() => aller(scene)} className="pe-rond text-xl text-ink-soft hover:text-ink" aria-label="Fermer">×</button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                  {vue === "fusion" && <Fusion {...jeu} />}
+                  {vue === "boutique" && <Boutique {...jeu} />}
+                  {vue === "missions" && <Missions {...jeu} />}
+                  {vue === "collection" && <Collection {...jeu} />}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── Dock ── */}
+          <nav className="relative z-20 shrink-0 px-2 pb-2 pt-1 sm:px-4" aria-label="Pêche aux étoiles">
+            <div className="mx-auto grid max-w-xl grid-cols-5 items-end rounded-[22px] border border-white/10 bg-[#0f0824]/85 px-1 pb-1.5 pt-1 backdrop-blur">
+              {DOCK.map((d) => {
+                const on = vue === d.cle;
+                const maison = d.cle === "nebularium";
+                const badge = d.cle === "peche" ? jeu.etat.lancers.max - jeu.etat.lancers.faits : 0;
+                return (
+                  <button key={d.cle} type="button" data-tuto={`dock-${d.cle}`} onClick={() => aller(d.cle)} aria-current={on ? "page" : undefined} className={`pe-dock relative flex flex-col items-center gap-0.5 rounded-2xl py-1 text-[11px] font-semibold ${on ? "text-ink" : "text-ink-soft/70 hover:text-ink"}`}>
+                    <span className={`relative flex items-center justify-center rounded-full transition ${maison ? "-mt-6 h-14 w-14 border-2 bg-gradient-to-b from-[#3a1f7a] to-[#1c0f40] shadow-[0_6px_20px_rgba(123,56,255,.45)] " + (on ? "border-[#ffe7a3]" : "border-white/20") : "h-9 w-9"} ${on && !maison ? "bg-white/10" : ""}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/peche/icones/${d.cle}.webp`} alt="" className={`${maison ? "h-10 w-10" : "h-8 w-8"} object-contain`} />
+                      {badge > 0 && <span className="absolute -right-1.5 -top-1 rounded-full bg-[#ff7ec0] px-1.5 text-[10px] font-bold text-white">{badge}</span>}
+                    </span>
+                    {d.nom}
+                    {on && <span className="absolute -bottom-1 h-1 w-6 rounded-full bg-[#ffe7a3] shadow-[0_0_8px_#ffe7a3]" />}
+                  </button>
+                );
+              })}
+            </div>
           </nav>
 
-          {onglet === "peche" && <ScenePeche {...p} />}
-          {onglet === "nebularium" && <Nebularium {...p} />}
-          {onglet === "fusion" && <Fusion {...p} />}
-          {onglet === "boutique" && <Boutique {...p} />}
-          {onglet === "missions" && <Missions {...p} />}
-          {onglet === "collection" && <Collection {...p} />}
-
-          <div className="mt-10 flex flex-wrap justify-center gap-4 text-xs text-ink-soft/60">
-            <button type="button" onClick={() => setIntro(true)} className="underline hover:text-ink-soft">Revoir l&apos;introduction</button>
-            {p.etat.testeur && <button type="button" onClick={recommencer} className="underline hover:text-ink-soft">Recommencer ma partie depuis le début (test)</button>}
-          </div>
-          {tuto.actif && <Tutoriel key={tuto.n} etat={p.etat} majEtat={majEtat} onglet={onglet} aller={aller} onFin={finTuto} />}
-          {intro && <Cinematique fin={() => setIntro(false)} />}
-        </>
+          {tuto.actif && <Tutoriel key={tuto.n} etat={jeu.etat} majEtat={majEtat} vue={vue} aller={aller} onFin={finTuto} />}
+        </div>
       )}
+      {intro && <Cinematique fin={() => setIntro(false)} />}
 
       {/* notifications */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:bottom-6" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 top-24 z-[95] flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => (
-          <p key={t.id} className={`pe-toast max-w-md rounded-2xl px-4 py-2.5 text-center text-sm font-semibold shadow-xl backdrop-blur ${t.type === "erreur" ? "bg-[#4a1430]/90 text-[#ffd0dc]" : "bg-[#2a1659]/90 text-[#ffe7a3]"}`}>{t.texte}</p>
+          <p key={t.id} className={`pe-toast max-w-md rounded-2xl border px-4 py-2 text-center text-sm font-semibold shadow-xl backdrop-blur ${t.type === "erreur" ? "border-[#ff9fb5]/30 bg-[#4a1430]/90 text-[#ffd0dc]" : "border-[#ffe7a3]/30 bg-[#2a1659]/90 text-[#ffe7a3]"}`}>{t.texte}</p>
         ))}
       </div>
 
       <style>{`
+        .pe-cadre{height:calc(100dvh - 80px - 14px);min-height:520px}
+        @media (max-width:767px){.pe-cadre{height:calc(100dvh - 80px - 64px - 10px);min-height:480px;border-radius:24px}}
+        .pe-rond{display:flex;height:2.5rem;width:2.5rem;align-items:center;justify-content:center;border-radius:9999px;border:1px solid rgba(255,255,255,.1);background:rgba(20,11,44,.7);transition:transform .15s,background .15s}
+        .pe-rond:hover{background:rgba(255,255,255,.1)}
+        .pe-rond-on{border-color:rgba(255,231,163,.5);background:rgba(255,231,163,.1)}
+        .pe-menu{display:block;width:100%;border-radius:.75rem;padding:.55rem .75rem;text-align:left;color:#F5F1FF}
+        .pe-menu:hover{background:rgba(255,255,255,.08)}
+        .pe-dock span img{transition:transform .2s}
+        .pe-dock:hover span img{transform:translateY(-2px) scale(1.06)}
+        .pe-dock:active span{transform:scale(.92)}
+        .pe-panneau{animation:pe-panneau .32s cubic-bezier(.3,1.3,.5,1) both}
+        @keyframes pe-panneau{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
         .pe-bouton{transition:transform .15s ease, filter .15s ease}
         .pe-bouton:not(:disabled):hover{filter:brightness(1.08);transform:translateY(-1px)}
-        .pe-bouton:not(:disabled):active{transform:scale(.96)}
-        .pe-choix{display:flex;align-items:center;gap:.5rem;border-radius:1rem;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);padding:.4rem .8rem .4rem .45rem;color:#F5F1FF;transition:background .15s}
-        .pe-choix:hover:not(:disabled){background:rgba(255,255,255,.1)}
-        .pe-choix:disabled{opacity:.4}
-        .pe-choix-on{border-color:rgba(255,231,163,.6);background:rgba(255,231,163,.1);box-shadow:0 0 18px rgba(255,211,107,.18)}
-        .pe-soin:not(:disabled):hover{transform:translateY(-2px)}
-        .pe-soin:not(:disabled):active{transform:scale(.95)}
-        .pe-onglet img{transition:transform .2s}
-        .pe-onglet:hover img{transform:translateY(-2px) rotate(-4deg)}
+        .pe-bouton:not(:disabled):active{transform:scale(.95)}
+        .pe-or{background:linear-gradient(180deg,#ffe9a0,#f4a93b);color:#3b1a6e;box-shadow:0 3px 0 #b46a12,0 6px 16px rgba(244,169,59,.3)}
+        .pe-violet{background:linear-gradient(180deg,#c79bff,#7b38ff);color:#fff;box-shadow:0 3px 0 #4b1fa8,0 6px 16px rgba(123,56,255,.3)}
+        .pe-verre{background:rgba(20,11,44,.72);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
         .pe-pop{animation:pe-pop .35s cubic-bezier(.3,1.5,.5,1) both}
         @keyframes pe-pop{from{opacity:0;transform:scale(.92) translateY(6px)}to{opacity:1;transform:none}}
-        .pe-pop.absolute.left-1\\/2{animation-name:pe-pop-c}
-        @keyframes pe-pop-c{from{opacity:0;transform:translateX(-50%) scale(.92)}to{opacity:1;transform:translateX(-50%)}}
         .pe-toast{animation:pe-toast .4s cubic-bezier(.3,1.4,.5,1) both}
-        @keyframes pe-toast{from{opacity:0;transform:translateY(14px) scale(.95)}to{opacity:1;transform:none}}
-        .pe-compte{display:inline-block;animation:pe-compte .45s ease-out}
-        @keyframes pe-compte{0%{transform:scale(1.3);color:#fff}100%{transform:none}}
+        @keyframes pe-toast{from{opacity:0;transform:translateY(-12px) scale(.95)}to{opacity:1;transform:none}}
+        .pe-compte{display:inline-block;animation:pe-compte .35s ease-out}
+        @keyframes pe-compte{0%{transform:scale(1.25);color:#fff}100%{transform:none}}
         .pe-flotte{animation:pe-flotte 3s ease-in-out infinite}
         @keyframes pe-flotte{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
         .pe-halo{animation:pe-halo 2.4s ease-in-out infinite}
         @keyframes pe-halo{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
         .pe-carte{animation:pe-carte .55s cubic-bezier(.3,1.5,.5,1) both}
         @keyframes pe-carte{from{opacity:0;transform:scale(.8) translateY(20px)}to{opacity:1;transform:none}}
-        .pe-autel{transition:filter .6s}
+        .pe-autel{transition:filter .6s, opacity .6s}
         .pe-autel-on{filter:drop-shadow(0 0 30px #ffd36b) brightness(1.15)}
         .pe-aspire{margin-left:-8%;margin-top:-8%;animation:pe-aspire 1.9s cubic-bezier(.5,0,.8,.4) both}
         @keyframes pe-aspire{0%{transform:rotate(var(--a)) translateY(-150%) rotate(calc(-1 * var(--a))) scale(1);opacity:1}100%{transform:rotate(calc(var(--a) + 720deg)) translateY(0) rotate(calc(-1 * var(--a) - 720deg)) scale(.1);opacity:.2;filter:brightness(3)}}
@@ -205,8 +321,40 @@ export default function PecheEtoiles() {
         @keyframes pe-oeuf{0%{transform:scale(.2);opacity:0}18%{transform:scale(1.05);opacity:1}30%,50%,70%{transform:rotate(-7deg) scale(1)}40%,60%,80%{transform:rotate(7deg) scale(1.04)}90%{transform:scale(1.1);opacity:1;filter:brightness(1.6) drop-shadow(0 0 30px #fff)}100%{transform:scale(1.35);opacity:0;filter:brightness(3)}}
         .pe-rayons{margin-left:-75%;margin-top:-75%;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,231,163,.22) 0 8deg,transparent 8deg 22deg);mask-image:radial-gradient(circle,#000 20%,transparent 65%);-webkit-mask-image:radial-gradient(circle,#000 20%,transparent 65%);animation:pe-tourne 14s linear infinite}
         @keyframes pe-tourne{to{transform:rotate(360deg)}}
-        @media (prefers-reduced-motion: reduce){.pe-flotte,.pe-halo,.pe-rayons{animation:none}}
+        .pe-onde{position:absolute;border-radius:9999px;border:2px solid rgba(255,240,200,.8);animation:pe-onde 1.8s ease-out infinite}
+        @keyframes pe-onde{from{transform:translate(-50%,-50%) scale(.2);opacity:.9}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+        .pe-doigt{animation:pe-doigt 1.8s ease-in-out infinite}
+        @keyframes pe-doigt{0%,100%{transform:translate(-20%,10%)}40%{transform:translate(-30%,-6%) scale(.92)}55%{transform:translate(-30%,-6%) scale(.85)}}
+        @media (prefers-reduced-motion: reduce){.pe-flotte,.pe-halo,.pe-rayons,.pe-onde,.pe-doigt{animation:none}}
       `}</style>
     </section>
+  );
+}
+
+function Accueil({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mx-auto max-w-lg py-6 text-center">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/peche/scene/barque.webp" alt="" className="pe-flotte mx-auto mb-2 w-56" />
+      <p className="font-display text-4xl font-bold text-ink">La Pêche aux étoiles</p>
+      <p className="mx-auto mb-6 mt-2 max-w-md text-ink-soft">Pêche des créatures célestes, prends-en soin dans ton Nébularium et fais-les évoluer.</p>
+      <div className="rounded-3xl border border-white/10 bg-card/70 p-6">{children}</div>
+    </div>
+  );
+}
+
+function Compteur({ icone, coeur, valeur, titre, couleur, jauge }: { icone?: string; coeur?: boolean; valeur: number | string; titre: string; couleur: string; jauge?: number }) {
+  return (
+    <span className="pe-verre relative flex h-10 items-center gap-1.5 overflow-hidden rounded-full pl-1.5 pr-3 text-sm font-bold sm:text-base" style={{ color: couleur }} title={titre}>
+      {jauge != null && <span className="absolute inset-y-0 left-0 bg-[#ff7ec0]/15 transition-all duration-500" style={{ width: `${Math.max(0, Math.min(1, jauge)) * 100}%` }} />}
+      {coeur ? (
+        <svg viewBox="0 0 24 24" className="relative h-7 w-7 drop-shadow-[0_0_6px_rgba(255,126,192,.7)]" aria-hidden><path fill="url(#pe-g)" d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.5.7-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z" /><defs><linearGradient id="pe-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffc2e4" /><stop offset="1" stopColor="#ff5fae" /></linearGradient></defs></svg>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={icone} alt="" className="relative h-7 w-7" />
+      )}
+      <span key={String(valeur)} className="pe-compte relative tabular-nums">{valeur}</span>
+      <span className="sr-only">{titre}</span>
+    </span>
   );
 }

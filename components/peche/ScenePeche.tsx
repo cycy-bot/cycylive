@@ -5,8 +5,10 @@
 // La prise est tirée par CycyBot au lancer ; le site ne fait que l'animer.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat, type Prise } from "./api";
-import { ajuster, dessinerParticules, gerbe, H, img, pret, silhouette, srcCreature, tailleCreature, W, type Particule } from "./moteur";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Prise } from "./api";
+import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, silhouette, srcCreature, tailleCreature, W, type Particule } from "./moteur";
+import { DispositionScene } from "./Cadre";
+import type { Jeu } from "./PecheEtoiles";
 
 type Phase = "repos" | "lance" | "attente" | "ferrage" | "remonte" | "fuite" | "carte";
 type Carte =
@@ -19,12 +21,12 @@ const LEURRES = ["meduzaline", "comete", "scintil", "bulloto", "meteocrabe"];
 const BARQUE = { x: 600, y: 556, w: 360 };
 const MAIN = { x: 690, y: 560 };
 const TAILLE_CANNE = 340;
-const CIBLE = { x: 1080, y: 800 };
+const CIBLE = { x: 1080, y: 800 }; // point d'arrivée de l'hameçon (déplacé là où on touche la mer)
 const SURFACE = 640;
 
 type Ombre = { src: string; x: number; y: number; vx: number; w: number; h: number; ph: number; vise?: boolean; part?: number };
 
-export default function ScenePeche({ etat, cat, majEtat, toast, aller }: { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void }) {
+export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
   const cv = useRef<HTMLCanvasElement>(null);
   const curseur = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("repos");
@@ -76,8 +78,10 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: { etat:
     changer("attente");
   }
 
-  const lancer = async () => {
-    if (occupe) return;
+  const lancer = async (x?: number) => {
+    if (occupe || S.current.phase !== "repos") return;
+    if (etatRef.current.lancers.max - etatRef.current.lancers.faits <= 0) return;
+    CIBLE.x = x != null ? Math.max(860, Math.min(1380, x)) : 1080;
     setOccupe(true);
     try {
       const n = await appel("lancer", { appat, canne: etatRef.current.canne });
@@ -142,7 +146,11 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: { etat:
 
   // Espace / Entrée pour ferrer
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if ((e.code === "Space" || e.code === "Enter") && S.current.phase === "ferrage") { e.preventDefault(); ferrer(); } };
+    const k = (e: KeyboardEvent) => {
+      if (e.code !== "Space" && e.code !== "Enter") return;
+      if ((e.target as HTMLElement)?.closest?.("button,input,textarea,a")) return;
+      if (S.current.phase === "ferrage") { e.preventDefault(); ferrer(); }
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [ferrer]);
@@ -323,122 +331,152 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: { etat:
   const plein = etat.creatures.length >= etat.maxCreatures;
   const enPeche = phase !== "repos" && phase !== "carte";
 
-  return (
-    <div>
-      <div className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/10 shadow-glow" style={{ aspectRatio: "3 / 2" }}>
-        <canvas
-          ref={cv}
-          className="absolute inset-0 h-full w-full touch-manipulation"
-          onPointerDown={() => { if (S.current.phase === "ferrage") ferrer(); }}
-          aria-label="Scène de pêche : la barque sur la mer de nébuleuses"
-        />
-        {phase === "attente" && <Bulle texte={message || "Chut… quelque chose approche…"} />}
-        {phase === "lance" && <Bulle texte="Et hop !" />}
-        {phase === "fuite" && <Bulle texte="Oh non, elle s'est échappée…" />}
-        {phase === "ferrage" && (
-          <div className="absolute inset-x-0 bottom-[6%] flex flex-col items-center gap-2 px-4">
-            <p className="pe-pop rounded-full bg-[#1b0f38]/80 px-4 py-1.5 text-sm font-semibold text-[#ffe7a3] backdrop-blur">{message || "Ça mord ! Ferre quand le curseur est dans la zone dorée"}</p>
-            <div className="relative h-6 w-[min(560px,86%)] rounded-full border border-white/25 bg-[#120a28]/80 shadow-inner backdrop-blur">
-              <div className="absolute inset-y-0 rounded-full bg-gradient-to-r from-[#ffd36b]/50 via-[#ffe7a3]/80 to-[#ffd36b]/50" style={{ left: `${(zone.c - zone.l / 2) * 100}%`, width: `${zone.l * 100}%` }} />
-              <div className="absolute inset-y-0 rounded-full bg-white/80" style={{ left: `${(zone.c - zone.l / 6) * 100}%`, width: `${(zone.l / 3) * 100}%`, boxShadow: "0 0 14px #fff" }} />
-              <div ref={curseur} className="absolute -top-2 h-10 w-1.5 -translate-x-1/2 rounded-full bg-[#ff9de6] shadow-[0_0_12px_#ff9de6]" />
-            </div>
-            <button type="button" data-tuto="ferrer" onClick={ferrer} className="pe-bouton mt-1 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-8 py-2.5 text-base font-bold text-[#3b1a6e] shadow-lg">
-              Ferrer !
-            </button>
-          </div>
-        )}
-        {carte && phase === "carte" && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0b0817]/55 p-4 backdrop-blur-[2px]">
-            <CartePrise carte={carte} cat={cat} reste={reste} onFermer={() => { setCarte(null); S.current.remonte = null; changer("repos"); }} aller={aller} />
-          </div>
-        )}
-      </div>
+  const toucher = (ev: React.PointerEvent<HTMLCanvasElement>) => {
+    const ph = S.current.phase;
+    if (ph === "ferrage") { ferrer(); return; }
+    if (ph !== "repos") return;
+    if (plein) { toast("Ton Nébularium est plein : fusionne ou relâche des créatures avant de pêcher.", "erreur"); return; }
+    if (reste <= 0) return;
+    const [x, y] = pointScene(ev.currentTarget, ev);
+    lancer(y > 560 ? x : undefined);
+  };
 
-      {/* Préparation du lancer */}
-      <div className="mx-auto mt-5 grid max-w-4xl gap-4 md:grid-cols-[1fr_auto] md:items-end">
-        <div className="space-y-3">
-          <div>
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-soft/70">Appât</p>
-            <div className="flex flex-wrap gap-2">
-              {(["commun", "rare", "legendaire"] as const).map((a) => {
-                const n = a === "commun" ? Infinity : etat.objets["appat_" + a] || 0;
-                return (
-                  <button key={a} type="button" disabled={enPeche || n <= 0} onClick={() => setAppat(a)} className={`pe-choix ${appat === a ? "pe-choix-on" : ""}`} title={cat.appats[a]?.texte}>
+  const scene = (
+    <>
+      <canvas ref={cv} className={`absolute inset-0 h-full w-full touch-manipulation ${phase === "repos" && reste > 0 ? "cursor-pointer" : ""}`} onPointerDown={toucher} aria-label="Scène de pêche : touche la mer pour lancer ta ligne" />
+      {/* lancers du jour */}
+      <span className="pe-verre pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-ink sm:left-3 sm:top-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/peche/scene/hamecon.webp" alt="" className="h-4 w-4" />
+        {Array.from({ length: etat.lancers.max }, (_, k) => (
+          <span key={k} className={`h-2 w-2 rounded-full ${k < reste ? "bg-[#ffe7a3] shadow-[0_0_6px_#ffe7a3]" : "bg-white/20"}`} />
+        ))}
+        <span className="sr-only">{reste} lancers restants</span>
+      </span>
+      {/* invitation à toucher la mer */}
+      {phase === "repos" && reste > 0 && !plein && (
+        <button type="button" data-tuto="mer" onClick={() => lancer()} className="absolute left-[70%] top-[76%] flex h-[30%] w-[34%] -translate-x-1/2 -translate-y-1/2 items-center justify-center" aria-label="Lancer la ligne">
+          <span className="pe-onde left-1/2 top-1/2 h-24 w-24" />
+          <span className="pe-onde left-1/2 top-1/2 h-24 w-24" style={{ animationDelay: ".9s" }} />
+          <span className="pe-doigt relative text-4xl drop-shadow-[0_4px_10px_rgba(0,0,0,.5)]" aria-hidden>👆</span>
+          <span className="pe-verre absolute -bottom-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold text-[#ffe7a3] sm:text-sm">Touche la mer pour lancer</span>
+        </button>
+      )}
+      {phase === "repos" && (reste <= 0 || plein) && (
+        <div className="absolute inset-0 flex items-center justify-center p-4">
+          <div className="pe-verre pe-pop max-w-xs rounded-3xl p-5 text-center">
+            {plein ? (
+              <>
+                <p className="font-display text-lg font-bold text-ink">Nébularium plein</p>
+                <p className="mt-1 text-sm text-ink-soft">Fusionne ou relâche des créatures pour faire de la place.</p>
+                <button type="button" onClick={() => aller("fusion")} className="pe-bouton pe-violet mt-3 rounded-full px-5 py-2 text-sm font-bold">Aller à l&apos;autel</button>
+              </>
+            ) : (
+              <>
+                <p className="font-display text-lg font-bold text-ink">Plus de lancers aujourd&apos;hui</p>
+                <p className="mt-1 text-sm text-ink-soft">La mer se repose : 3 nouveaux lancers demain.</p>
+                {etat.objets.ticket > 0 ? (
+                  <button type="button" onClick={async () => { try { majEtat(await appel("ticket")); toast("Ticket utilisé : un lancer de plus !", "ok"); } catch (e) { toast((e as Error).message, "erreur"); } }} className="pe-bouton pe-or mt-3 inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={ICONE_OBJET["appat_" + a]} alt="" className="h-8 w-8 object-contain" />
-                    <span className="text-left leading-tight">
-                      <span className="block text-sm font-semibold">{cat.appats[a]?.nom}</span>
-                      <span className="block text-[11px] text-ink-soft/70">{a === "commun" ? "illimité" : `× ${n}`}</span>
-                    </span>
+                    <img src={ICONE_OBJET.ticket} alt="" className="h-5 w-8 object-contain" /> Utiliser un ticket ({etat.objets.ticket})
                   </button>
-                );
-              })}
-            </div>
+                ) : (
+                  <button type="button" onClick={() => aller("boutique")} className="pe-bouton pe-violet mt-3 rounded-full px-5 py-2 text-sm font-bold">Acheter un ticket</button>
+                )}
+              </>
+            )}
           </div>
-          {etat.cannes.length > 1 && (
-            <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-soft/70">Canne</p>
-              <div className="flex flex-wrap gap-2">
-                {etat.cannes.map((k) => (
-                  <button key={k} type="button" disabled={enPeche} onClick={async () => { try { majEtat(await appel("canne", { cle: k })); } catch (e) { toast((e as Error).message, "erreur"); } }} className={`pe-choix ${etat.canne === k ? "pe-choix-on" : ""}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={ICONE_CANNE[k]} alt="" className="h-8 w-8 object-contain" />
-                    <span className="text-sm font-semibold">{cat.cannes[k]?.nom}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
-        <div className="text-center">
-          <p className="mb-2 text-sm text-ink-soft">
-            Lancers aujourd&apos;hui : <strong className="text-ink">{Math.max(0, reste)}</strong> / {etat.lancers.max}
-          </p>
-          {reste > 0 ? (
-            <button type="button" data-tuto="lancer" onClick={lancer} disabled={occupe || enPeche || plein} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-9 py-3 text-base font-bold text-white shadow-glow disabled:opacity-50">
-              Lancer la ligne
-            </button>
-          ) : etat.objets.ticket > 0 ? (
-            <button type="button" onClick={async () => { try { majEtat(await appel("ticket")); toast("Ticket utilisé : un lancer de plus !", "ok"); } catch (e) { toast((e as Error).message, "erreur"); } }} className="pe-bouton inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-6 py-3 font-bold text-[#3b1a6e]">
+      )}
+      {phase === "attente" && <Bulle texte={message || "Chut… quelque chose approche…"} />}
+      {phase === "lance" && <Bulle texte="Et hop !" />}
+      {phase === "fuite" && <Bulle texte="Oh non, elle s'est échappée…" />}
+      {phase === "ferrage" && (
+        <div data-tuto="ferrage" className="absolute inset-x-0 bottom-[5%] flex flex-col items-center gap-2 px-3">
+          <p className="pe-pop pe-verre rounded-full px-4 py-1.5 text-center text-xs font-semibold text-[#ffe7a3] sm:text-sm">{message || "Ça mord ! Touche l'écran quand le curseur est dans la zone dorée"}</p>
+          <div className="relative h-6 w-[min(520px,88%)] rounded-full border border-white/25 bg-[#120a28]/85 shadow-inner" onPointerDown={ferrer}>
+            <div className="absolute inset-y-0 rounded-full bg-gradient-to-r from-[#ffd36b]/50 via-[#ffe7a3]/80 to-[#ffd36b]/50" style={{ left: `${(zone.c - zone.l / 2) * 100}%`, width: `${zone.l * 100}%` }} />
+            <div className="absolute inset-y-0 rounded-full bg-white/80" style={{ left: `${(zone.c - zone.l / 6) * 100}%`, width: `${(zone.l / 3) * 100}%`, boxShadow: "0 0 14px #fff" }} />
+            <div ref={curseur} className="absolute -top-2 h-10 w-1.5 -translate-x-1/2 rounded-full bg-[#ff9de6] shadow-[0_0_12px_#ff9de6]" />
+          </div>
+          <button type="button" data-tuto="ferrer" onClick={ferrer} className="pe-bouton pe-or rounded-full px-8 py-2 text-base font-bold">Ferrer !</button>
+        </div>
+      )}
+    </>
+  );
+
+  // Appâts et canne : petits boutons, sous la scène (écran en hauteur) ou posés dessus (écran large)
+  const console_ = (
+    <div className="pe-verre flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[20px] px-2 py-1.5">
+      <span className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-soft/70">Appât</span>
+      {(["commun", "rare", "legendaire"] as const).map((a) => {
+        const nb = a === "commun" ? Infinity : etat.objets["appat_" + a] || 0;
+        return (
+          <button key={a} type="button" disabled={enPeche || nb <= 0} onClick={() => setAppat(a)} className={`pe-puce ${appat === a ? "pe-puce-on" : ""}`} title={`${cat.appats[a]?.nom} : ${cat.appats[a]?.texte}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ICONE_OBJET["appat_" + a]} alt={cat.appats[a]?.nom} className="h-7 w-7 object-contain" />
+            <span className="text-[11px] font-bold">{a === "commun" ? "∞" : nb}</span>
+          </button>
+        );
+      })}
+      {etat.cannes.length > 1 && (
+        <>
+          <span className="mx-1 h-6 w-px bg-white/15" />
+          {etat.cannes.map((k) => (
+            <button key={k} type="button" disabled={enPeche} onClick={async () => { try { majEtat(await appel("canne", { cle: k })); } catch (e) { toast((e as Error).message, "erreur"); } }} className={`pe-puce ${etat.canne === k ? "pe-puce-on" : ""}`} title={`Canne ${cat.cannes[k]?.nom}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ICONE_OBJET.ticket} alt="" className="h-6 w-10 object-contain" /> Utiliser un ticket ({etat.objets.ticket})
+              <img src={ICONE_CANNE[k]} alt={`Canne ${cat.cannes[k]?.nom}`} className="h-7 w-7 object-contain" />
             </button>
-          ) : (
-            <p className="max-w-[16rem] text-sm text-ink-soft/80">Plus de lancers pour aujourd&apos;hui. Reviens demain, ou achète un ticket de pêche à la boutique.</p>
-          )}
-          {plein && <p className="mt-2 max-w-[16rem] text-xs text-[#ffb4c8]">Ton Nébularium est plein : fusionne ou relâche des créatures.</p>}
-        </div>
-      </div>
+          ))}
+        </>
+      )}
+      <style>{`
+        .pe-puce{display:flex;align-items:center;gap:.2rem;border-radius:9999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);padding:.15rem .5rem .15rem .2rem;color:#F5F1FF;transition:background .15s,transform .15s}
+        .pe-puce:hover:not(:disabled){background:rgba(255,255,255,.12)}
+        .pe-puce:disabled{opacity:.35}
+        .pe-puce-on{border-color:rgba(255,231,163,.7);background:rgba(255,231,163,.14);box-shadow:0 0 14px rgba(255,211,107,.25)}
+      `}</style>
     </div>
   );
+
+  const surcouche = carte && phase === "carte" ? (
+    <div className="flex h-full w-full items-center justify-center rounded-[22px] bg-[#0b0817]/55 backdrop-blur-[2px]">
+      <CartePrise carte={carte} cat={cat} reste={reste} onFermer={() => { setCarte(null); S.current.remonte = null; changer("repos"); }} aller={aller} />
+    </div>
+  ) : null;
+
+  return <DispositionScene scene={scene} console={phase === "repos" ? console_ : undefined} tuto="scene-peche" surcouche={surcouche} />;
 }
 
 function Bulle({ texte }: { texte: string }) {
-  return <p className="pe-pop absolute left-1/2 top-[6%] -translate-x-1/2 whitespace-nowrap rounded-full bg-[#1b0f38]/75 px-4 py-1.5 text-sm text-ink backdrop-blur">{texte}</p>;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[6%] flex justify-center px-3">
+      <p className="pe-pop pe-verre rounded-full px-4 py-1.5 text-center text-xs text-ink sm:text-sm">{texte}</p>
+    </div>
+  );
 }
 
 function CartePrise({ carte, cat, reste, onFermer, aller }: { carte: Carte; cat: Catalogue; reste: number; onFermer: () => void; aller: (o: string) => void }) {
   const couleur = carte.type === "creature" ? COULEUR_RARETE[carte.rarete] : carte.type === "tresor" ? "#ffd36b" : "#c9b8ff";
   return (
-    <div className="pe-carte relative w-full max-w-sm rounded-3xl border border-white/15 bg-gradient-to-b from-[#2a1659]/95 to-[#140b2c]/95 p-6 text-center shadow-2xl" style={{ boxShadow: `0 0 60px ${couleur}55` }}>
+    <div className="pe-carte relative max-h-full w-full max-w-xs overflow-y-auto rounded-3xl border border-white/15 bg-gradient-to-b from-[#2a1659]/95 to-[#140b2c]/95 p-4 text-center shadow-2xl sm:p-5" style={{ boxShadow: `0 0 60px ${couleur}55` }}>
       {carte.type === "creature" && (
         <>
           {carte.nouvelleEspece && <p className="pe-pop mb-1 inline-block rounded-full bg-[#ffd36b] px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-[#3b1a6e]">Nouvelle espèce !</p>}
-          <div className="relative mx-auto my-2 h-40 w-40">
+          <div className="relative mx-auto my-1 h-24 w-24 sm:h-32 sm:w-32">
             <span className="pe-halo absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${couleur}88, transparent 65%)` }} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={srcCreature(carte.e, 1)} alt={carte.nom} className="pe-flotte relative h-full w-full object-contain" />
           </div>
           <p className="text-sm text-ink-soft">Tu as pêché</p>
-          <h3 className="font-display text-2xl font-bold text-ink">{carte.nom}</h3>
+          <h3 className="font-display text-xl font-bold text-ink sm:text-2xl">{carte.nom}</h3>
           <p className="mt-1 text-sm font-semibold" style={{ color: couleur }}>{NOMS_RARETE[carte.rarete]}{carte.parfait ? " · Ferrage parfait : niveau 2 !" : ""}</p>
         </>
       )}
       {carte.type === "tresor" && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={SRC_TRESOR[carte.tresor]} alt={carte.nom} className="pe-flotte mx-auto my-2 h-32 w-32 object-contain" />
+          <img src={SRC_TRESOR[carte.tresor]} alt={carte.nom} className="pe-flotte mx-auto my-1 h-24 w-24 object-contain sm:h-28 sm:w-28" />
           <p className="text-sm text-ink-soft">{carte.tresor === "chaussette" ? "Euh… tu as pêché" : "Un trésor !"}</p>
           <h3 className="font-display text-2xl font-bold text-ink">{carte.nom}</h3>
           {carte.objetNom && <p className="mt-1 text-sm text-[#ffe7a3]">Il contenait : {carte.objetNom}</p>}
@@ -455,13 +493,13 @@ function CartePrise({ carte, cat, reste, onFermer, aller }: { carte: Carte; cat:
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={POUSSIERE} alt="" className="h-5 w-5" /> +{carte.gain} Poussière d&apos;étoile
       </p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
         {carte.type === "creature" && (
           <button type="button" data-tuto="voir-nebularium" onClick={() => { onFermer(); aller("nebularium"); }} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">
             Voir au Nébularium
           </button>
         )}
-        <button type="button" onClick={onFermer} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-5 py-2 text-sm font-bold text-white">
+        <button type="button" onClick={onFermer} className="pe-bouton pe-violet rounded-full px-5 py-2 text-sm font-bold">
           {reste > 0 ? "Pêcher encore" : "Continuer"}
         </button>
       </div>
