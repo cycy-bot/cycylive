@@ -48,10 +48,15 @@ export const modeDe = (e: string, s: number): Mode => MODES_STADE[`${e}-${s}`] |
 const FACTEUR_RARETE: Record<string, number> = { commune: 0.92, rare: 1, epique: 1.08, legendaire: 1.2 };
 
 /** Taille d'une créature dans la scène (1536 × 1024) : bébés petits, adultes grands, légendaires majestueux. */
+// Chaque espèce a sa carrure : la baleine et la tortue sont grandes, le petit crabe et Scintil menus
+const TAILLE_ESPECE: Record<string, number> = {
+  celestiale: 1.3, orbitorte: 1.2, draconis: 1.12, aurorae: 1.1, pieuvrastre: 1.05, lanterne: 1,
+  bulloto: 0.95, hippocosme: 0.95, meduzaline: 0.92, comete: 0.88, meteocrabe: 0.82, scintil: 0.8,
+};
 export function tailleCreature(e: string, s: number, rarete: string): [number, number] {
   const d = IMG_CREATURES[`${e}-${s}`] || [300, 300, 300];
   // un peu plus petites qu'avant : bébé ≈ 120, jeune ≈ 165, adulte ≈ 210 (les décors gardent une échelle crédible)
-  const L = (70 + 0.2 * d[2]) * (FACTEUR_RARETE[rarete] || 1);
+  const L = (70 + 0.2 * d[2]) * (FACTEUR_RARETE[rarete] || 1) * (TAILLE_ESPECE[e] || 1);
   const r = d[0] / d[1];
   return [L * Math.sqrt(r), L / Math.sqrt(r)];
 }
@@ -302,7 +307,9 @@ export type Vivante = {
 };
 export function dessinerVivante(c: CanvasRenderingContext2D, im: HTMLImageElement, o: Vivante) {
   const pad = 1.34;
-  const r = Math.min(2, Math.max(0.5, o.k * o.echelle));
+  // résolution du tampon arrondie par paliers : sinon elle suit la respiration de la créature,
+  // la taille du tampon change d'un pixel à chaque image et la créature tremble
+  const r = Math.round(Math.min(2, Math.max(0.5, o.k * Math.round(o.echelle * 4) / 4)) * 4) / 4;
   const bw = Math.ceil(o.w * pad * r), bh = Math.ceil(o.h * pad * r);
   if (!tampon) tampon = document.createElement("canvas");
   if (tampon.width < bw || tampon.height < bh) { tampon.width = Math.max(tampon.width, bw); tampon.height = Math.max(tampon.height, bh); }

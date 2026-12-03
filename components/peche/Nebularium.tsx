@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Creature, type Placement } from "./api";
 import { DispositionScene } from "./Cadre";
 import { avantDeco, effetsDeco } from "./effetsDecos";
+import { dessinerCiel, fondProfond } from "./ciel";
 import { Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
 import type { Jeu } from "./PecheEtoiles";
@@ -164,8 +165,9 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       c.clearRect(0, 0, W, H);
       const v = vue.current;
       const fond = img(`/peche/themes/${v.theme}.webp`);
-      if (pret(fond)) c.drawImage(fond, 0, 0, W, H);
+      if (pret(fond)) c.drawImage(fondProfond(fond, v.theme), 0, 0, W, H);
       else { c.fillStyle = "#1a0d38"; c.fillRect(0, 0, W, H); }
+      dessinerCiel(c, t);
 
       // lumière qui respire
       const g = c.createRadialGradient(768, 420, 40, 768, 420, 620);
