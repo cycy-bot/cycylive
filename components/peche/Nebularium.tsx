@@ -22,6 +22,22 @@ type Agent = {
 type Effet = { type: "objet" | "jouet" | "brosse" | "texte"; id?: number; src?: string; texte?: string; couleur?: string; x?: number; y?: number; t0: number; duree: number; petit?: boolean };
 
 const STADES = ["Bébé", "Jeune", "Adulte"];
+const COEUR_IMG = "/peche/objets/coeur.webp";
+const BULLE_IMG = "/peche/objets/bulle.webp";
+const COFFRE_IMG = "/peche/objets/coffre.webp";
+
+/** Quelques cœurs qui « pop » autour d'un point : tailles variées, montée douce. */
+function popCoeurs(ps: Particule[], x: number, y: number, n: number) {
+  for (let i = 0; i < n; i++) {
+    ps.push({ x: x + (Math.random() - 0.5) * 70, y: y - Math.random() * 20, vx: (Math.random() - 0.5) * 50, vy: -55 - Math.random() * 45, vie: 0.9 + Math.random() * 0.5, age: -i * 0.06, taille: 18 + Math.random() * 20, couleur: "", forme: "image", src: COEUR_IMG, ondule: 1 + Math.random() * 2 });
+  }
+}
+/** De petites bulles qui s'élèvent en ondulant. */
+function popBulles(ps: Particule[], x: number, y: number, n: number, dispersion = 60) {
+  for (let i = 0; i < n; i++) {
+    ps.push({ x: x + (Math.random() - 0.5) * dispersion, y: y + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 14, vy: -30 - Math.random() * 40, vie: 1.4 + Math.random() * 1.2, age: -Math.random() * 0.3, taille: 10 + Math.random() * 18, couleur: "", forme: "image", src: BULLE_IMG, ondule: 2 + Math.random() * 3, alphaMax: 0.85 });
+  }
+}
 // Zone de nage : l'intérieur de la bulle, au-dessus de l'îlot
 const BULLE = { x0: 190, x1: 1346, y0: 170, y1: 600 };
 
@@ -67,6 +83,54 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     }
   }, [etat.creatures]);
 
+  // yeux fermés préchargés : ils doivent s'afficher dès le premier câlin
+  useEffect(() => { for (const c of etat.creatures) if (AVEC_DODO.has(c.e)) img(srcCreature(c.e, c.s, true)); img(COEUR_IMG); img(BULLE_IMG); img(COFFRE_IMG); }, [etat.creatures]);
+
+  // ── Coffre surprise : le serveur dit dans combien de temps il apparaît ; un seul à la fois ──
+  const coffre = useRef<{ des: number; x: number; y: number; ouvre: number; ouvert: boolean } | null>(null);
+  const coffreOuvre = useRef(false);
+  useEffect(() => {
+    if (!etat.coffre) return;
+    const des = Date.now() + etat.coffre.dans * 1000;
+    const k = coffre.current;
+    if (k && !k.ouvert && Math.abs(k.des - des) < 5000) return; // c'est le même coffre : il reste à sa place
+    const autel = etat.decos.placees.find((p) => p.cle === "autel-fusion");
+    let x = 0.5;
+    for (let i = 0; i < 12; i++) {
+      x = Math.random() < 0.5 ? 0.24 + Math.random() * 0.17 : 0.59 + Math.random() * 0.17;
+      if (!autel || Math.abs(autel.x - x) > 0.12) break;
+    }
+    coffre.current = { des, x, y: hautIlot(x) + 0.07 + Math.random() * 0.05, ouvre: 0, ouvert: false };
+  }, [etat.coffre, etat.decos.placees]);
+  const coffreVisible = () => { const k = coffre.current; return !!k && !k.ouvert && etat.tuto.fini && Date.now() >= k.des; };
+  const coffreVisibleRef = useRef(coffreVisible);
+  coffreVisibleRef.current = coffreVisible;
+
+  const ouvrirCoffre = async () => {
+    const k = coffre.current;
+    if (!k || coffreOuvre.current) return;
+    coffreOuvre.current = true;
+    const t = performance.now() / 1000;
+    k.ouvre = t;
+    musique.tinte();
+    const x = k.x * W, y = k.y * H;
+    gerbe(ps.current, x, y - 40, 26, ["#ffd36b", "#ffffff", "#f3c8ff"], { vitesse: 240, taille: 7, haut: 120 });
+    popBulles(ps.current, x, y - 40, 5, 90);
+    try {
+      const n = await appel("coffre");
+      majEtat(n);
+      const r = n.resultat || {};
+      effets.current.push({ type: "texte", texte: `+${nombre(Number(r.gain) || 0)}`, couleur: "#ffe7a3", x, y: y - 90, t0: t + 0.15, duree: 1.6 });
+      if (r.objetNom) effets.current.push({ type: "texte", texte: `+${r.qte} ${r.objetNom}`, couleur: "#f3c8ff", x, y: y - 40, t0: t + 0.5, duree: 1.7, petit: true });
+      toast(`Coffre ouvert : +${nombre(Number(r.gain) || 0)} Poussière d'étoile${r.objetNom ? ` et ${r.qte} ${r.objetNom}` : ""} !`, "ok");
+      signaler("coffre");
+    } catch (e) {
+      toast((e as Error).message, "erreur");
+    }
+    k.ouvert = true;
+    coffreOuvre.current = false;
+  };
+
   const creature = etat.creatures.find((c) => c.id === choisie) || null;
 
   // ── Boucle de dessin ──
@@ -99,7 +163,37 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
 
       // particules qui flottent dans la bulle
       if (Math.random() < dt * 3) ambiance.push({ x: 260 + Math.random() * 1016, y: 650 + Math.random() * 100, vx: (Math.random() - 0.5) * 12, vy: -14 - Math.random() * 22, vie: 6 + Math.random() * 4, age: 0, taille: 1.6 + Math.random() * 2.6, couleur: ["#ffe9b0", "#f3c8ff", "#c8e6ff"][Math.floor(Math.random() * 3)], forme: Math.random() < 0.7 ? "rond" : "etoile" });
+      // de temps en temps, quelques petites bulles montent de l'îlot, discrètes
+      if (Math.random() < dt * 0.35) { const bx = 300 + Math.random() * 936; popBulles(ambiance, bx, 700 + Math.random() * 60, 1 + Math.floor(Math.random() * 3), 40); for (const b of ambiance.slice(-3)) if (b.forme === "image") { b.vie = 4 + Math.random() * 3; b.vy = -40 - Math.random() * 30; b.alphaMax = 0.55; } }
       dessinerParticules(c, ambiance, dt);
+
+      // coffre surprise posé sur l'îlot
+      const kf = coffre.current;
+      if (kf && !v.decorer && (coffreVisibleRef.current() || (kf.ouvre && t - kf.ouvre < 0.5))) {
+        const ci = img(COFFRE_IMG);
+        if (pret(ci)) {
+          const x = kf.x * W, y = kf.y * H;
+          const apparu = Math.min(1, (Date.now() - kf.des) / 600);
+          const u = kf.ouvre ? (t - kf.ouvre) / 0.5 : 0;
+          const ech = (0.6 + 0.4 * apparu) * (kf.ouvre ? 1 + u * 0.35 : 1);
+          const cw = 118 * ech, ch = cw * (ci.naturalHeight / ci.naturalWidth);
+          const flotte = kf.ouvre ? -u * 30 : Math.sin(t * 2.2) * 3;
+          c.save();
+          c.globalAlpha = 0.3 * apparu * (1 - u);
+          c.fillStyle = "#1a0b33"; c.beginPath(); c.ellipse(x, y, cw * 0.42, cw * 0.09, 0, 0, Math.PI * 2); c.fill();
+          c.globalCompositeOperation = "lighter";
+          c.globalAlpha = (0.35 + Math.sin(t * 3) * 0.12) * apparu * (1 - u);
+          const lg = c.createRadialGradient(x, y - ch * 0.5, 4, x, y - ch * 0.5, cw * 0.85);
+          lg.addColorStop(0, "rgba(255,220,150,1)"); lg.addColorStop(1, "rgba(255,220,150,0)");
+          c.fillStyle = lg; c.fillRect(x - cw, y - ch * 1.4, cw * 2, ch * 1.8);
+          c.globalCompositeOperation = "source-over";
+          c.globalAlpha = apparu * (1 - u);
+          c.translate(x, y + flotte); c.rotate(Math.sin(t * 1.7) * 0.03);
+          c.drawImage(ci, -cw / 2, -ch, cw, ch);
+          c.restore();
+          if (!kf.ouvre && Math.random() < dt * 2.5) ps.current.push({ x: x + (Math.random() - 0.5) * cw * 0.8, y: y - ch * (0.3 + Math.random() * 0.7), vx: 0, vy: -18, vie: 1, age: 0, taille: 4 + Math.random() * 3, couleur: "#ffe7a3", forme: "etoile" });
+        }
+      }
 
       // décorations et crabes, triés par profondeur
       const items: { y: number; dessin: () => void }[] = [];
@@ -296,12 +390,16 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       musique.coeur();
       const t = performance.now() / 1000;
       battement.current = t;
-      gerbe(ps.current, COEUR.x, COEUR.y, 6, ["#ffb3dd", "#ffe7a3", "#ffffff"], { vitesse: 160, taille: 6, haut: 40 });
+      gerbe(ps.current, COEUR.x, COEUR.y, 5, ["#ffb3dd", "#ffe7a3", "#ffffff"], { vitesse: 160, taille: 6, haut: 40 });
+      if (Math.random() < 0.45) popCoeurs(ps.current, COEUR.x, COEUR.y - COEUR.r * 0.5, 1);
+      if (Math.random() < 0.35) popBulles(ps.current, COEUR.x, COEUR.y, 1 + Math.floor(Math.random() * 2), COEUR.r * 1.4);
       effets.current.push({ type: "texte", texte: `+${petit(g)}`, couleur: "#ffe7a3", x: COEUR.x + (Math.random() - 0.5) * 90, y: COEUR.y - COEUR.r * 0.8, t0: t, duree: 0.9, petit: true });
       signaler("coeur");
       setChoisie(null);
       return;
     }
+    const kc = coffre.current;
+    if (kc && coffreVisible() && !kc.ouvre && Math.abs(x - kc.x * W) < 75 && y > kc.y * H - 110 && y < kc.y * H + 15) { ouvrirCoffre(); return; }
     const liste = [...agents.current.values()].sort((p, q) => q.z - p.z);
     for (const a of liste) {
       if (Math.abs(x - a.x) < a.w * a.ech * 0.45 && Math.abs(y - a.y) < a.h * a.ech * 0.45) {
@@ -313,9 +411,10 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         musique.bloup();
         const t = performance.now() / 1000;
         a.saut = t + 0.45; a.bonheur = t + 1.5;
+        a.dodo = t + 0.9;
+        popCoeurs(ps.current, a.x, a.y - a.h * a.ech * 0.35, 2 + Math.floor(Math.random() * 2));
+        if (Math.random() < 0.5) popBulles(ps.current, a.x, a.y, 1 + Math.floor(Math.random() * 2), a.w * 0.6);
         if (gain > 0) {
-          a.dodo = t + 0.7;
-          gerbe(ps.current, x, y - 10, 4, ["#ff9fd2", "#ffc2e4", "#ff7ec0"], { vitesse: 90, taille: 8, haut: 110, forme: "coeur", vie: 1 });
           effets.current.push({ type: "texte", texte: `+${petit(gain)}`, couleur: "#ffe7a3", x: x + (Math.random() - 0.5) * 40, y: y - 20, t0: t, duree: 0.9, petit: true });
           signaler("calin");
         }
@@ -359,7 +458,9 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       const a = agents.current.get(choisie);
       const t = performance.now() / 1000;
       if (a) {
-        a.saut = t + 0.6; a.bonheur = t + 2.5;
+        a.saut = t + 0.6; a.bonheur = t + 2.5; a.dodo = Math.max(a.dodo, t + 1);
+        popCoeurs(ps.current, a.x, a.y - a.h * 0.4, 4);
+        popBulles(ps.current, a.x, a.y, 3, a.w * 0.7);
         if (action === "nourrir") { effets.current.push({ type: "objet", id: a.id, src: ICONE_OBJET[corps.objet === "festin" ? "festin" : "biscuit"], t0: t, duree: 1.1 }); a.dodo = t + 1.4; }
         if (action === "ameliorer" || action === "elixir") gerbe(ps.current, a.x, a.y, 40, ["#ffd36b", "#ffffff", "#c48bff"], { vitesse: 260, taille: 8 });
         for (const niv of n.resultat?.niveaux || []) effets.current.push({ type: "texte", id: a.id, texte: `Niveau ${niv} !`, couleur: "#ffe7a3", t0: t + 0.1, duree: 1.8 });

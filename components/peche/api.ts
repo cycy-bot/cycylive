@@ -26,6 +26,7 @@ export type Etat = {
   poussiere: number; objets: Record<string, number>; cannes: string[]; canne: string;
   creatures: Creature[]; maxCreatures: number;
   coeur: { parTap: number; mult: number };
+  coffre: { dans: number };
   prix: {
     objets: Record<string, number>; autel: number;
     cannes: Record<string, { prix: number; niv: number; bloque: boolean }>;

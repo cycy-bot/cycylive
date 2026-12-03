@@ -32,7 +32,8 @@ export function precharger(srcs: string[]) {
 
 export const srcCreature = (e: string, s: number, dodo = false) => `/peche/creatures/${e}${dodo ? "-dodo" : ""}-${s}.webp`;
 export const srcDeco = (cle: string) => `/peche/decos/${cle}.webp`;
-export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe"]);
+// toutes les espèces ont maintenant leur version « yeux fermés » (bonheur, clignement)
+export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis"]);
 
 export type Mode = "queue" | "meduse" | "pieuvre" | "ailes" | "serpent" | "vertical" | "flotte" | "crabe" | "axolotl" | "bulle" | "souple" | "etoile";
 export const MODES: Record<string, Mode> = {
@@ -216,7 +217,7 @@ export function silhouette(src: string, couleur = "#24104a"): HTMLCanvasElement 
 
 // ── Particules ──────────────────────────────────────────────
 
-export type Particule = { x: number; y: number; vx: number; vy: number; vie: number; age: number; taille: number; couleur: string; forme?: "etoile" | "rond" | "coeur" | "note" };
+export type Particule = { x: number; y: number; vx: number; vy: number; vie: number; age: number; taille: number; couleur: string; forme?: "etoile" | "rond" | "coeur" | "note" | "image"; src?: string; ondule?: number; alphaMax?: number };
 
 export function etoile4(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
   c.beginPath();
@@ -240,10 +241,21 @@ export function dessinerParticules(c: CanvasRenderingContext2D, ps: Particule[],
     const p = ps[i];
     p.age += dt;
     if (p.age >= p.vie) { ps.splice(i, 1); continue; }
-    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.age < 0) continue; // apparition légèrement différée
+    p.x += p.vx * dt + (p.ondule ? Math.sin(p.age * 2.2 + p.ondule) * p.ondule * dt * 6 : 0);
+    p.y += p.vy * dt;
     const k = p.age / p.vie;
-    const a = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+    const a = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * (p.alphaMax ?? 1);
     c.globalAlpha = Math.max(0, a);
+    if (p.forme === "image" && p.src) {
+      const im = img(p.src);
+      if (pret(im)) {
+        const pop = k < 0.12 ? 0.6 + (k / 0.12) * 0.4 : 1; // petit « pop » à l'apparition
+        const t = p.taille * pop, r = im.naturalHeight / im.naturalWidth;
+        c.drawImage(im, p.x - t / 2, p.y - (t * r) / 2, t, t * r);
+      }
+      continue;
+    }
     c.fillStyle = p.couleur;
     if (p.forme === "coeur") coeur(c, p.x, p.y, p.taille);
     else if (p.forme === "rond") { c.beginPath(); c.arc(p.x, p.y, p.taille, 0, Math.PI * 2); c.fill(); }
