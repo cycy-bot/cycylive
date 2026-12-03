@@ -27,7 +27,7 @@ export function img(src: string): HTMLImageElement {
 }
 export const pret = (i?: HTMLImageElement | null): i is HTMLImageElement => !!i && i.complete && i.naturalWidth > 0;
 export function precharger(srcs: string[]) {
-  return Promise.all(srcs.map((s) => new Promise<void>((ok) => { const i = img(s); if (pret(i)) ok(); else { i.addEventListener("load", () => ok(), { once: true }); i.addEventListener("error", () => ok(), { once: true }); } })));
+  return Promise.all(srcs.map((s) => new Promise<void>((ok) => { const i = img(s); if (i.complete && i.naturalWidth > 0) ok(); else { i.addEventListener("load", () => ok(), { once: true }); i.addEventListener("error", () => ok(), { once: true }); } })));
 }
 
 export const srcCreature = (e: string, s: number, dodo = false) => `/peche/creatures/${e}${dodo ? "-dodo" : ""}-${s}.webp`;
