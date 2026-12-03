@@ -5,7 +5,7 @@
 // La prise est tirée par CycyBot au lancer ; le site ne fait que l'animer.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Prise } from "./api";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Prise } from "./api";
 import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, silhouette, srcCreature, tailleCreature, W, type Particule } from "./moteur";
 import { DispositionScene } from "./Cadre";
 import { Doigt, Icone } from "./Ornements";
@@ -495,7 +495,7 @@ function CartePrise({ carte, cat, reste, onFermer, aller }: { carte: Carte; cat:
       )}
       <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-[#ffe7a3]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={POUSSIERE} alt="" className="h-5 w-5" /> +{carte.gain} Poussière d&apos;étoile
+        <img src={POUSSIERE} alt="" className="h-5 w-5" /> +{nombre(carte.gain)} Poussière d&apos;étoile
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         {carte.type === "creature" && (

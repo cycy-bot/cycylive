@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
-import { appel, ConnexionRequise, POUSSIERE, type Catalogue, type Etat } from "./api";
+import { appel, ConnexionRequise, nombre, POUSSIERE, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
 import Fusion from "./Fusion";
@@ -34,9 +34,10 @@ type Toast = { id: number; texte: string; type: "erreur" | "ok" };
 
 export type Jeu = {
   etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void;
-  /** Un câlin sur une créature : renvoie la Poussière gagnée (0 si plus de câlins). */
+  /** Un câlin sur une créature : renvoie la Poussière gagnée. */
   taper: (id: number) => number;
-  calins: number;
+  /** Un tap sur le Cœur du Nébularium : renvoie la Poussière gagnée. */
+  taperCoeur: () => number;
 };
 
 export default function PecheEtoiles() {
@@ -50,16 +51,15 @@ export default function PecheEtoiles() {
   const [tuto, setTuto] = useState<{ actif: boolean; n: number }>({ actif: false, n: 0 });
   const [intro, setIntro] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [recu, setRecu] = useState(0);
   const [, tic] = useState(0);
   const cadre = useRef<HTMLDivElement>(null);
   const n = useRef(0);
 
   // câlins tapés pas encore confirmés par CycyBot (envoyés par paquets)
   const attente = useRef<Record<number, number>>({});
-  const [enCours, setEnCours] = useState({ calins: 0, gain: 0 });
+  const [enCours, setEnCours] = useState({ taps: 0, gain: 0, xp: 0 });
+  const coeurs = useRef(0);
   const envoi = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const plusDeCalins = useRef(0);
 
   const toast = useCallback((texte: string, type: "erreur" | "ok" = "ok") => {
     const id = ++n.current;
@@ -70,7 +70,6 @@ export default function PecheEtoiles() {
   const majEtat = useCallback((e: Etat) => {
     if (e.catalogue) setCat(e.catalogue);
     setEtat(e);
-    setRecu(Date.now());
     for (const m of e.missionsFinies || []) { toast(`Mission accomplie : ${m.texte} · +${m.gain} ✦`, "ok"); musique.tinte(); }
     for (const n of e.nouveauxNiveaux || []) { toast(`Ton Nébularium passe au niveau ${n} ! +2 places et +10 câlins`, "ok"); musique.tinte(); }
   }, [toast]);
@@ -131,48 +130,40 @@ export default function PecheEtoiles() {
     if (v === "peche" || v === "nebularium") setScene(v);
   }, []);
 
-  // Câlins disponibles : la réserve se recharge aussi pendant qu'on regarde
-  let calinsServeur = 0;
-  if (etat) {
-    const c = etat.calins;
-    calinsServeur = c.n;
-    if (c.n < c.max && recu) {
-      const ecoule = Date.now() - recu;
-      const prochain = c.prochain * 1000;
-      const plus = ecoule >= prochain ? 1 + Math.floor((ecoule - prochain) / (c.recharge * 1000)) : 0;
-      calinsServeur = Math.min(c.max, c.n + plus);
-    }
-  }
-  const calins = Math.max(0, calinsServeur - enCours.calins);
-
+  // Câlins et Cœur : on tape autant qu'on veut, les taps partent par petits paquets vers CycyBot
   const envoyer = useCallback(async () => {
     envoi.current = null;
-    const taps = attente.current;
-    attente.current = {};
-    const nb = Object.values(taps).reduce((t, x) => t + x, 0);
+    const taps = attente.current, coeur = coeurs.current;
+    attente.current = {}; coeurs.current = 0;
+    const nb = Object.values(taps).reduce((t, x) => t + x, 0) + coeur;
     if (!nb) return;
     try {
-      const e = await appel("calins", { taps });
+      const e = await appel("taper", { taps, coeur });
       majEtat(e);
     } catch (err) {
       toast((err as Error).message, "erreur");
     }
-    setEnCours((c) => ({ calins: Math.max(0, c.calins - nb), gain: 0 }));
+    setEnCours((c) => ({ taps: Math.max(0, c.taps - nb), gain: 0, xp: 0 }));
   }, [majEtat, toast]);
+  const planifier = useCallback(() => { if (!envoi.current) envoi.current = setTimeout(envoyer, 1200); }, [envoyer]);
 
   const taper = useCallback((id: number) => {
-    if (!etat) return 0;
-    if (calins <= 0) {
-      if (Date.now() - plusDeCalins.current > 4000) { plusDeCalins.current = Date.now(); toast(`Plus de câlins pour l'instant : ils reviennent tout seuls (1 toutes les ${etat.calins.recharge} s).`, "erreur"); }
-      return 0;
-    }
-    const c = etat.creatures.find((x) => x.id === id);
+    const c = etat?.creatures.find((x) => x.id === id);
     if (!c) return 0;
     attente.current[id] = (attente.current[id] || 0) + 1;
-    setEnCours((e) => ({ calins: e.calins + 1, gain: e.gain + c.parCalin }));
-    if (!envoi.current) envoi.current = setTimeout(envoyer, 900);
+    setEnCours((e) => ({ ...e, taps: e.taps + 1, gain: e.gain + c.parCalin }));
+    planifier();
     return c.parCalin;
-  }, [etat, calins, envoyer, toast]);
+  }, [etat, planifier]);
+
+  const taperCoeur = useCallback(() => {
+    if (!etat) return 0;
+    coeurs.current++;
+    const g = etat.coeur.parTap;
+    setEnCours((e) => ({ ...e, taps: e.taps + 1, gain: e.gain + g, xp: e.xp + 1 }));
+    planifier();
+    return g;
+  }, [etat, planifier]);
 
   const recommencer = async () => {
     setMenu(false);
@@ -185,7 +176,7 @@ export default function PecheEtoiles() {
   };
   const finTuto = useCallback(() => setTuto((t) => ({ ...t, actif: false })), []);
 
-  const jeu: Jeu | null = etat && cat ? { etat, cat, majEtat, toast, aller, taper, calins } : null;
+  const jeu: Jeu | null = etat && cat ? { etat, cat, majEtat, toast, aller, taper, taperCoeur } : null;
   const missionsFaites = etat ? etat.missions.filter((m) => m.faite).length : 0;
   const [renommer, setRenommer] = useState(false);
   useEffect(() => {
@@ -221,20 +212,17 @@ export default function PecheEtoiles() {
         <div ref={cadre} onPointerDown={() => musique.demarrer()} className="pe-cadre relative mx-auto flex max-w-[1500px] flex-col overflow-hidden rounded-[30px] border border-white/10 bg-[radial-gradient(ellipse_at_top,#2b1660_0%,#140b2c_55%,#0b0718_100%)] shadow-glow">
           {/* ── Barre du joueur ── */}
           <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
-            <Compteur icone={POUSSIERE} valeur={poussiere} titre="Poussière d'étoile" couleur="#ffe7a3" />
-            <span data-tuto="hud-calins">
-              <Compteur coeur valeur={`${calins}/${jeu.etat.calins.max}`} titre={`Câlins : 1 de plus toutes les ${jeu.etat.calins.recharge} s`} couleur="#ffb3dd" jauge={calins / jeu.etat.calins.max} />
-            </span>
+            <Compteur icone={POUSSIERE} valeur={nombre(poussiere)} titre="Poussière d'étoile" couleur="#ffe7a3" />
             <p className="pe-titre-jeu pointer-events-none hidden shrink-0 pl-1 text-[1.3rem] leading-none lg:block">La Pêche aux étoiles</p>
-            <button type="button" onClick={() => setRenommer(true)} className="pe-verre hidden h-10 min-w-0 items-center gap-2 rounded-full pl-1.5 pr-3 text-left md:flex" title="Ton Nébularium : touche pour le renommer">
-              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#3b1a6e]" style={{ background: `conic-gradient(#ffd36b ${(jeu.etat.niveau.xp / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.15) 0)` }}>
+            <button type="button" data-tuto="hud-niveau" onClick={() => setRenommer(true)} className="pe-verre flex h-10 min-w-0 items-center gap-2 rounded-full pl-1.5 pr-1.5 text-left md:pr-3" title="Ton Nébularium : touche pour le renommer">
+              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#3b1a6e]" style={{ background: `conic-gradient(#ffd36b ${Math.min(1, (jeu.etat.niveau.xp + enCours.xp) / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.15) 0)` }}>
                 <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#ffe7a3]">{jeu.etat.niveau.n}</span>
               </span>
-              <span className="min-w-0 leading-tight">
+              <span className="hidden min-w-0 leading-tight md:block">
                 <span className="block truncate text-sm font-semibold text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif", fontStyle: "italic" }}>{jeu.etat.nom}</span>
                 <span className="block text-[10px] text-ink-soft/70">Nébularium niv. {jeu.etat.niveau.n}</span>
               </span>
-              <IconeJeu nom="crayon" className="h-4 w-4 shrink-0 opacity-80" />
+              <IconeJeu nom="crayon" className="hidden h-4 w-4 shrink-0 opacity-80 md:block" />
             </button>
             <span className="flex-1" />
             <button type="button" data-tuto="hud-missions" onClick={() => aller("missions")} className={`pe-rond relative ${vue === "missions" ? "pe-rond-on" : ""}`} aria-label="Missions du jour">
@@ -372,7 +360,8 @@ export default function PecheEtoiles() {
         @keyframes pe-main-onde{0%,40%{opacity:0;transform:translate(-50%,-50%) scale(.3)}48%{opacity:.95}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
         @keyframes pe-doigt{0%,100%{transform:translate(-20%,10%)}40%{transform:translate(-30%,-6%) scale(.92)}55%{transform:translate(-30%,-6%) scale(.85)}}
         @media (prefers-reduced-motion: reduce){.pe-flotte,.pe-halo,.pe-rayons,.pe-onde,.pe-doigt,.pe-main-doigt{animation:none}}
-        .pe-cadre{overscroll-behavior:contain;touch-action:manipulation}
+        .pe-cadre{overscroll-behavior:contain;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+        .pe-cadre input{-webkit-user-select:text;user-select:text}
       `}</style>
     </section>
   );

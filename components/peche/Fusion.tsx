@@ -4,7 +4,7 @@
 // se mélangent dans un éclat de lumière, l'œuf d'évolution apparaît… et la créature évoluée en sort.
 
 import { useEffect, useMemo, useState } from "react";
-import { appel, COULEUR_RARETE, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Etat } from "./api";
+import { appel, COULEUR_RARETE, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature } from "./moteur";
 
 const STADES = ["Bébé", "Jeune", "Adulte"];
@@ -85,7 +85,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
             <h3 className="relative font-display text-3xl font-bold text-ink">{a.nom}</h3>
             <p className="relative mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-[#ffe7a3]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={POUSSIERE} alt="" className="h-5 w-5" /> +{a.gain}
+              <img src={POUSSIERE} alt="" className="h-5 w-5" /> +{nombre(a.gain)}
             </p>
             <div className="relative mt-4 flex gap-2">
               <button type="button" data-tuto="fusion-voir" onClick={() => { setAnim(null); aller("nebularium"); signaler("fusion-fin"); }} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">Voir au Nébularium</button>

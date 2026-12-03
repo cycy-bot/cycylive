@@ -37,8 +37,9 @@ const ETAPES: Etape[] = [
   { id: "peche-ferrer", onglet: "peche", cible: ["scene-peche"], bulle: "haut", main: ["ferrer"], quand: (c) => c.etat.stats.prises >= 1, texte: "Quand ça mord, **touche l'écran** quand le curseur passe dans la **zone dorée**." },
   { id: "peche-carte", onglet: "peche", cible: ["voir-nebularium", "dock-nebularium"], bulle: "haut", quand: (c) => c.vue === "nebularium", texte: "Ton premier **Cométin** ! Va le voir dans ton **Nébularium**." },
   { id: "neb-calins", onglet: "nebularium", cible: ["scene-neb"], bulle: "haut", main: ["creature-guide"], texte: "**Touche ton Cométin** pour lui faire des câlins : chacun rapporte de la **Poussière d'étoile**. Fais-en **5** !" },
-  { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], bulle: "haut", texte: "Donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
-  { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], bulle: "haut", texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
+  { id: "neb-coeur", onglet: "nebularium", cible: ["scene-neb"], bulle: "haut", main: ["coeur-guide"], texte: "Et voici le **Cœur du Nébularium** ! Tape-le autant que tu veux : il rapporte de la **Poussière** et fait **grandir ton Nébularium**, ce qui **multiplie tous tes gains**." },
+  { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], main: ["nourrir", "vignette-1"], bulle: "haut", texte: "Touche ton **Cométin**, puis donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
+  { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], main: ["ameliorer", "vignette-1"], bulle: "haut", texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
   { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], pres: true, evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Tes créatures produisent aussi de la Poussière toutes seules. **Récolte-la** !" },
   { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", bulle: "haut", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
   { id: "boutique-aller", cible: ["dock-boutique"], bulle: "haut", quand: (c) => c.vue === "boutique", texte: "Pour fusionner, il faut l'**Autel de fusion**. Ouvre la **Boutique**." },
@@ -74,6 +75,8 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   const [place, setPlace] = useState<{ v: "haut" | "bas"; h: "centre" | "gauche" | "droite" } | React.CSSProperties>({ v: "haut", h: "centre" });
   const calins = useRef(0);
   const [nbCalins, setNbCalins] = useState(0);
+  const coeurs = useRef(0);
+  const [nbCoeurs, setNbCoeurs] = useState(0);
   const bulle = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const ctx = useRef<Ctx>({ etat, vue });
@@ -123,6 +126,12 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
       if (d.type === "peche") {
         if (id === "peche-lancer" && (d.phase === "lance" || d.phase === "attente")) avancer();
         if (id === "peche-ferrer" && d.phase === "carte" && ctx.current.etat.stats.prises < 1) setId("peche-lancer");
+        return;
+      }
+      if (d.type === "coeur") {
+        coeurs.current++;
+        setNbCoeurs(coeurs.current);
+        if (id === "neb-coeur" && coeurs.current >= 8) avancer();
         return;
       }
       if (d.type === "calin") {
@@ -221,6 +230,7 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
 
   let texte = typeof etape.texte === "function" ? etape.texte({ etat, vue }) : etape.texte;
   if (etape.id === "neb-calins" && nbCalins > 0) texte += ` (${Math.min(5, nbCalins)}/5)`;
+  if (etape.id === "neb-coeur") texte += ` (${Math.min(8, nbCoeurs)}/8)`;
   const explication = !!etape.suivant;
   const m = 8;
   const trou = rect ? { x: rect.x - m, y: rect.y - m, w: rect.width + m * 2, h: rect.height + m * 2 } : null;
@@ -287,13 +297,13 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
 
 // ── Cinématique d'ouverture ─────────────────────────────────
 
-type Plan = { fond?: string; barque?: boolean; ombres?: boolean; texte: string; duree: number; zoom: string };
+type Plan = { fond?: string; texteEnBas?: boolean; barque?: boolean; ombres?: boolean; texte: string; duree: number; zoom: string };
 const PLANS: Plan[] = [
   { texte: "Au-delà de la dernière étoile du ciel…", duree: 4200, zoom: "pe-kb-1" },
   { fond: "/peche/fonds/peche.webp", texte: "…s'étend la Mer de nébuleuses, un océan de nuages où naissent des créatures faites de lumière.", duree: 6200, zoom: "pe-kb-2" },
   { fond: "/peche/fonds/peche.webp", ombres: true, texte: "Méduses scintillantes, comètes vivantes, dragons de constellations… Elles rôdent sous la surface, en attendant qu'on vienne les chercher.", duree: 6800, zoom: "pe-kb-3" },
   { fond: "/peche/themes/nebuleuse.webp", texte: "Au-dessus des nuages flotte le Nébularium, une bulle de verre où elles aiment vivre. Mais depuis bien longtemps, elle est vide…", duree: 6800, zoom: "pe-kb-4" },
-  { fond: "/peche/fonds/peche.webp", barque: true, texte: "Ce soir, la barque-croissant t'attend. Une canne, une lanterne… et tout un ciel à explorer.", duree: 6200, zoom: "pe-kb-5" },
+  { fond: "/peche/fonds/peche.webp", barque: true, texteEnBas: true, texte: "Ce soir, la barque-croissant t'attend. Une canne, une lanterne… et tout un ciel à explorer.", duree: 6200, zoom: "pe-kb-5" },
 ];
 
 export function Cinematique({ fin }: { fin: () => void }) {
@@ -329,8 +339,8 @@ export function Cinematique({ fin }: { fin: () => void }) {
             <img src="/peche/scene/barque.webp" alt="" className="pe-barque absolute left-1/2 top-[52%] w-[38vw] max-w-[520px]" />
           )}
           <CielEtoile densite={p.fond ? 0.6 : 1.4} />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_45%_at_50%_50%,rgba(0,0,0,.55),transparent_75%)]" />
-          <p className="pe-texte absolute inset-x-0 top-1/2 mx-auto max-w-3xl -translate-y-1/2 px-8 text-center text-2xl italic leading-snug text-[#f8efff] sm:text-3xl md:text-4xl" style={{ textShadow: "0 2px 24px rgba(0,0,0,.85)" }}>
+          <div className={`absolute inset-0 ${p.texteEnBas ? "bg-gradient-to-t from-black/75 via-transparent to-transparent" : "bg-[radial-gradient(ellipse_70%_45%_at_50%_50%,rgba(0,0,0,.55),transparent_75%)]"}`} />
+          <p className={`pe-texte absolute inset-x-0 mx-auto max-w-3xl px-8 text-center text-2xl italic leading-snug text-[#f8efff] sm:text-3xl md:text-4xl ${p.texteEnBas ? "bottom-[13vh]" : "top-1/2 -translate-y-1/2"}`} style={{ textShadow: "0 2px 24px rgba(0,0,0,.85)" }}>
             {p.texte.split(" ").map((m, k) => (
               <span key={k}><span className="pe-mot" style={{ animationDelay: `${600 + k * 70}ms` }}>{m}</span> </span>
             ))}

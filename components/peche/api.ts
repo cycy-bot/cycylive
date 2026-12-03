@@ -20,11 +20,18 @@ export type Catalogue = {
   decos: Record<string, { nom: string; prix: number; bonus?: string; special?: boolean }>;
   themes: Record<string, { nom: string; prix: number; saison?: string; edition?: string }>;
   cadeau: { label: string };
-  maxCreatures: number; lancersJour: number; niveauMax: number; calins: { max: number; recharge: number };
+  maxCreatures: number; lancersJour: number; niveauMax: number;
 };
 export type Etat = {
   poussiere: number; objets: Record<string, number>; cannes: string[]; canne: string;
-  creatures: Creature[]; maxCreatures: number; calins: { n: number; max: number; recharge: number; prochain: number }; decos: { possedees: string[]; placees: Placement[] };
+  creatures: Creature[]; maxCreatures: number;
+  coeur: { parTap: number; mult: number };
+  prix: {
+    objets: Record<string, number>; autel: number;
+    cannes: Record<string, { prix: number; niv: number; bloque: boolean }>;
+    decos: Record<string, { prix: number; niv: number; bloque: boolean }>;
+    themes: Record<string, { prix: number; niv: number; bloque: boolean }>;
+  }; decos: { possedees: string[]; placees: Placement[] };
   themes: string[]; theme: string; vus: Record<string, number>;
   lancers: { faits: number; max: number }; missions: Mission[]; discord: { pris: boolean; label: string };
   prise: Prise | null; stats: { prises: number; fusions: number }; nouveau: boolean;
@@ -65,4 +72,23 @@ export const POUSSIERE = "/peche/objets/etoile-poussiere.webp";
 /** Petits événements du jeu, écoutés par le tutoriel (créature choisie, soin donné, fusion terminée…). */
 export function signaler(type: string, detail: Record<string, unknown> = {}) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pe-evenement", { detail: { type, ...detail } }));
+}
+
+// Grands nombres façon jeu mobile : 999 · 1,2 k · 34 M · 5,6 Md · 7,8 T · puis aa, ab, ac…
+const SUFFIXES = ["", "k", "M", "Md", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
+export function nombre(x: number): string {
+  if (!isFinite(x)) return "∞";
+  const n = Math.floor(Math.max(0, x));
+  if (n < 1000) return String(n);
+  const e = Math.floor(Math.log10(n) / 3);
+  let suffixe = SUFFIXES[e];
+  if (!suffixe) { const k = e - SUFFIXES.length; suffixe = String.fromCharCode(97 + Math.floor(k / 26) % 26) + String.fromCharCode(97 + (k % 26)); }
+  const v = n / Math.pow(1000, e);
+  const txt = v >= 100 ? Math.floor(v).toString() : v >= 10 ? (Math.floor(v * 10) / 10).toString() : (Math.floor(v * 100) / 100).toString();
+  return `${txt.replace(".", ",")} ${suffixe}`;
+}
+/** Petit gain (un câlin) : garde une décimale tant que c'est petit. */
+export function petit(x: number): string {
+  if (x < 10) return (Math.round(x * 10) / 10).toString().replace(".", ",");
+  return nombre(x);
 }

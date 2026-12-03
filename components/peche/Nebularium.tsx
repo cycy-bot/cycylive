@@ -5,7 +5,7 @@
 // de la Poussière d'étoile. Mode « Décorer » : on pose et déplace les décorations sur l'îlot.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Placement } from "./api";
+import { appel, COULEUR_RARETE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Creature, type Placement } from "./api";
 import { DispositionScene } from "./Cadre";
 import { Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
@@ -25,7 +25,7 @@ const STADES = ["Bébé", "Jeune", "Adulte"];
 // Zone de nage : l'intérieur de la bulle, au-dessus de l'îlot
 const BULLE = { x0: 190, x1: 1346, y0: 170, y1: 600 };
 
-export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, actif }: Jeu & { actif: boolean }) {
+export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, taperCoeur, actif }: Jeu & { actif: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const agents = useRef(new Map<number, Agent>());
   const ps = useRef<Particule[]>([]);
@@ -40,6 +40,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
   const places = useRef<Placement[]>(etat.decos.placees);
   const glisse = useRef<{ cle: string; dx: number; dy: number; bouge: boolean } | null>(null);
   const guide = useRef<HTMLDivElement>(null);
+  const coeurGuide = useRef<HTMLDivElement>(null);
+  const battement = useRef(0);
   const fusionPrete = useRef(false);
   fusionPrete.current = etat.autel && Object.values(etat.creatures.reduce<Record<string, number>>((g, c) => { if (c.s < 3) g[`${c.e}:${c.s}`] = (g[`${c.e}:${c.s}`] || 0) + 1; return g; }, {})).some((n) => n >= 3);
   const actifRef = useRef(actif);
@@ -176,6 +178,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
         c.restore();
       }
       items.sort((p, q) => p.y - q.y).forEach((i) => i.dessin());
+      if (!v.decorer) dessinerCoeur(c, t, battement.current);
       for (const a of actifs.filter((a) => MODES[a.e] !== "crabe").sort((p, q) => p.z - q.z)) dessinerAgent(c, a, t, v.choisie === a.id, v.decorer, k);
 
       // effets des soins
@@ -222,6 +225,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
       dessinerParticules(c, ps.current, dt);
 
       // repère invisible sur la première créature : la main du tutoriel vient la tapoter
+      if (coeurGuide.current) { coeurGuide.current.style.left = `${(COEUR.x / W) * 100}%`; coeurGuide.current.style.top = `${(COEUR.y / H) * 100}%`; }
       const premier = actifs[0];
       if (guide.current) {
         if (premier) { guide.current.style.left = `${(premier.x / W) * 100}%`; guide.current.style.top = `${(premier.y / H) * 100}%`; guide.current.style.display = "block"; }
@@ -286,6 +290,18 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
       setDecoChoisie(null);
       return;
     }
+    // le Cœur du Nébularium : chaque tap le fait battre, rapporte de la Poussière et fait grandir le Nébularium
+    if (Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r * 1.05) {
+      const g = taperCoeur();
+      musique.coeur();
+      const t = performance.now() / 1000;
+      battement.current = t;
+      gerbe(ps.current, COEUR.x, COEUR.y, 6, ["#ffb3dd", "#ffe7a3", "#ffffff"], { vitesse: 160, taille: 6, haut: 40 });
+      effets.current.push({ type: "texte", texte: `+${petit(g)}`, couleur: "#ffe7a3", x: COEUR.x + (Math.random() - 0.5) * 90, y: COEUR.y - COEUR.r * 0.8, t0: t, duree: 0.9, petit: true });
+      signaler("coeur");
+      setChoisie(null);
+      return;
+    }
     const liste = [...agents.current.values()].sort((p, q) => q.z - p.z);
     for (const a of liste) {
       if (Math.abs(x - a.x) < a.w * a.ech * 0.45 && Math.abs(y - a.y) < a.h * a.ech * 0.45) {
@@ -300,7 +316,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
         if (gain > 0) {
           a.dodo = t + 0.7;
           gerbe(ps.current, x, y - 10, 4, ["#ff9fd2", "#ffc2e4", "#ff7ec0"], { vitesse: 90, taille: 8, haut: 110, forme: "coeur", vie: 1 });
-          effets.current.push({ type: "texte", texte: `+${gain >= 10 ? Math.round(gain) : Math.round(gain * 10) / 10}`, couleur: "#ffe7a3", x: x + (Math.random() - 0.5) * 40, y: y - 20, t0: t, duree: 0.9, petit: true });
+          effets.current.push({ type: "texte", texte: `+${petit(gain)}`, couleur: "#ffe7a3", x: x + (Math.random() - 0.5) * 40, y: y - 20, t0: t, duree: 0.9, petit: true });
           signaler("calin");
         }
         return;
@@ -366,7 +382,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
         const cr = etatCreatures.current.get(a.id);
         if (cr && cr.res >= 1) for (let i = 0; i < 8; i++) ps.current.push({ x: a.x, y: a.y - a.h * 0.4, vx: (60 - a.x) * 0.9 + (Math.random() - 0.5) * 120, vy: (40 - a.y) * 0.9 + (Math.random() - 0.5) * 120, vie: 1.1, age: Math.random() * 0.2, taille: 7, couleur: i % 2 ? "#ffd36b" : "#fff3c4" });
       }
-      effets.current.push({ type: "texte", texte: `+${n.resultat?.gain || 0} Poussière d'étoile`, x: 768, y: 330, t0: t, duree: 2 });
+      effets.current.push({ type: "texte", texte: `+${nombre(Number(n.resultat?.gain) || 0)} Poussière d'étoile`, x: 768, y: 330, t0: t, duree: 2 });
       majEtat(n);
       signaler("recolte");
     } catch (e) {
@@ -402,6 +418,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
         onPointerCancel={lacher}
         aria-label="Le Nébularium : touche tes créatures pour leur faire des câlins"
       />
+      <div ref={coeurGuide} data-tuto="coeur-guide" className="pointer-events-none absolute h-16 w-16 -translate-x-1/2 -translate-y-1/2" aria-hidden />
       <div ref={guide} data-tuto="creature-guide" className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2" aria-hidden />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
@@ -410,7 +427,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
           {!decorer && aRecolter >= 1 && (
             <button type="button" data-tuto="recolter" onClick={recolter} disabled={occupe} className="pe-bouton pe-or inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold sm:text-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={POUSSIERE} alt="" className="h-4 w-4 sm:h-5 sm:w-5" /> Récolter {aRecolter}
+              <img src={POUSSIERE} alt="" className="h-4 w-4 sm:h-5 sm:w-5" /> Récolter {nombre(aRecolter)}
             </button>
           )}
           {decorer || themes ? (
@@ -510,8 +527,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
       <div className="pe-verre flex w-full max-w-3xl items-center gap-1.5 rounded-[20px] p-1.5" data-tuto="vignettes">
         <p className="hidden shrink-0 px-2 text-[11px] leading-tight text-ink-soft/80 sm:block">Touche une créature<br />pour un câlin ✦</p>
         <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
-          {etat.creatures.map((c) => (
-            <button key={c.id} type="button" onClick={() => { setChoisie(c.id); signaler("choisie", { id: c.id }); }} className="relative flex w-14 shrink-0 flex-col items-center rounded-2xl border border-white/10 bg-white/5 p-1 hover:bg-white/10" title={c.nom}>
+          {etat.creatures.map((c, k) => (
+            <button key={c.id} type="button" data-tuto={k === 0 ? "vignette-1" : undefined} onClick={() => { setChoisie(c.id); signaler("choisie", { id: c.id }); }} className="relative flex w-14 shrink-0 flex-col items-center rounded-2xl border border-white/10 bg-white/5 p-1 hover:bg-white/10" title={c.nom}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={srcCreature(c.e, c.s)} alt={c.nom} className="h-9 w-9 object-contain" />
               <span className="text-[10px] text-ink-soft">Niv. {c.n}</span>
@@ -531,7 +548,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c:
   useEffect(() => setPlus(false), [c.id]);
   const coul = COULEUR_RARETE[c.rarete];
   const max = c.n >= cat.niveauMax;
-  const petit = "pe-bouton flex h-11 items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-ink hover:bg-white/10 disabled:opacity-40";
+  const btnPetit = "pe-bouton flex h-11 items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-ink hover:bg-white/10 disabled:opacity-40";
   const humeur = c.bon >= 70 ? "Heureuse" : c.bon >= 50 ? "Contente" : c.bon >= 20 ? "Un peu triste" : "Triste";
   return (
     <div className="pe-verre pe-pop flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-[20px] p-2 pr-3 sm:flex-nowrap">
@@ -548,22 +565,22 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c:
             <div className="h-1.5 max-w-[9rem] flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></div>
             <span className="text-[10px] text-ink-soft">{humeur}</span>
           </div>
-          <p className="mt-0.5 text-[10px] text-ink-soft/80"><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{c.parCalin} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
+          <p className="mt-0.5 text-[10px] text-ink-soft/80"><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{petit(c.parCalin)} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <button type="button" data-tuto="nourrir" className={petit} disabled={occupe || !(objets.biscuit > 0) || c.bon >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Nourrir : +35 de bonheur">
+        <button type="button" data-tuto="nourrir" className={btnPetit} disabled={occupe || !(objets.biscuit > 0) || c.bon >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Nourrir : +35 de bonheur">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ICONE_OBJET.biscuit} alt="Biscuit" className="h-7 w-7 object-contain" />×{objets.biscuit || 0}
         </button>
         {objets.festin > 0 && (
-          <button type="button" className={petit} disabled={occupe} onClick={() => agir("nourrir", { objet: "festin" })} title="Festin : bonheur au maximum et 20 câlins">
+          <button type="button" className={btnPetit} disabled={occupe} onClick={() => agir("nourrir", { objet: "festin" })} title="Festin : bonheur au maximum et 20 câlins">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ICONE_OBJET.festin} alt="Festin" className="h-7 w-7 object-contain" />×{objets.festin}
           </button>
         )}
         {objets.elixir > 0 && !max && (
-          <button type="button" className={petit} disabled={occupe} onClick={() => agir("elixir")} title="Élixir : un niveau gratuit">
+          <button type="button" className={btnPetit} disabled={occupe} onClick={() => agir("elixir")} title="Élixir : un niveau gratuit">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ICONE_OBJET.elixir} alt="Élixir" className="h-7 w-7 object-contain" />×{objets.elixir}
           </button>
@@ -572,7 +589,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c:
           <span className="text-[11px] font-bold">{max ? "Niveau max" : "Améliorer"}</span>
           {!max && <span className="flex items-center gap-0.5 text-xs font-bold">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{c.cout}
+            <img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(c.cout)}
           </span>}
         </button>
         <div className="relative">
@@ -612,6 +629,7 @@ function cible(e: string, depuis?: [number, number]): [number, number, number] {
     const x = BULLE.x0 + Math.random() * (BULLE.x1 - BULLE.x0), y = BULLE.y0 + Math.random() * (BULLE.y1 - BULLE.y0);
     // de petites promenades : la prochaine destination n'est jamais très loin
     if (depuis && Math.hypot(x - depuis[0], y - depuis[1]) > 340) continue;
+    if (Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r + 90) continue; // pas sur le Cœur
     if (y < 610 && y > 150) return [x, y, 0.15 + Math.random() * 0.85];
   }
   return [depuis?.[0] ?? 768, depuis?.[1] ?? 400, 0.6];
@@ -678,4 +696,66 @@ function bouger(a: Agent, dt: number, t: number) {
 
   // taille selon la profondeur (le crabe : selon sa place sur l'îlot)
   a.ech = crabe ? 0.85 + (a.y / H - 0.72) * 1.1 : 0.78 + 0.36 * a.z;
+}
+
+// ── Le Cœur du Nébularium ──
+// Un cœur de cristal qui flotte au-dessus de l'îlot et bat doucement. On le tape sans fin :
+// il rapporte de la Poussière et fait grandir le Nébularium (qui multiplie tous les gains).
+const COEUR = { x: 768, y: 360, r: 92 };
+function dessinerCoeur(c: CanvasRenderingContext2D, t: number, tape: number) {
+  const { x, r } = COEUR;
+  const y = COEUR.y + Math.sin(t * 0.9) * 6;
+  // battement : un double battement lent, plus un rebond quand on le touche
+  const b = (Math.pow(Math.max(0, Math.sin(t * 2.4)), 12) + Math.pow(Math.max(0, Math.sin(t * 2.4 - 0.5)), 12) * 0.6) * 0.035;
+  const rebond = t - tape < 0.35 ? Math.sin(((t - tape) / 0.35) * Math.PI) * 0.12 : 0;
+  const k = 1 + b + rebond;
+  c.save();
+  // halo
+  c.globalCompositeOperation = "lighter";
+  const h = c.createRadialGradient(x, y, r * 0.2, x, y, r * 2.1);
+  h.addColorStop(0, `rgba(255,150,210,${0.28 + b * 3 + rebond})`); h.addColorStop(0.5, "rgba(190,120,255,.10)"); h.addColorStop(1, "rgba(190,120,255,0)");
+  c.fillStyle = h; c.fillRect(x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4);
+  c.globalCompositeOperation = "source-over";
+  c.translate(x, y); c.scale(k, k);
+  const forme = () => {
+    c.beginPath();
+    c.moveTo(0, r * 0.95);
+    c.bezierCurveTo(-r * 1.45, r * 0.05, -r * 0.95, -r * 1.05, 0, -r * 0.42);
+    c.bezierCurveTo(r * 0.95, -r * 1.05, r * 1.45, r * 0.05, 0, r * 0.95);
+    c.closePath();
+  };
+  // corps de cristal
+  forme();
+  const g = c.createLinearGradient(-r, -r, r, r);
+  g.addColorStop(0, "#ffb8e2"); g.addColorStop(0.45, "#f0609f"); g.addColorStop(1, "#7a35e8");
+  c.fillStyle = g; c.fill();
+  // lumière intérieure
+  c.save(); forme(); c.clip();
+  const l = c.createRadialGradient(-r * 0.1, r * 0.05, 2, 0, 0, r * 1.1);
+  l.addColorStop(0, `rgba(255,235,250,${0.3 + b * 4 + rebond})`); l.addColorStop(0.45, "rgba(255,180,230,.08)"); l.addColorStop(1, "rgba(60,20,120,.45)");
+  c.fillStyle = l; c.fillRect(-r * 1.5, -r * 1.5, r * 3, r * 3);
+  // facettes
+  c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(0, -r * 0.42); c.lineTo(-r * 0.25, r * 0.2); c.lineTo(0, r * 0.95); c.moveTo(-r * 0.25, r * 0.2); c.lineTo(-r * 0.95, -r * 0.2); c.moveTo(0, -r * 0.42); c.lineTo(r * 0.3, r * 0.15); c.lineTo(r * 0.95, -r * 0.25); c.stroke();
+  // reflet
+  c.fillStyle = "rgba(255,255,255,.55)";
+  c.beginPath(); c.ellipse(-r * 0.48, -r * 0.42, r * 0.2, r * 0.1, -0.6, 0, Math.PI * 2); c.fill();
+  c.restore();
+  // liseré doré
+  forme();
+  c.strokeStyle = "#ffd36b"; c.lineWidth = 5; c.stroke();
+  c.strokeStyle = "rgba(255,245,210,.8)"; c.lineWidth = 1.5; c.stroke();
+  c.restore();
+  // petites étoiles en orbite
+  for (let i = 0; i < 3; i++) {
+    const a = t * 0.7 + (i * Math.PI * 2) / 3;
+    const ox = x + Math.cos(a) * r * 1.45, oy = y + Math.sin(a) * r * 0.45;
+    c.save();
+    c.globalAlpha = 0.55 + 0.45 * Math.sin(a);
+    c.fillStyle = "#fff3c4";
+    c.translate(ox, oy);
+    const e = 6 + 2 * Math.sin(t * 3 + i);
+    c.beginPath(); c.moveTo(0, -e); c.quadraticCurveTo(0, 0, e, 0); c.quadraticCurveTo(0, 0, 0, e); c.quadraticCurveTo(0, 0, -e, 0); c.quadraticCurveTo(0, 0, 0, -e); c.fill();
+    c.restore();
+  }
 }

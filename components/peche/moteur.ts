@@ -56,9 +56,10 @@ export function tailleCreature(e: string, s: number, rarete: string): [number, n
 
 // Taille de base des décorations (hauteur, à l'arrière de l'îlot) : certaines sont plus grandes que d'autres
 const TAILLE_DECO: Record<string, number> = {
-  "autel-fusion": 165, "cristaux": 120, "champignons-etoiles": 95, "fougere-aurore": 120, "lanterne-lune": 140, "banc-nuage": 95, "mini-fusee": 165,
-  "telescope": 150, "mini-saturne": 140, "satellite": 140, "neon-cycy": 120, "chateau-lunaire": 165, "arche-constellation": 190,
-  "boite-musique": 120, "horloge-celeste": 150, "fontaine-poussiere": 150, "couveuse-etoile": 120, "phare-lunaire": 200, "mini-trou-noir": 135,
+  // petits (≈ une créature bébé), moyens, grands (plus hauts qu'une créature adulte)
+  "champignons-etoiles": 100, "cristaux": 115, "banc-nuage": 105, "boite-musique": 115, "couveuse-etoile": 120, "lanterne-lune": 135, "mini-trou-noir": 130,
+  "fougere-aurore": 155, "telescope": 165, "mini-saturne": 160, "satellite": 165, "neon-cycy": 150, "fontaine-poussiere": 170, "horloge-celeste": 170,
+  "mini-fusee": 220, "chateau-lunaire": 215, "arche-constellation": 250, "phare-lunaire": 265, "autel-fusion": 235,
 };
 /** Taille d'une décoration posée à la profondeur y (0,66 au fond de l'îlot → 0,97 devant). */
 export function tailleDeco(cle: string, y: number): [number, number] {

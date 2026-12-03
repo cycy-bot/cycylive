@@ -206,6 +206,21 @@ class Musique {
     o.connect(filtre).connect(g).connect(this.bruitages!);
     o.start(t); o.stop(t + 0.18);
   }
+  /** Battement doux et cristallin du Cœur du Nébularium. */
+  coeur() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.16);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g).connect(this.bruitages!); o.start(t); o.stop(t + 0.25);
+    const n = [1046.5, 1174.7, 1318.5, 1568][Math.floor(Math.random() * 4)];
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o2.type = "sine"; o2.frequency.value = n;
+    g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.05, t + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    o2.connect(g2).connect(this.bruitages!); o2.start(t); o2.stop(t + 0.55);
+  }
   /** Plouf de l'hameçon qui entre dans les nuages. */
   plouf() {
     const ctx = this.pretPourEffet();

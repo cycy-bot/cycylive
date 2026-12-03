@@ -3,7 +3,7 @@
 // Boutique, missions du jour et collection de la Pêche aux étoiles.
 
 import { useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 
@@ -14,9 +14,14 @@ function Prix({ n }: { n: number }) {
     <span className="inline-flex items-center gap-1 font-bold text-[#ffe7a3]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={POUSSIERE} alt="" className="h-4 w-4" />
-      {n}
+      {nombre(n)}
     </span>
   );
+}
+
+/** Pastille « niveau X » d'un objet encore bloqué. */
+function Bloque({ niv }: { niv: number }) {
+  return <p className="mt-3 rounded-full bg-white/5 px-3 py-1 text-[11px] font-semibold text-ink-soft">Nébularium niveau {niv}</p>;
 }
 
 // ── Boutique ────────────────────────────────────────────────
@@ -59,8 +64,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
           </div>
           {etat.autel ? <p className="text-sm text-[#8ff0b5]">Débloqué ✓</p> : (
             <div className="flex flex-col items-center">
-              <Prix n={cat.autel.prix} />
-              <button type="button" data-tuto="autel" className={bouton} disabled={occupe || etat.poussiere < cat.autel.prix} onClick={() => acheter("autel", "autel")}>Acheter</button>
+              <Prix n={etat.prix.autel} />
+              <button type="button" data-tuto="autel" className={bouton} disabled={occupe || etat.poussiere < etat.prix.autel} onClick={() => acheter("autel", "autel")}>Acheter</button>
             </div>
           )}
         </div>
@@ -73,10 +78,10 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
               <p className="mt-2 text-sm font-semibold text-ink">{o.nom}</p>
               <p className="mt-1 flex-1 text-[11px] leading-snug text-ink-soft/80">{o.texte}</p>
               <p className="mt-1 text-[11px] text-ink-soft">Tu en as : {etat.objets[k] || 0}</p>
-              <Prix n={o.prix} />
+              <Prix n={etat.prix.objets[k] ?? o.prix} />
               <div className="flex gap-1.5">
-                <button type="button" className={bouton} disabled={occupe || etat.poussiere < o.prix} onClick={() => acheter("objet", k)}>× 1</button>
-                {o.prix <= 30 && <button type="button" className={bouton} disabled={occupe || etat.poussiere < o.prix * 5} onClick={() => acheter("objet", k, 5)}>× 5</button>}
+                <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.objets[k] ?? o.prix)} onClick={() => acheter("objet", k)}>× 1</button>
+                {["biscuit", "festin", "appat_rare"].includes(k) && <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.objets[k] ?? o.prix) * 5} onClick={() => acheter("objet", k, 5)}>× 5</button>}
               </div>
             </div>
           ))}
@@ -115,10 +120,10 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
                   )
                 ) : s && !s.dispo ? (
                   <p className="mt-3 text-xs text-ink-soft/70">Revient pendant sa saison</p>
-                ) : (
+                ) : etat.prix.themes[k]?.bloque ? <Bloque niv={etat.prix.themes[k].niv} /> : (
                   <>
-                    <div className="mt-2"><Prix n={th.prix} /></div>
-                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < th.prix} onClick={() => acheter("theme", k)}>Acheter</button>
+                    <div className="mt-2"><Prix n={etat.prix.themes[k]?.prix ?? th.prix} /></div>
+                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.themes[k]?.prix ?? th.prix)} onClick={() => acheter("theme", k)}>Acheter</button>
                   </>
                 )}
               </div>
@@ -137,10 +142,10 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
                 <img src={ICONE_CANNE[k]} alt="" className="h-28 w-28 object-contain" />
                 <p className="mt-2 font-semibold text-ink">Canne {cn.nom}</p>
                 <p className="mt-1 flex-1 text-xs text-ink-soft/80">{cn.texte}</p>
-                {a ? <p className="mt-3 text-sm text-[#8ff0b5]">{etat.canne === k ? "Dans ta barque" : "Achetée"}</p> : (
+                {a ? <p className="mt-3 text-sm text-[#8ff0b5]">{etat.canne === k ? "Dans ta barque" : "Achetée"}</p> : etat.prix.cannes[k]?.bloque ? <Bloque niv={etat.prix.cannes[k].niv} /> : (
                   <>
-                    <div className="mt-2"><Prix n={cn.prix} /></div>
-                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < cn.prix} onClick={() => acheter("canne", k)}>Acheter</button>
+                    <div className="mt-2"><Prix n={etat.prix.cannes[k]?.prix ?? cn.prix} /></div>
+                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.cannes[k]?.prix ?? cn.prix)} onClick={() => acheter("canne", k)}>Acheter</button>
                   </>
                 )}
               </div>
@@ -153,16 +158,17 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
 
   function CarteDeco({ k, d }: { k: string; d: { nom: string; prix: number; bonus?: string } }) {
     const a = etat.decos.possedees.includes(k);
+    const px = etat.prix.decos[k];
     return (
-      <div className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""}`}>
+      <div className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""} ${px?.bloque && !a ? "opacity-60" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={srcDeco(k)} alt="" className="h-20 w-20 object-contain" />
         <p className="mt-2 text-sm font-semibold text-ink">{d.nom}</p>
         {d.bonus && <p className="mt-1 flex-1 text-[11px] leading-snug text-[#ffe7a3]/90">{d.bonus}</p>}
-        {a ? <p className="mt-3 text-xs text-[#8ff0b5]">Dans ta collection</p> : (
+        {a ? <p className="mt-3 text-xs text-[#8ff0b5]">Dans ta collection</p> : px?.bloque ? <Bloque niv={px.niv} /> : (
           <>
-            <div className="mt-2"><Prix n={d.prix} /></div>
-            <button type="button" className={bouton} disabled={occupe || etat.poussiere < d.prix} onClick={() => acheter("deco", k)}>Acheter</button>
+            <div className="mt-2"><Prix n={px?.prix ?? d.prix} /></div>
+            <button type="button" className={bouton} disabled={occupe || etat.poussiere < (px?.prix ?? d.prix)} onClick={() => acheter("deco", k)}>Acheter</button>
           </>
         )}
       </div>
