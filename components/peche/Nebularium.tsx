@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Creature, type Placement } from "./api";
 import { DispositionScene } from "./Cadre";
+import { avantDeco, effetsDeco } from "./effetsDecos";
 import { Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
 import type { Jeu } from "./PecheEtoiles";
@@ -253,7 +254,11 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
               c.fillStyle = lg; c.fillRect(-dw, -dh * 1.3, dw * 2, dh * 1.6);
               c.restore();
             }
+            c.save();
+            avantDeco(c, p.cle, dh, t, p.x * 13);
             c.drawImage(di, -dw / 2, -dh, dw, dh);
+            c.restore();
+            effetsDeco(c, p.cle, di, dw, dh, t, p.x * 13, !!p.f);
             c.restore();
             if (p.cle === "autel-fusion" && fusionPrete.current && !v.decorer) {
               c.save();
@@ -287,9 +292,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
               c.restore();
             }
             // effets des décorations magiques
-            if (p.cle === "fontaine-poussiere" && Math.random() < dt * 8) ps.current.push({ x: x + (Math.random() - 0.5) * 12, y: y - dh * 0.8, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 40, vie: 1.2, age: 0, taille: 3, couleur: "#ffd36b", forme: "etoile" });
             if (p.cle === "boite-musique" && Math.random() < dt * 0.9) ps.current.push({ x: x + (Math.random() - 0.5) * 30, y: y - dh * 0.75, vx: (Math.random() - 0.5) * 20, vy: -35, vie: 2.4, age: 0, taille: 8, couleur: "#f3c8ff", forme: "note" });
-            if (p.cle === "phare-lunaire") { c.save(); c.globalCompositeOperation = "lighter"; const lg = c.createRadialGradient(x, y - dh * 0.82, 4, x, y - dh * 0.82, 70); lg.addColorStop(0, `rgba(255,240,200,${0.35 + Math.sin(t * 2) * 0.15})`); lg.addColorStop(1, "rgba(255,240,200,0)"); c.fillStyle = lg; c.fillRect(x - 80, y - dh * 0.82 - 80, 160, 160); c.restore(); }
           },
         });
       }
