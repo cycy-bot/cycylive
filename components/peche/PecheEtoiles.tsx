@@ -265,6 +265,7 @@ export default function PecheEtoiles() {
                   <button type="button" className="pe-menu" onClick={() => { setMenu(false); setRenommer(true); }}>Renommer mon Nébularium</button>
                   <button type="button" className="pe-menu" onClick={() => { setMenu(false); setIntro(true); }}>Revoir l&apos;introduction</button>
                   {jeu.etat.testeur && <button type="button" className="pe-menu" onClick={recommencer}>Recommencer ma partie (test)</button>}
+                  {jeu.etat.testeur && <button type="button" className="pe-menu" onClick={async () => { setMenu(false); try { majEtat(await appel("coffre-test")); aller("nebularium"); toast("Un coffre vient d'apparaître dans ton Nébularium !", "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }}>Faire apparaître un coffre (test)</button>}
                   <button type="button" className="pe-menu text-ink-soft" onClick={() => { setMenu(false); compte.deconnecter(); }}>Changer de compte</button>
                 </div>
               )}

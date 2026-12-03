@@ -105,11 +105,11 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations à bonus</h3>
           <p className="mb-4 text-center text-xs text-ink-soft/80">Leur bonus marche quand elles sont posées dans le Nébularium.</p>
           <div className="mb-8 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-            {Object.entries(cat.decos).filter(([, d]) => d.bonus && !d.special).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
+            {Object.entries(cat.decos).filter(([, d]) => d.bonus && !d.special).map(([k, d]) => carteDeco(k, d))}
           </div>
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations</h3>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-            {Object.entries(cat.decos).filter(([, d]) => !d.bonus && !d.special).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
+            {Object.entries(cat.decos).filter(([, d]) => !d.bonus && !d.special).map(([k, d]) => carteDeco(k, d))}
           </div>
         </>
       )}
@@ -202,11 +202,12 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
     </div>
   );
 
-  function CarteDeco({ k, d }: { k: string; d: { nom: string; prix: number; bonus?: string } }) {
+  // simple fonction (pas un composant déclaré ici) : sinon les cartes seraient recréées à chaque rendu et leurs images clignoteraient
+  function carteDeco(k: string, d: { nom: string; prix: number; bonus?: string }) {
     const a = etat.decos.possedees.includes(k);
     const px = etat.prix.decos[k];
     return (
-      <div className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""} ${px?.bloque && !a ? "opacity-60" : ""}`}>
+      <div key={k} className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""} ${px?.bloque && !a ? "opacity-60" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={srcDeco(k)} alt="" className="h-20 w-20 object-contain" />
         <p className="mt-2 text-sm font-semibold text-ink">{d.nom}</p>

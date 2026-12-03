@@ -60,6 +60,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   const places = useRef<Placement[]>(etat.decos.placees);
   const glisse = useRef<{ cle: string; dx: number; dy: number; bouge: boolean } | null>(null);
   const guide = useRef<HTMLDivElement>(null);
+  const outilsDeco = useRef<HTMLDivElement>(null);
   const coeurGuide = useRef<HTMLDivElement>(null);
   const battement = useRef(0);
   const fusionPrete = useRef(false);
@@ -240,6 +241,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             }
             c.save();
             c.translate(x, y);
+            if (p.r) { c.translate(0, -dh / 2); c.rotate((p.r * Math.PI) / 180); c.translate(0, dh / 2); }
             if (p.f) c.scale(-1, 1);
             if (!air && p.cle === "mini-saturne") c.translate(0, Math.sin(t * 1.5) * 4);
             // autel : lueur douce quand une fusion est possible
@@ -390,6 +392,13 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         if (premier) { guide.current.style.left = `${(premier.x / W) * 100}%`; guide.current.style.top = `${(premier.y / H) * 100}%`; guide.current.style.display = "block"; }
         else guide.current.style.display = "none";
       }
+      // outils de la décoration choisie (pivoter, retourner), juste sous elle ; cachés pendant qu'on la fait glisser
+      const od = outilsDeco.current;
+      if (od) {
+        const p = v.decorer && v.decoChoisie && !glisse.current?.bouge ? places.current.find((q) => q.cle === v.decoChoisie) : null;
+        if (p) { od.style.display = "flex"; od.style.left = `${p.x * 100}%`; od.style.top = `${Math.min(91, p.y * 100 + 1.5)}%`; }
+        else od.style.display = "none";
+      }
     };
     raf = requestAnimationFrame(boucle);
     return () => cancelAnimationFrame(raf);
@@ -527,7 +536,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     if (!g?.bouge) return;
     const p = places.current.find((q) => q.cle === g.cle);
     if (!p) return;
-    try { majEtat(await appel("placer", { cle: p.cle, x: p.x, y: p.y, f: p.f })); signaler("deco"); } catch (e) { toast((e as Error).message, "erreur"); }
+    try { majEtat(await appel("placer", { cle: p.cle, x: p.x, y: p.y, f: p.f, r: p.r })); signaler("deco"); } catch (e) { toast((e as Error).message, "erreur"); }
   };
 
   const agir = useCallback(async (action: string, corps: Record<string, unknown> = {}) => {
@@ -583,6 +592,18 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       />
       <div ref={coeurGuide} data-tuto="coeur-guide" className="pointer-events-none absolute h-16 w-16 -translate-x-1/2 -translate-y-1/2" aria-hidden />
       <div ref={guide} data-tuto="creature-guide" className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2" aria-hidden />
+      <div ref={outilsDeco} className="absolute z-[5] -translate-x-1/2 gap-1.5" style={{ display: "none" }}>
+        {decoChoisie && cat.decosAir?.includes(decoChoisie) && (
+          <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) { const r = (p.r || 0) + 15; placerDeco(decoChoisie, { r: r > 45 ? -45 : r }); } }} className="pe-verre flex h-9 w-9 items-center justify-center rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15" aria-label="Pivoter" title="Pivoter (jusqu'à 45° de chaque côté)">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4v5h-5" /></svg>
+          </button>
+        )}
+        {decoChoisie && (
+          <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) placerDeco(decoChoisie, { f: p.f ? 0 : 1 }); }} className="pe-verre flex h-9 w-9 items-center justify-center rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15" aria-label="Retourner" title="Retourner">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h14l-3.5-3.5" /><path d="M20 16H6l3.5 3.5" /></svg>
+          </button>
+        )}
+      </div>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
         <span className="flex-1 sm:hidden" />
@@ -638,7 +659,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
               <p className="flex-1 text-[11px] text-ink-soft/80">{decoChoisie ? cat.decos[decoChoisie]?.nom : "Touche une décoration pour la poser, puis fais-la glisser sur l'îlot."}</p>
               {decoChoisie && (
                 <>
-                  <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) placerDeco(decoChoisie, { f: p.f ? 0 : 1 }); }} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-ink hover:bg-white/20">Retourner</button>
                   {decoChoisie !== "autel-fusion" && <button type="button" onClick={() => rangerDeco(decoChoisie)} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-ink hover:bg-white/20">Ranger</button>}
                 </>
               )}
@@ -714,7 +734,11 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
 
 function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void }) {
   const [plus, setPlus] = useState(false);
-  useEffect(() => setPlus(false), [c.id]);
+  // objets précieux (festin, élixir) : un premier toucher demande confirmation, pour ne pas les utiliser par erreur
+  const [confirme, setConfirme] = useState<string | null>(null);
+  useEffect(() => { setPlus(false); setConfirme(null); }, [c.id]);
+  useEffect(() => { if (!confirme) return; const t = setTimeout(() => setConfirme(null), 3500); return () => clearTimeout(t); }, [confirme]);
+  const precieux = (cle: string, faire: () => void) => { if (confirme === cle) { setConfirme(null); faire(); } else setConfirme(cle); };
   const coul = COULEUR_RARETE[c.rarete];
   const max = c.n >= cat.niveauMax;
   const btnPetit = "pe-bouton flex h-10 items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-ink hover:bg-white/10 disabled:opacity-40";
@@ -738,20 +762,20 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c:
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <button type="button" data-tuto="nourrir" className={btnPetit} disabled={occupe || !(objets.biscuit > 0) || c.bon >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Nourrir : +35 de bonheur">
+        <button type="button" data-tuto="nourrir" className={btnPetit} disabled={occupe || !(objets.biscuit > 0) || c.bon >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Biscuit stellaire : +35 de bonheur (elle donne plus de Poussière quand elle est heureuse)">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ICONE_OBJET.biscuit} alt="Biscuit" className="h-7 w-7 object-contain" />×{objets.biscuit || 0}
         </button>
         {objets.festin > 0 && (
-          <button type="button" className={btnPetit} disabled={occupe} onClick={() => agir("nourrir", { objet: "festin" })} title="Festin : bonheur au maximum et 20 câlins">
+          <button type="button" className={`${btnPetit} ${confirme === "festin" ? "!border-[#ffe7a3] !bg-[#ffe7a3]/15" : ""}`} disabled={occupe} onClick={() => precieux("festin", () => agir("nourrir", { objet: "festin" }))} title="Festin céleste : bonheur au maximum, et il ne baisse plus pendant 6 heures">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ICONE_OBJET.festin} alt="Festin" className="h-7 w-7 object-contain" />×{objets.festin}
+            <img src={ICONE_OBJET.festin} alt="Festin" className="h-7 w-7 object-contain" />{confirme === "festin" ? <span className="text-[10px] leading-tight text-[#ffe7a3]">Donner<br />le festin ?</span> : `×${objets.festin}`}
           </button>
         )}
         {objets.elixir > 0 && !max && (
-          <button type="button" className={btnPetit} disabled={occupe} onClick={() => agir("elixir")} title="Élixir : un niveau gratuit">
+          <button type="button" className={`${btnPetit} ${confirme === "elixir" ? "!border-[#ffe7a3] !bg-[#ffe7a3]/15" : ""}`} disabled={occupe} onClick={() => precieux("elixir", () => agir("elixir"))} title="Élixir de nébuleuse : un niveau gratuit pour cette créature">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ICONE_OBJET.elixir} alt="Élixir" className="h-7 w-7 object-contain" />×{objets.elixir}
+            <img src={ICONE_OBJET.elixir} alt="Élixir" className="h-7 w-7 object-contain" />{confirme === "elixir" ? <span className="text-[10px] leading-tight text-[#ffe7a3]">Utiliser<br />l&apos;élixir ?</span> : `×${objets.elixir}`}
           </button>
         )}
         <button type="button" data-tuto="ameliorer" disabled={occupe || max || poussiere < c.cout} onClick={() => agir("ameliorer")} className="pe-bouton pe-or flex h-10 flex-col items-center justify-center rounded-2xl px-3 leading-tight disabled:opacity-50" title="Améliorer : +1 niveau, plus de Poussière par câlin">
