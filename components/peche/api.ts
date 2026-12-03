@@ -19,6 +19,7 @@ export type Catalogue = {
   objets: Record<string, { nom: string; prix: number; texte: string }>;
   decos: Record<string, { nom: string; prix: number; bonus?: string; special?: boolean }>;
   themes: Record<string, { nom: string; prix: number; saison?: string; edition?: string }>;
+  machines?: Record<string, { nom: string; niv: number; prix: number; max: number; texte: string }>;
   cadeau: { label: string };
   maxCreatures: number; lancersJour: number; niveauMax: number;
 };
@@ -27,6 +28,7 @@ export type Etat = {
   creatures: Creature[]; maxCreatures: number;
   coeur: { parTap: number; mult: number };
   coffre: { dans: number };
+  auto?: { parSec: number; absenceMax: number; machines: Record<string, { n: number; max: number; niv: number; bloque: boolean; prix: number }> };
   prix: {
     objets: Record<string, number>; autel: number;
     cannes: Record<string, { prix: number; niv: number; bloque: boolean }>;

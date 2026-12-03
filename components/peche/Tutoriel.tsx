@@ -40,7 +40,6 @@ const ETAPES: Etape[] = [
   { id: "neb-coeur", onglet: "nebularium", cible: ["scene-neb"], bulle: "haut", main: ["coeur-guide"], texte: "Et voici le **Cœur du Nébularium** ! Tape-le autant que tu veux : il rapporte de la **Poussière** et fait **grandir ton Nébularium**, ce qui **multiplie tous tes gains**." },
   { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], main: ["nourrir", "vignette-1"], bulle: "haut", texte: "Touche ton **Cométin**, puis donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
   { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], main: ["ameliorer", "vignette-1"], bulle: "haut", texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
-  { id: "neb-recolter", onglet: "nebularium", cible: ["recolter"], pres: true, evenement: "recolte", sauter: (c) => c.etat.creatures.reduce((t, x) => t + x.res, 0) < 1, texte: "Tes créatures produisent aussi de la Poussière toutes seules. **Récolte-la** !" },
   { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", bulle: "haut", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
   { id: "boutique-aller", cible: ["dock-boutique"], bulle: "haut", quand: (c) => c.vue === "boutique", texte: "Pour fusionner, il faut l'**Autel de fusion**. Ouvre la **Boutique**." },
   { id: "boutique-autel", onglet: "boutique", cible: ["autel"], bulle: "bas", quand: (c) => c.etat.autel, texte: "Achète l'**Autel de fusion**." },
@@ -60,6 +59,7 @@ function reprise(id: string, etat: Etat): string {
   if (id === "intro" || id === "") return "intro";
   if (id === "peche-ferrer" || id === "peche-carte") return etat.stats.prises >= 1 ? "neb-choisir" : "peche-lancer";
   if (id === "neb-calins-info") return "neb-nourrir";
+  if (id === "neb-recolter") return "cadeau-cometes";
   if (id === "deco-don") return "deco-mode";
   if (id === "deco-fin") return "deco-placer";
   if (id === "collection-info") return "missions";

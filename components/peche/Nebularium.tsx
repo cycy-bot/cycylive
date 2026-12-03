@@ -60,6 +60,11 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   const battement = useRef(0);
   const fusionPrete = useRef(false);
   fusionPrete.current = etat.autel && Object.values(etat.creatures.reduce<Record<string, number>>((g, c) => { if (c.s < 3) g[`${c.e}:${c.s}`] = (g[`${c.e}:${c.s}`] || 0) + 1; return g; }, {})).some((n) => n >= 3);
+  // machines : le Cœur bat tout seul (Pulsar), les créatures scintillent en récoltant (Récolteur)
+  const machines = useRef({ pulsar: 0, recolteur: 0, parTap: 0, prochain: 0 });
+  machines.current.pulsar = etat.auto?.machines.pulsar?.n || 0;
+  machines.current.recolteur = etat.auto?.machines.recolteur?.n || 0;
+  machines.current.parTap = etat.coeur.parTap;
   const actifRef = useRef(actif);
   actifRef.current = actif;
   const vue = useRef({ choisie: null as number | null, decorer: false, decoChoisie: null as string | null, theme: etat.theme });
@@ -272,6 +277,19 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         c.restore();
       }
       items.sort((p, q) => p.y - q.y).forEach((i) => i.dessin());
+      const mc = machines.current;
+      if (mc.pulsar && !v.decorer && t > mc.prochain) {
+        // un battement tout seul toutes les 2 s, avec un petit gain discret
+        mc.prochain = t + 2;
+        battement.current = t;
+        effets.current.push({ type: "texte", texte: `+${petit(mc.parTap * mc.pulsar * 2)}`, couleur: "#f3d9ff", x: COEUR.x + (Math.random() - 0.5) * 120, y: COEUR.y - COEUR.r * 1.05, t0: t, duree: 1.1, petit: true });
+        if (Math.random() < 0.5) popBulles(ps.current, COEUR.x, COEUR.y, 1, COEUR.r);
+      }
+      if (mc.recolteur && !v.decorer && Math.random() < dt * 0.8) {
+        const liste = [...agents.current.values()];
+        const a = liste[Math.floor(Math.random() * liste.length)];
+        if (a) gerbe(ps.current, a.x, a.y - a.h * 0.3, 3, ["#ffd36b", "#fff3c4"], { vitesse: 50, taille: 4, haut: 70, vie: 0.9 });
+      }
       if (!v.decorer) dessinerCoeur(c, t, battement.current);
       for (const a of actifs.filter((a) => MODES[a.e] !== "crabe").sort((p, q) => p.z - q.z)) dessinerAgent(c, a, t, v.choisie === a.id, v.decorer, k);
 
@@ -364,12 +382,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       echelle: a.ech * (1 + Math.sin(t * 2 + a.ph) * 0.012) * (1 + saut * 0.05), echelleX: a.echX, etirement: 1 + a.sombre * 0.12 - saut * 0.03,
       incl: a.incl, brume: crabe ? 0 : (1 - a.z) * 0.26, sombre: a.sombre, k, alpha: attenue ? 0.45 : 1,
     });
-    // Poussière prête à récolter
-    const cr = etatCreatures.current.get(a.id);
-    if (cr && cr.res >= 1) {
-      const p = img(POUSSIERE);
-      if (pret(p)) { c.globalAlpha = 0.85 + Math.sin(t * 3 + a.ph) * 0.15; c.drawImage(p, a.x + w * 0.3, y - h * 0.62 + Math.sin(t * 2 + a.ph) * 4, 30, 33); c.globalAlpha = 1; }
-    }
   }
 
   const etatCreatures = useRef(new Map<number, Creature>());
@@ -481,25 +493,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     setOccupe(false);
   }, [occupe, choisie, majEtat, toast]);
 
-  const recolter = async () => {
-    if (occupe) return;
-    setOccupe(true);
-    try {
-      const n = await appel("recolter");
-      const t = performance.now() / 1000;
-      for (const a of agents.current.values()) {
-        const cr = etatCreatures.current.get(a.id);
-        if (cr && cr.res >= 1) for (let i = 0; i < 8; i++) ps.current.push({ x: a.x, y: a.y - a.h * 0.4, vx: (60 - a.x) * 0.9 + (Math.random() - 0.5) * 120, vy: (40 - a.y) * 0.9 + (Math.random() - 0.5) * 120, vie: 1.1, age: Math.random() * 0.2, taille: 7, couleur: i % 2 ? "#ffd36b" : "#fff3c4" });
-      }
-      effets.current.push({ type: "texte", texte: `+${nombre(Number(n.resultat?.gain) || 0)} Poussière d'étoile`, x: 768, y: 330, t0: t, duree: 2 });
-      majEtat(n);
-      signaler("recolte");
-    } catch (e) {
-      toast((e as Error).message, "erreur");
-    }
-    setOccupe(false);
-  };
-
   const placerDeco = async (cle: string, corps: Partial<Placement> = {}) => {
     const p = places.current.find((q) => q.cle === cle);
     const base = p || { cle, x: 0.3 + Math.random() * 0.4, y: 0.84, f: 0 };
@@ -514,7 +507,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     try { majEtat(await appel("ranger", { cle })); setDecoChoisie(null); } catch (e) { toast((e as Error).message, "erreur"); }
   };
 
-  const aRecolter = Math.floor(etat.creatures.reduce((t, c) => t + c.res, 0));
 
   const sceneNeb = (
     <>
@@ -533,12 +525,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
         <span className="flex-1 sm:hidden" />
         <div className="pointer-events-auto flex gap-1.5 sm:gap-2">
-          {!decorer && aRecolter >= 1 && (
-            <button type="button" data-tuto="recolter" onClick={recolter} disabled={occupe} className="pe-bouton pe-or inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold sm:text-sm">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={POUSSIERE} alt="" className="h-4 w-4 sm:h-5 sm:w-5" /> Récolter {nombre(aRecolter)}
-            </button>
-          )}
           {decorer || themes ? (
             <button type="button" data-tuto="decorer" onClick={() => { if (decorer) signaler("decorer-fin"); setDecorer(false); setThemes(false); setDecoChoisie(null); }} className="pe-bouton pe-or rounded-full px-4 py-1.5 text-xs font-bold sm:text-sm">Terminer</button>
           ) : (

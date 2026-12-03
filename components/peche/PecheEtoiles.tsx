@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
-import { appel, ConnexionRequise, nombre, POUSSIERE, type Catalogue, type Etat } from "./api";
+import { appel, ConnexionRequise, nombre, petit, POUSSIERE, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
 import Fusion from "./Fusion";
@@ -120,11 +120,17 @@ export default function PecheEtoiles() {
   }, [pretAffiche]);
 
   const [focus, setFocus] = useState("");
+  // fenêtres ouvertes les unes depuis les autres : la flèche retour remonte ce fil
+  const fil = useRef<Vue[]>([]);
+  const vueRef = useRef(vue);
+  vueRef.current = vue;
   const aller = useCallback((o: string) => {
     // « boutique:ticket » : ouvre la boutique sur l'objet à acheter, mis en lumière
     const [cle, objet] = o.split(":");
     setFocus(objet || "");
     const v = cle as Vue;
+    if (PANNEAUX[v]) { if (vueRef.current !== v) fil.current.push(vueRef.current); }
+    else fil.current = [];
     setVue(v);
     setMenu(false);
     if (v === "peche" || v === "nebularium") setScene(v);
@@ -184,7 +190,23 @@ export default function PecheEtoiles() {
     window.addEventListener("pe-evenement", f);
     return () => window.removeEventListener("pe-evenement", f);
   }, []);
-  const poussiere = etat ? Math.floor(etat.poussiere + enCours.gain) : 0;
+  // machines : la Poussière monte toute seule entre deux échanges avec CycyBot
+  const parSec = etat?.auto?.parSec || 0;
+  const recuA = useRef(Date.now());
+  useEffect(() => { recuA.current = Date.now(); }, [etat]);
+  const [, setTic] = useState(0);
+  useEffect(() => {
+    if (!parSec) return;
+    const i = setInterval(() => setTic((x) => x + 1), parSec >= 4 ? 250 : 1000);
+    return () => clearInterval(i);
+  }, [parSec]);
+  const auto = parSec * Math.min(4 * 3600, (Date.now() - recuA.current) / 1000);
+  const poussiere = etat ? Math.floor(etat.poussiere + enCours.gain + auto) : 0;
+  const retour = () => {
+    const p = fil.current.pop();
+    if (p && PANNEAUX[p]) { setFocus(""); setVue(p); } else { fil.current = []; aller(p || scene); }
+  };
+  const fermerPanneau = () => { fil.current = []; aller("nebularium"); };
   const panneau = PANNEAUX[vue];
 
   return (
@@ -212,7 +234,7 @@ export default function PecheEtoiles() {
         <div ref={cadre} onPointerDown={() => musique.demarrer()} className="pe-cadre relative mx-auto flex max-w-[1500px] flex-col overflow-hidden rounded-[30px] border border-white/10 bg-[radial-gradient(ellipse_at_top,#2b1660_0%,#140b2c_55%,#0b0718_100%)] shadow-glow">
           {/* ── Barre du joueur ── */}
           <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
-            <Compteur icone={POUSSIERE} valeur={nombre(poussiere)} titre="Poussière d'étoile" couleur="#ffe7a3" />
+            <Compteur icone={POUSSIERE} valeur={nombre(poussiere)} titre="Poussière d'étoile" couleur="#ffe7a3" parSec={parSec} />
             <p className="pe-titre-jeu pointer-events-none hidden shrink-0 pl-1 text-[1.3rem] leading-none lg:block">La Pêche aux étoiles</p>
             <button type="button" data-tuto="hud-niveau" onClick={() => setRenommer(true)} className="pe-verre flex h-10 min-w-0 items-center gap-2 rounded-full pl-1.5 pr-1.5 text-left md:pr-3" title="Ton Nébularium : touche pour le renommer">
               <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#3b1a6e]" style={{ background: `conic-gradient(#ffd36b ${Math.min(1, (jeu.etat.niveau.xp + enCours.xp) / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.15) 0)` }}>
@@ -251,16 +273,24 @@ export default function PecheEtoiles() {
 
           {/* ── Scène ou panneau ── */}
           <div className="relative min-h-0 flex-1 px-2 sm:px-3" onPointerDown={() => menu && setMenu(false)}>
-            <div className={`h-full ${panneau ? "invisible" : ""}`}>
+            <div className="h-full">
               {scene === "peche" ? <ScenePeche {...jeu} /> : <Nebularium {...jeu} actif={!panneau} />}
             </div>
             {panneau && (
-              <div className="pe-panneau absolute inset-0 mx-2 flex flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#120a28]/95 backdrop-blur sm:mx-3" key={vue}>
-                <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-2.5">
+              <>
+              {/* fenêtre posée par-dessus le Nébularium, qu'on devine derrière */}
+              <div className="pe-voile absolute inset-0 z-10 bg-[#07031a]/60 backdrop-blur-[3px]" onClick={fermerPanneau} aria-hidden />
+              <div className="pe-panneau absolute inset-x-2 inset-y-1 z-10 mx-auto flex max-w-3xl flex-col overflow-hidden rounded-[24px] border border-[#ffe7a3]/25 bg-[#140b2e]/[.97] shadow-[0_20px_60px_rgba(0,0,0,.55)] sm:inset-x-6 sm:inset-y-2" key={vue} role="dialog" aria-label={panneau}>
+                <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2.5 py-2 sm:gap-3 sm:px-3">
+                  <button type="button" onClick={retour} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Retour">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
+                  </button>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/peche/icones/${vue}.webp`} alt="" className="h-8 w-8 object-contain" />
-                  <h2 className="flex-1 font-display text-lg font-bold text-ink">{panneau}</h2>
-                  <button type="button" onClick={() => aller(scene)} className="pe-rond text-xl text-ink-soft hover:text-ink" aria-label="Fermer">×</button>
+                  <h2 className="flex-1 truncate font-display text-lg font-bold text-ink">{panneau}</h2>
+                  <button type="button" onClick={fermerPanneau} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Fermer et revenir au Nébularium">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
                   {vue === "fusion" && <Fusion {...jeu} />}
@@ -269,6 +299,7 @@ export default function PecheEtoiles() {
                   {vue === "collection" && <Collection {...jeu} />}
                 </div>
               </div>
+              </>
             )}
           </div>
 
@@ -320,6 +351,8 @@ export default function PecheEtoiles() {
         .pe-dock:hover span img{transform:translateY(-2px) scale(1.06)}
         .pe-dock:active span{transform:scale(.92)}
         .pe-panneau{animation:pe-panneau .32s cubic-bezier(.3,1.3,.5,1) both}
+        .pe-voile{animation:pe-voile .25s ease both}
+        @keyframes pe-voile{from{opacity:0}to{opacity:1}}
         @keyframes pe-panneau{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
         .pe-bouton{transition:transform .15s ease, filter .15s ease}
         .pe-bouton:not(:disabled):hover{filter:brightness(1.08);transform:translateY(-1px)}
@@ -379,7 +412,7 @@ function Accueil({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Compteur({ icone, coeur, valeur, titre, couleur, jauge }: { icone?: string; coeur?: boolean; valeur: number | string; titre: string; couleur: string; jauge?: number }) {
+function Compteur({ icone, coeur, valeur, titre, couleur, jauge, parSec }: { icone?: string; coeur?: boolean; valeur: number | string; titre: string; couleur: string; jauge?: number; parSec?: number }) {
   return (
     <span className="pe-verre relative flex h-10 items-center gap-1.5 overflow-hidden rounded-full pl-1.5 pr-3 text-sm font-bold sm:text-base" style={{ color: couleur }} title={titre}>
       {jauge != null && <span className="absolute inset-y-0 left-0 bg-[#ff7ec0]/15 transition-all duration-500" style={{ width: `${Math.max(0, Math.min(1, jauge)) * 100}%` }} />}
@@ -389,7 +422,10 @@ function Compteur({ icone, coeur, valeur, titre, couleur, jauge }: { icone?: str
         // eslint-disable-next-line @next/next/no-img-element
         <img src={icone} alt="" className="relative h-7 w-7" />
       )}
-      <span className="relative tabular-nums">{valeur}</span>
+      <span className="relative flex flex-col leading-none">
+        <span className="tabular-nums">{valeur}</span>
+        {!!parSec && <span className="mt-0.5 text-[9px] font-semibold tabular-nums text-[#e9d8ff]/75" title="Production automatique de tes machines">+{petit(parSec)}/s</span>}
+      </span>
       <span className="sr-only">{titre}</span>
     </span>
   );

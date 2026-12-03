@@ -27,7 +27,18 @@ function Bloque({ niv }: { niv: number }) {
 // ── Boutique ────────────────────────────────────────────────
 
 export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: string }) {
-  const [rayon, setRayon] = useState<"objets" | "decos" | "themes" | "cannes">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : "objets");
+  const [rayon, setRayon] = useState<"objets" | "decos" | "themes" | "cannes" | "machines">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : focus === "machines" ? "machines" : "objets");
+  const acheterMachine = async (cle: string) => {
+    if (occupe) return;
+    setOccupe(true);
+    try {
+      const n = await appel("machine", { cle });
+      majEtat(n);
+      toast(n.resultat?.n === 1 ? `${String(n.resultat?.nom)} : elle travaille déjà pour toi !` : `${String(n.resultat?.nom)} améliorée (niveau ${n.resultat?.n}) !`, "ok");
+      musique.tinte();
+    } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe(false);
+  };
   const [occupe, setOccupe] = useState(false);
   const acheter = async (type: string, cle: string, qte = 1) => {
     if (occupe) return;
@@ -41,7 +52,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
     } catch (e) { toast((e as Error).message, "erreur"); }
     setOccupe(false);
   };
-  const rayons = [["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"]] as const;
+  const rayons = [["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"], ["machines", "Machines"]] as const;
   const carte = "flex flex-col items-center rounded-3xl border border-white/10 bg-card/75 p-4 text-center";
   const bouton = "pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white disabled:opacity-40";
 
@@ -110,8 +121,15 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
             const s = etat.saisons[k];
             return (
               <div key={k} className={carte}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/peche/themes/${k}-mini.webp`} alt="" className="aspect-[3/2] w-full rounded-2xl object-cover" />
+                {!a && s && !s.dispo ? (
+                  // édition limitée hors saison : on garde la surprise, un cadenas à la place de l'aperçu
+                  <div className="flex aspect-[3/2] w-full items-center justify-center rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_center,#2a1856_0%,#0d0720_75%)]">
+                    <svg viewBox="0 0 24 24" className="h-12 w-12 text-[#ffe7a3]/80 drop-shadow-[0_0_10px_rgba(255,211,107,.35)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Verrouillé"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fillOpacity=".15" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.3" r="1.3" fill="currentColor" /></svg>
+                  </div>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/peche/themes/${k}-mini.webp`} alt="" className="aspect-[3/2] w-full rounded-2xl object-cover" />
+                )}
                 <p className="mt-2 font-semibold text-ink">{th.nom}</p>
                 {th.edition && <p className="text-[11px] font-semibold text-[#ffb3e6]">{th.edition}{s?.dispo ? ` · ${s.quand}` : ""}</p>}
                 {a ? (
@@ -130,6 +148,34 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
             );
           })}
         </div>
+      )}
+
+      {rayon === "machines" && (
+        <>
+          <p className="mx-auto mb-4 max-w-xl text-center text-sm text-ink-soft">Au début, tout se récolte à la main. Les machines prennent le relais petit à petit : elles produisent de la Poussière toutes seules, même quand tu n&apos;es pas là (jusqu&apos;à 4 heures).</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {Object.entries(cat.machines || {}).map(([k, m]) => {
+              const e = etat.auto?.machines[k];
+              const n = e?.n || 0;
+              return (
+                <div key={k} className={`${carte} ${e?.bloque ? "opacity-60" : n ? "border-[#ffe7a3]/30" : ""}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={k === "pulsar" ? "/peche/objets/coeur-nebularium.webp" : POUSSIERE} alt="" className={`h-20 w-20 object-contain ${n ? "pe-flotte" : ""}`} />
+                  <p className="mt-2 font-display text-lg font-bold text-ink">{m.nom}</p>
+                  <p className="mt-1 flex-1 text-xs text-ink-soft/80">{m.texte}</p>
+                  <p className="mt-2 text-xs font-semibold text-[#ffe7a3]">{n ? `Niveau ${n} / ${m.max}` : "Pas encore installée"}</p>
+                  <p className="text-[11px] text-ink-soft/70">{k === "pulsar" ? `${n ? `${n} battement${n > 1 ? "s" : ""}` : "1 battement"} par seconde${n ? "" : " au niveau 1"} · +1 par niveau` : `Chaque créature : ${n ? `${(0.2 * n).toFixed(1).replace(".", ",")} câlin/s` : "0,2 câlin/s au niveau 1"} · +0,2 par niveau`}</p>
+                  {e?.bloque ? <Bloque niv={e.niv} /> : n >= m.max ? <p className="mt-3 text-sm text-[#8ff0b5]">Niveau maximum ✓</p> : (
+                    <>
+                      <div className="mt-2"><Prix n={e?.prix ?? m.prix} /></div>
+                      <button type="button" className={bouton} disabled={occupe || etat.poussiere < (e?.prix ?? m.prix)} onClick={() => acheterMachine(k)}>{n ? "Améliorer" : "Installer"}</button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {rayon === "cannes" && (
