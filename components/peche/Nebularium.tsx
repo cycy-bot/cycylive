@@ -5,8 +5,9 @@
 // de la Poussière d'étoile. Mode « Décorer » : on pose et déplace les décorations sur l'îlot.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Creature, type Placement } from "./api";
+import { appel, COULEUR_RARETE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Creature, type Etat, type Placement } from "./api";
 import { DispositionScene } from "./Cadre";
+import { NomCreature } from "./NomCreature";
 import { avantDeco, effetsDeco } from "./effetsDecos";
 import { dessinerCiel, fondProfond } from "./ciel";
 import { Icone, IconeJeu } from "./Ornements";
@@ -579,6 +580,19 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       signaler("deco");
     } catch (e) { toast((e as Error).message, "erreur"); }
   };
+  // vendre : un premier toucher affiche le prix, un second confirme
+  const [aVendre, setAVendre] = useState<string | null>(null);
+  useEffect(() => { if (!aVendre) return; const k = setTimeout(() => setAVendre(null), 3500); return () => clearTimeout(k); }, [aVendre]);
+  useEffect(() => setAVendre(null), [decoChoisie]);
+  const vendreDeco = async (cle: string) => {
+    if (aVendre !== cle) { setAVendre(cle); return; }
+    setAVendre(null);
+    try {
+      const n = await appel("vendre-deco", { cle });
+      majEtat(n); setDecoChoisie(null); musique.tinte();
+      toast(`${String(n.resultat?.nom)} vendue : +${nombre(Number(n.resultat?.gain) || 0)} Poussière d'étoile`, "ok");
+    } catch (e) { toast((e as Error).message, "erreur"); }
+  };
   const rangerDeco = async (cle: string) => {
     try { majEtat(await appel("ranger", { cle })); setDecoChoisie(null); } catch (e) { toast((e as Error).message, "erreur"); }
   };
@@ -608,6 +622,18 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h14l-3.5-3.5" /><path d="M20 16H6l3.5 3.5" /></svg>
           </button>
         )}
+        {decoChoisie && decoChoisie !== "autel-fusion" && (
+          <button type="button" onClick={() => rangerDeco(decoChoisie)} className="pe-verre flex h-9 w-9 items-center justify-center rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15" aria-label="Ranger" title="Ranger dans ta collection (tu pourras la reposer)">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3.5 8.5h17v3h-17z" /><path d="M5 11.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5" /><path d="M10 15h4" /><path d="M8 8.5 9.5 5h5L16 8.5" /></svg>
+          </button>
+        )}
+        {decoChoisie && decoChoisie !== "autel-fusion" && etat.prix.decos[decoChoisie] && (
+          <button type="button" onClick={() => vendreDeco(decoChoisie)} className={`pe-verre flex h-9 items-center justify-center gap-1 rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15 ${aVendre === decoChoisie ? "px-3 !bg-[#ffe7a3]/20 ring-1 ring-[#ffe7a3]" : "w-9"}`} aria-label="Vendre" title={`Vendre pour ${nombre(Math.round(etat.prix.decos[decoChoisie].prix / 2))} Poussière d'étoile`}>
+            {aVendre === decoChoisie ? <span className="whitespace-nowrap text-xs font-bold">Vendre +{nombre(Math.round(etat.prix.decos[decoChoisie].prix / 2))} ?</span> : (
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M12 7.2l1.3 3.3 3.3 1.5-3.3 1.5L12 16.8l-1.3-3.3L7.4 12l3.3-1.5z" /></svg>
+            )}
+          </button>
+        )}
       </div>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
@@ -621,12 +647,12 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
                 <IconeJeu nom="amenager" className="h-7 w-7" />
               </button>
               {outils && (
-                <div className="pe-pop absolute right-0 top-12 z-10 grid w-[13.5rem] grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 shadow-2xl">
+                <div className="pe-pop absolute right-0 top-12 z-10 grid w-[15rem] grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 shadow-2xl">
                   {([
-                    ["outils-decorer", <IconeJeu key="a" nom="amenager" className="h-7 w-7" />, "Décorer", () => { setDecorer(true); setChoisie(null); signaler("decorer"); }],
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ["outils-decorer", <img key="a" src="/peche/decos/cristaux.webp" alt="" className="h-7 w-7 object-contain" />, "Décorer", () => { setDecorer(true); setChoisie(null); signaler("decorer"); }],
                     ["outils-themes", <Icone key="b" nom="theme" className="h-7 w-7 text-[#ffe7a3]" />, "Thèmes", () => { setThemes(true); setChoisie(null); }],
                     ["outils-nommer", <IconeJeu key="c" nom="crayon" className="h-7 w-7" />, "Nommer", () => signaler("renommer")],
-                    ["outils-boutique", <IconeJeu key="d" nom="boutique" className="h-7 w-7" />, "Décos", () => aller("boutique:decos")],
                   ] as const).map(([t, ic, nom, f]) => (
                     <button key={t} type="button" data-tuto={t} onClick={() => { setOutils(false); f(); }} className="flex flex-col items-center gap-1 rounded-xl bg-white/5 px-2 py-2 text-[11px] font-semibold text-ink hover:bg-white/10">
                       {ic}{nom}
@@ -664,7 +690,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
               <p className="flex-1 text-[11px] text-ink-soft/80">{decoChoisie ? cat.decos[decoChoisie]?.nom : "Touche une décoration pour la poser, puis fais-la glisser sur l'îlot."}</p>
               {decoChoisie && (
                 <>
-                  {decoChoisie !== "autel-fusion" && <button type="button" onClick={() => rangerDeco(decoChoisie)} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-ink hover:bg-white/20">Ranger</button>}
                 </>
               )}
             </div>
@@ -703,7 +728,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       </div>
     );
   } else if (creature) {
-    console_ = <FicheCreature c={creature} cat={cat} objets={etat.objets} poussiere={etat.poussiere} occupe={occupe} agir={agir} fermer={() => setChoisie(null)} />;
+    console_ = <FicheCreature c={creature} cat={cat} objets={etat.objets} poussiere={etat.poussiere} occupe={occupe} agir={agir} fermer={() => setChoisie(null)} majEtat={majEtat} toast={toast} />;
   } else if (etat.creatures.length > 0 && replie && etat.tuto.fini) {
     console_ = (
       <button type="button" onClick={() => replier(false)} className="pe-verre flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-3 text-[11px] font-semibold text-ink-soft hover:text-ink" aria-label="Afficher mes créatures">
@@ -737,7 +762,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   return <DispositionScene scene={sceneNeb} console={console_} tuto="scene-neb" zone="zone-neb" apart={decorer || themes ? 112 : 0} />;
 }
 
-function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void }) {
+function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEtat, toast }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void }) {
   const [plus, setPlus] = useState(false);
   // objets précieux (festin, élixir) : un premier toucher demande confirmation, pour ne pas les utiliser par erreur
   const [confirme, setConfirme] = useState<string | null>(null);
@@ -757,7 +782,8 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer }: { c:
           <img src={srcCreature(c.e, c.s)} alt="" className="relative h-full w-full object-contain" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-ink">{c.nom} <span className="font-semibold text-[#ffe7a3]">· Niv. {c.n}</span></p>
+          <p className="flex min-w-0 items-center gap-1 text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /> <span className="shrink-0 font-semibold text-[#ffe7a3]">· Niv. {c.n}</span></p>
+          {c.perso && c.espece && <p className="-mt-0.5 text-[10px] text-ink-soft/70">{c.espece}</p>}
           <div className="mt-0.5 flex items-center gap-1.5">
             <Icone nom="coeur" className="h-3.5 w-3.5 shrink-0" />
             <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></div>

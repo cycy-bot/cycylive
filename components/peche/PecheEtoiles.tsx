@@ -452,7 +452,7 @@ function Inviter({ fermer }: { fermer: () => void }) {
 
 function Compteur({ icone, coeur, valeur, titre, couleur, jauge, parSec }: { icone?: string; coeur?: boolean; valeur: number | string; titre: string; couleur: string; jauge?: number; parSec?: number }) {
   return (
-    <span className="pe-verre relative flex h-10 items-center gap-1.5 overflow-hidden rounded-full pl-1.5 pr-3 text-sm font-bold sm:text-base" style={{ color: couleur }} title={titre}>
+    <span className="pe-verre relative flex h-10 w-[6.6rem] shrink-0 items-center gap-1.5 overflow-hidden rounded-full pl-1.5 pr-2 text-sm font-bold sm:w-[7.4rem] sm:text-base" style={{ color: couleur }} title={titre}>
       {jauge != null && <span className="absolute inset-y-0 left-0 bg-[#ff7ec0]/15 transition-all duration-500" style={{ width: `${Math.max(0, Math.min(1, jauge)) * 100}%` }} />}
       {coeur ? (
         <svg viewBox="0 0 24 24" className="relative h-7 w-7 drop-shadow-[0_0_6px_rgba(255,126,192,.7)]" aria-hidden><path fill="url(#pe-g)" d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.5.7-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z" /><defs><linearGradient id="pe-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffc2e4" /><stop offset="1" stopColor="#ff5fae" /></linearGradient></defs></svg>

@@ -5,8 +5,9 @@
 // La prise est tirée par CycyBot au lancer ; le site ne fait que l'animer.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Prise } from "./api";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat, type Prise } from "./api";
 import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, srcCreature, tailleCreature, W, type Particule } from "./moteur";
+import { NomCreature } from "./NomCreature";
 import { DispositionScene } from "./Cadre";
 import { Doigt, Icone } from "./Ornements";
 import { musique } from "./musique";
@@ -14,7 +15,7 @@ import type { Jeu } from "./PecheEtoiles";
 
 type Phase = "repos" | "lance" | "attente" | "ferrage" | "remonte" | "fuite" | "carte";
 type Carte =
-  | { type: "creature"; e: string; nom: string; rarete: string; gain: number; parfait: boolean; nouvelleEspece: boolean }
+  | { type: "creature"; id: number; e: string; nom: string; rarete: string; gain: number; parfait: boolean; nouvelleEspece: boolean }
   | { type: "tresor"; tresor: string; nom: string; gain: number; objetNom: string | null }
   | { type: "echappee"; gain: number };
 
@@ -135,7 +136,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
         gerbe(s.ps, s.hook.x, SURFACE, 60, [coul, "#ffffff", "#ffe7a3"], { vitesse: 440, taille: 10 });
         changer("remonte");
         setTimeout(() => {
-          setCarte({ type: "creature", e, nom: String(r.nom), rarete: String(r.rarete), gain: Number(r.gain) || 0, parfait: !!r.parfait, nouvelleEspece: !!r.nouvelleEspece });
+          setCarte({ type: "creature", id: Number(r.creature), e, nom: String(r.nom), rarete: String(r.rarete), gain: Number(r.gain) || 0, parfait: !!r.parfait, nouvelleEspece: !!r.nouvelleEspece });
           changer("carte");
         }, 1400);
       }
@@ -450,7 +451,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
 
   const surcouche = carte && phase === "carte" ? (
     <div className="flex h-full w-full items-center justify-center rounded-[22px] bg-[#0b0817]/55 backdrop-blur-[2px]">
-      <CartePrise carte={carte} cat={cat} reste={reste} onFermer={() => { setCarte(null); S.current.remonte = null; changer("repos"); }} aller={aller} />
+      <CartePrise carte={carte} cat={cat} reste={reste} etat={etat} majEtat={majEtat} toast={toast} onFermer={() => { setCarte(null); S.current.remonte = null; changer("repos"); }} aller={aller} />
     </div>
   ) : null;
 
@@ -465,7 +466,7 @@ function Bulle({ texte }: { texte: string }) {
   );
 }
 
-function CartePrise({ carte, cat, reste, onFermer, aller }: { carte: Carte; cat: Catalogue; reste: number; onFermer: () => void; aller: (o: string) => void }) {
+function CartePrise({ carte, cat, reste, onFermer, aller, etat, majEtat, toast }: { carte: Carte; cat: Catalogue; reste: number; onFermer: () => void; aller: (o: string) => void; etat: Etat; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void }) {
   const couleur = carte.type === "creature" ? COULEUR_RARETE[carte.rarete] : carte.type === "tresor" ? "#ffd36b" : "#c9b8ff";
   return (
     <div className="pe-carte relative max-h-full w-full max-w-xs overflow-y-auto rounded-3xl border border-white/15 bg-gradient-to-b from-[#2a1659]/95 to-[#140b2c]/95 p-4 text-center shadow-2xl sm:p-5" style={{ boxShadow: `0 0 60px ${couleur}55` }}>
@@ -478,7 +479,11 @@ function CartePrise({ carte, cat, reste, onFermer, aller }: { carte: Carte; cat:
             <img src={srcCreature(carte.e, 1)} alt={carte.nom} className="pe-flotte relative h-full w-full object-contain" />
           </div>
           <p className="text-sm text-ink-soft">Tu as pêché</p>
-          <h3 className="font-display text-xl font-bold text-ink sm:text-2xl">{carte.nom}</h3>
+          <h3 className="flex justify-center font-display text-xl font-bold text-ink sm:text-2xl">
+            {etat.creatures.some((c) => c.id === carte.id)
+              ? <NomCreature id={carte.id} nom={etat.creatures.find((c) => c.id === carte.id)!.nom} majEtat={majEtat} toast={toast} taille="h-4 w-4" />
+              : carte.nom}
+          </h3>
           <p className="mt-1 text-sm font-semibold" style={{ color: couleur }}>{NOMS_RARETE[carte.rarete]}{carte.parfait ? " · Ferrage parfait : niveau 2 !" : ""}</p>
         </>
       )}
