@@ -50,17 +50,18 @@ const FACTEUR_RARETE: Record<string, number> = { commune: 0.92, rare: 1, epique:
 /** Taille d'une créature dans la scène (1536 × 1024) : bébés petits, adultes grands, légendaires majestueux. */
 export function tailleCreature(e: string, s: number, rarete: string): [number, number] {
   const d = IMG_CREATURES[`${e}-${s}`] || [300, 300, 300];
-  const L = (88 + 0.245 * d[2]) * (FACTEUR_RARETE[rarete] || 1);
+  // un peu plus petites qu'avant : bébé ≈ 120, jeune ≈ 165, adulte ≈ 210 (les décors gardent une échelle crédible)
+  const L = (70 + 0.2 * d[2]) * (FACTEUR_RARETE[rarete] || 1);
   const r = d[0] / d[1];
   return [L * Math.sqrt(r), L / Math.sqrt(r)];
 }
 
 // Taille de base des décorations (hauteur, à l'arrière de l'îlot) : certaines sont plus grandes que d'autres
 const TAILLE_DECO: Record<string, number> = {
-  // petits (≈ une créature bébé), moyens, grands (plus hauts qu'une créature adulte)
-  "champignons-etoiles": 100, "cristaux": 115, "banc-nuage": 105, "boite-musique": 115, "couveuse-etoile": 120, "lanterne-lune": 135, "mini-trou-noir": 130,
-  "fougere-aurore": 155, "telescope": 165, "mini-saturne": 160, "satellite": 165, "neon-cycy": 150, "fontaine-poussiere": 170, "horloge-celeste": 170,
-  "mini-fusee": 220, "chateau-lunaire": 215, "arche-constellation": 250, "phare-lunaire": 265, "autel-fusion": 235,
+  // petits (≈ un bébé), moyens (≈ une créature adulte), grands (nettement plus hauts qu'une adulte)
+  "champignons-etoiles": 120, "cristaux": 135, "boite-musique": 130, "couveuse-etoile": 145, "mini-trou-noir": 150, "lanterne-lune": 175,
+  "banc-nuage": 180, "fougere-aurore": 200, "telescope": 210, "mini-saturne": 190, "satellite": 200, "neon-cycy": 180, "fontaine-poussiere": 215, "horloge-celeste": 215,
+  "mini-fusee": 290, "chateau-lunaire": 280, "arche-constellation": 320, "phare-lunaire": 340, "autel-fusion": 250,
 };
 /** Taille d'une décoration posée à la profondeur y (0,66 au fond de l'îlot → 0,97 devant). */
 export function tailleDeco(cle: string, y: number): [number, number] {

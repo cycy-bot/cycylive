@@ -84,7 +84,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   }, [etat.creatures]);
 
   // yeux fermés préchargés : ils doivent s'afficher dès le premier câlin
-  useEffect(() => { for (const c of etat.creatures) if (AVEC_DODO.has(c.e)) img(srcCreature(c.e, c.s, true)); img(COEUR_IMG); img(BULLE_IMG); img(COFFRE_IMG); }, [etat.creatures]);
+  useEffect(() => { for (const c of etat.creatures) if (AVEC_DODO.has(c.e)) img(srcCreature(c.e, c.s, true)); img(COEUR_IMG); img(BULLE_IMG); img(COFFRE_IMG); img("/peche/objets/coeur-nebularium.webp"); }, [etat.creatures]);
 
   // ── Coffre surprise : le serveur dit dans combien de temps il apparaît ; un seul à la fois ──
   const coffre = useRef<{ des: number; x: number; y: number; ouvre: number; ouvert: boolean } | null>(null);
@@ -286,10 +286,18 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         if (f.type === "texte") {
           c.save();
           c.globalAlpha = u < 0.8 ? 1 : (1 - u) / 0.2;
-          c.font = `bold ${f.petit ? 34 : 40}px system-ui, sans-serif`; c.textAlign = "center";
-          c.lineWidth = 6; c.strokeStyle = "#2a1255"; c.fillStyle = f.couleur || "#ffe7a3";
-          const x = a ? a.x : f.x || 768, y = (a ? a.y - a.h * 0.6 : f.y || 400) - u * (f.petit ? 90 : 70);
-          c.strokeText(f.texte || "", x, y); c.fillText(f.texte || "", x, y);
+          c.textAlign = "center";
+          const x = a ? a.x : f.x || 768, y = (a ? a.y - a.h * 0.6 : f.y || 400) - u * (f.petit ? 60 : 70);
+          if (f.petit) {
+            // discret mais lisible : plus petit, demi-gras, une ombre douce au lieu du contour
+            c.font = "600 25px system-ui, sans-serif";
+            c.shadowColor = "rgba(30,10,60,.75)"; c.shadowBlur = 8; c.shadowOffsetY = 1;
+            c.fillStyle = f.couleur || "#ffe7a3"; c.fillText(f.texte || "", x, y);
+          } else {
+            c.font = "bold 40px system-ui, sans-serif";
+            c.lineWidth = 6; c.strokeStyle = "#2a1255"; c.fillStyle = f.couleur || "#ffe7a3";
+            c.strokeText(f.texte || "", x, y); c.fillText(f.texte || "", x, y);
+          }
           c.restore();
           continue;
         }
@@ -393,7 +401,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       gerbe(ps.current, COEUR.x, COEUR.y, 5, ["#ffb3dd", "#ffe7a3", "#ffffff"], { vitesse: 160, taille: 6, haut: 40 });
       if (Math.random() < 0.45) popCoeurs(ps.current, COEUR.x, COEUR.y - COEUR.r * 0.5, 1);
       if (Math.random() < 0.35) popBulles(ps.current, COEUR.x, COEUR.y, 1 + Math.floor(Math.random() * 2), COEUR.r * 1.4);
-      effets.current.push({ type: "texte", texte: `+${petit(g)}`, couleur: "#ffe7a3", x: COEUR.x + (Math.random() - 0.5) * 90, y: COEUR.y - COEUR.r * 0.8, t0: t, duree: 0.9, petit: true });
+      effets.current.push({ type: "texte", texte: `+${petit(g)}`, couleur: "#ffe7a3", x: COEUR.x + (Math.random() - 0.5) * 110, y: COEUR.y - COEUR.r * 1.1, t0: t, duree: 0.9, petit: true });
       signaler("coeur");
       setChoisie(null);
       return;
@@ -415,7 +423,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         popCoeurs(ps.current, a.x, a.y - a.h * a.ech * 0.35, 2 + Math.floor(Math.random() * 2));
         if (Math.random() < 0.5) popBulles(ps.current, a.x, a.y, 1 + Math.floor(Math.random() * 2), a.w * 0.6);
         if (gain > 0) {
-          effets.current.push({ type: "texte", texte: `+${petit(gain)}`, couleur: "#ffe7a3", x: x + (Math.random() - 0.5) * 40, y: y - 20, t0: t, duree: 0.9, petit: true });
+          effets.current.push({ type: "texte", texte: `+${petit(gain)}`, couleur: "#ffe7a3", x: a.x + (Math.random() - 0.5) * 50, y: a.y - a.h * a.ech * 0.62 - 18, t0: t, duree: 0.9, petit: true });
           signaler("calin");
         }
         return;
@@ -818,34 +826,16 @@ function dessinerCoeur(c: CanvasRenderingContext2D, t: number, tape: number) {
   c.fillStyle = h; c.fillRect(x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4);
   c.globalCompositeOperation = "source-over";
   c.translate(x, y); c.scale(k, k);
-  const forme = () => {
-    c.beginPath();
-    c.moveTo(0, r * 0.95);
-    c.bezierCurveTo(-r * 1.45, r * 0.05, -r * 0.95, -r * 1.05, 0, -r * 0.42);
-    c.bezierCurveTo(r * 0.95, -r * 1.05, r * 1.45, r * 0.05, 0, r * 0.95);
-    c.closePath();
-  };
-  // corps de cristal
-  forme();
-  const g = c.createLinearGradient(-r, -r, r, r);
-  g.addColorStop(0, "#ffb8e2"); g.addColorStop(0.45, "#f0609f"); g.addColorStop(1, "#7a35e8");
-  c.fillStyle = g; c.fill();
-  // lumière intérieure
-  c.save(); forme(); c.clip();
-  const l = c.createRadialGradient(-r * 0.1, r * 0.05, 2, 0, 0, r * 1.1);
-  l.addColorStop(0, `rgba(255,235,250,${0.3 + b * 4 + rebond})`); l.addColorStop(0.45, "rgba(255,180,230,.08)"); l.addColorStop(1, "rgba(60,20,120,.45)");
-  c.fillStyle = l; c.fillRect(-r * 1.5, -r * 1.5, r * 3, r * 3);
-  // facettes
-  c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(0, -r * 0.42); c.lineTo(-r * 0.25, r * 0.2); c.lineTo(0, r * 0.95); c.moveTo(-r * 0.25, r * 0.2); c.lineTo(-r * 0.95, -r * 0.2); c.moveTo(0, -r * 0.42); c.lineTo(r * 0.3, r * 0.15); c.lineTo(r * 0.95, -r * 0.25); c.stroke();
-  // reflet
-  c.fillStyle = "rgba(255,255,255,.55)";
-  c.beginPath(); c.ellipse(-r * 0.48, -r * 0.42, r * 0.2, r * 0.1, -0.6, 0, Math.PI * 2); c.fill();
-  c.restore();
-  // liseré doré
-  forme();
-  c.strokeStyle = "#ffd36b"; c.lineWidth = 5; c.stroke();
-  c.strokeStyle = "rgba(255,245,210,.8)"; c.lineWidth = 1.5; c.stroke();
+  const ci = img("/peche/objets/coeur-nebularium.webp");
+  if (pret(ci)) {
+    const cw = r * 2.25, ch = cw * (ci.naturalHeight / ci.naturalWidth);
+    c.drawImage(ci, -cw / 2, -ch * 0.52, cw, ch);
+    // éclat de lumière au battement
+    if (b + rebond > 0.01) {
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = Math.min(0.5, (b + rebond) * 4);
+      c.drawImage(ci, -cw / 2, -ch * 0.52, cw, ch);
+    }
+  }
   c.restore();
   // petites étoiles en orbite
   for (let i = 0; i < 3; i++) {

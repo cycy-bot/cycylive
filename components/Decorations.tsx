@@ -13,6 +13,7 @@
 // Rien ne bouge si l'utilisateur préfère réduire les animations.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { useSaison } from "@/lib/saison";
 
 type Particule = "neige" | "chauvesSouris" | "confettis" | "petales" | "coeurs" | "filantes" | "feuilles";
@@ -255,13 +256,16 @@ function Particules({ d }: { d: Decor }) {
     document.addEventListener("visibilitychange", visible);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", taille); document.removeEventListener("visibilitychange", visible); };
   }, [d]);
-  return <canvas ref={ref} className="pointer-events-none fixed inset-0 z-[45] h-full w-full" aria-hidden />;
+  return <canvas ref={ref} className="deco-particules pointer-events-none fixed inset-0 z-[45] h-full w-full" aria-hidden />;
 }
 
 export default function Decorations() {
   const saison = useSaison();
   const cle = saison?.decor || "aucune";
   const d = DECORS[cle];
+  // Sur les jeux, le décor reste visible mais passe derrière l'écran de jeu
+  const jeux = (usePathname() || "").startsWith("/jeux");
+  useEffect(() => { document.documentElement.classList.toggle("deco-arriere", jeux); }, [jeux]);
   useEffect(() => {
     const html = document.documentElement;
     for (const k of Object.keys(DECORS)) html.classList.toggle("deco-" + k, k === cle);
@@ -271,7 +275,7 @@ export default function Decorations() {
     <>
       <Particules key={cle} d={d} />
       <Guirlande d={d} />
-      {d.toiles ? <div className="pointer-events-none fixed left-0 right-0 top-20 z-[44] hidden md:block" aria-hidden><Toile /><Toile droite /></div> : null}
+      {d.toiles ? <div className="pointer-events-none deco-toiles fixed left-0 right-0 top-20 z-[44] hidden md:block" aria-hidden><Toile /><Toile droite /></div> : null}
       <style>{`
         .deco-guirlande{position:fixed;left:0;right:0;top:80px;z-index:49;height:34px;pointer-events:none}
         .deco-ampoule{filter:drop-shadow(0 0 4px currentColor);animation:deco-clignote 2.4s ease-in-out infinite}
@@ -280,6 +284,8 @@ export default function Decorations() {
         .deco-fil{width:1.5px;background:linear-gradient(#5b4a7a,#d4b06a)}
         @keyframes deco-balance{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
         .deco-toile{position:absolute;top:0}
+        html.deco-arriere main{position:relative}
+        html.deco-arriere .deco-particules,html.deco-arriere .deco-guirlande,html.deco-arriere .deco-toiles{z-index:0}
         ${d.neigeSol ? `html footer{position:relative}
         html footer::before{content:"";position:absolute;left:0;right:0;top:-9px;height:14px;pointer-events:none;
           background:radial-gradient(15px 9px at 13px 14px,#fff 98%,transparent) 0 0/26px 14px repeat-x;opacity:.9;filter:drop-shadow(0 -2px 6px #ffffff66)}` : ""}
