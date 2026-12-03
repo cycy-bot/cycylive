@@ -34,12 +34,16 @@ export const srcCreature = (e: string, s: number, dodo = false) => `/peche/creat
 export const srcDeco = (cle: string) => `/peche/decos/${cle}.webp`;
 export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe"]);
 
-export type Mode = "queue" | "meduse" | "ailes" | "serpent" | "vertical" | "flotte" | "crabe" | "axolotl";
+export type Mode = "queue" | "meduse" | "pieuvre" | "ailes" | "serpent" | "vertical" | "flotte" | "crabe" | "axolotl" | "bulle" | "souple" | "etoile";
 export const MODES: Record<string, Mode> = {
-  meduzaline: "meduse", pieuvrastre: "meduse", comete: "queue", celestiale: "queue", lanterne: "queue",
+  meduzaline: "meduse", pieuvrastre: "pieuvre", comete: "souple", celestiale: "queue", lanterne: "queue",
   orbitorte: "flotte", aurorae: "ailes", bulloto: "axolotl", draconis: "serpent", hippocosme: "vertical",
-  meteocrabe: "crabe", scintil: "flotte",
+  meteocrabe: "crabe", scintil: "etoile",
 };
+// Un stade peut bouger autrement que les autres (le bébé Bulloto vit dans une bulle)
+const MODES_STADE: Record<string, Mode> = { "bulloto-1": "bulle" };
+export const modeDe = (e: string, s: number): Mode => MODES_STADE[`${e}-${s}`] || MODES[e] || "flotte";
+
 const FACTEUR_RARETE: Record<string, number> = { commune: 0.92, rare: 1, epique: 1.08, legendaire: 1.2 };
 
 /** Taille d'une créature dans la scène (1536 × 1024) : bébés petits, adultes grands, légendaires majestueux. */
@@ -74,46 +78,84 @@ export const hautIlot = (x: number) => 0.675 + 0.16 * Math.pow((x - 0.5) / 0.5, 
  * t en secondes, ph = phase propre à la créature, dir = 1 tournée vers la droite (les images regardent à gauche).
  */
 export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageElement, x: number, y: number, w: number, h: number, mode: Mode, t: number, ph: number, dir = -1, force = 1) {
+  // Tout est lent et souple : de petites amplitudes, des rythmes de respiration plutôt que des frétillements.
   const iw = im.naturalWidth, ih = im.naturalHeight;
+  const f = Math.min(1.6, Math.max(0.6, force));
   c.save();
   c.translate(x, y);
   if (dir > 0) c.scale(-1, 1);
-  const N = 18;
-  if (mode === "queue") {
-    // tête à gauche immobile, la queue (à droite) ondule de haut en bas
+  const N = 20;
+  const bandesV = (decal: (u: number) => number) => {
     for (let i = 0; i < N; i++) {
       const u = i / N, u2 = (i + 1) / N;
-      const poids = Math.pow(Math.max(0, (u - 0.32) / 0.68), 1.6);
-      const dy = Math.sin(t * 4.2 * force - u * 5 + ph) * h * 0.07 * poids;
-      c.drawImage(im, u * iw, 0, (u2 - u) * iw + 1, ih, -w / 2 + u * w, -h / 2 + dy, (u2 - u) * w + 0.8, h);
+      c.drawImage(im, u * iw, 0, (u2 - u) * iw + 1, ih, -w / 2 + u * w, -h / 2 + decal((u + u2) / 2), (u2 - u) * w + 0.8, h);
     }
-  } else if (mode === "ailes") {
-    // raie : les deux bouts des ailes battent ensemble
-    const bat = Math.sin(t * 2.4 * force + ph);
-    for (let i = 0; i < N; i++) {
-      const u = i / N, u2 = (i + 1) / N;
-      const m = Math.abs((u + u2) / 2 - 0.5) * 2;
-      const dy = -bat * h * 0.1 * Math.pow(m, 1.6);
-      c.drawImage(im, u * iw, 0, (u2 - u) * iw + 1, ih, -w / 2 + u * w, -h / 2 + dy, (u2 - u) * w + 0.8, h);
-    }
-  } else if (mode === "meduse" || mode === "serpent" || mode === "vertical" || mode === "axolotl") {
-    // bandes horizontales décalées de gauche à droite, de plus en plus vers le bas
-    const pulse = mode === "meduse" ? Math.sin(t * 1.8 * force + ph) : 0;
-    const sy = 1 + pulse * 0.045, sx = 1 - pulse * 0.035;
-    c.scale(sx, sy);
+  };
+  const bandesH = (decal: (v: number) => number, largeur: (v: number) => number = () => 1) => {
     for (let i = 0; i < N; i++) {
       const v = i / N, v2 = (i + 1) / N;
-      let dx = 0;
-      if (mode === "meduse") dx = Math.sin(t * 2.2 * force - v * 4.5 + ph) * w * 0.06 * Math.pow(Math.max(0, (v - 0.4) / 0.6), 1.2);
-      else if (mode === "serpent") dx = Math.sin(t * 1.9 * force - v * 6 + ph) * w * 0.07 * (0.25 + 0.75 * v);
-      else if (mode === "vertical") dx = Math.sin(t * 1.6 * force - v * 4 + ph) * w * 0.07 * Math.pow(v, 1.6);
-      else dx = Math.sin(t * 2.6 * force - v * 4 + ph) * w * 0.045 * Math.pow(Math.max(0, (v - 0.35) / 0.65), 1.3);
-      c.drawImage(im, 0, v * ih, iw, (v2 - v) * ih + 1, -w / 2 + dx, -h / 2 + v * h, w, (v2 - v) * h + 0.8);
+      const k = largeur((v + v2) / 2);
+      c.drawImage(im, 0, v * ih, iw, (v2 - v) * ih + 1, -(w * k) / 2 + decal((v + v2) / 2), -h / 2 + v * h, w * k, (v2 - v) * h + 0.8);
     }
+  };
+  if (mode === "queue") {
+    // poisson de profil (tête à gauche) : seule la nageoire caudale ondule, doucement
+    bandesV((u) => Math.sin(t * 2.1 * f - u * 3.2 + ph) * h * 0.045 * Math.pow(Math.max(0, (u - 0.55) / 0.45), 1.8));
+  } else if (mode === "ailes") {
+    // raie : les ailes se soulèvent et retombent lentement, comme un vol sous l'eau
+    const bat = Math.sin(t * 1.15 * f + ph);
+    bandesV((u) => -bat * h * 0.075 * Math.pow(Math.abs(u - 0.5) * 2, 1.7));
+  } else if (mode === "meduse") {
+    // méduse : l'ombrelle se contracte puis se relâche ; les tentacules suivent avec un temps de retard
+    const p = Math.sin(t * 0.95 * f + ph);
+    c.scale(1 - p * 0.03, 1 + p * 0.035);
+    bandesH(
+      (v) => Math.sin(t * 0.95 * f + ph - v * 2.6) * w * 0.03 * Math.pow(Math.max(0, (v - 0.45) / 0.55), 1.4),
+      (v) => 1 - Math.sin(t * 0.95 * f + ph - 1.2) * 0.05 * Math.max(0, (v - 0.45) / 0.55),
+    );
+  } else if (mode === "pieuvre") {
+    // pieuvre : la tête respire, les bras s'ouvrent et se referment ensemble, avec un léger balancement
+    const p = Math.sin(t * 0.8 * f + ph);
+    c.scale(1 + p * 0.015, 1 - p * 0.02);
+    bandesH(
+      (v) => Math.sin(t * 0.6 + ph - v * 2) * w * 0.012 * Math.max(0, (v - 0.5) / 0.5),
+      (v) => 1 + Math.sin(t * 0.8 * f + ph - v * 1.6) * 0.06 * Math.pow(Math.max(0, (v - 0.48) / 0.52), 1.2),
+    );
+  } else if (mode === "serpent") {
+    // dragon : une longue ondulation lente qui parcourt le corps
+    bandesH((v) => Math.sin(t * 1.05 * f - v * 4.2 + ph) * w * 0.045 * (0.2 + 0.8 * v));
+  } else if (mode === "vertical") {
+    // hippocampe : le corps se balance, la queue enroulée suit à peine
+    c.rotate(Math.sin(t * 0.7 + ph) * 0.04);
+    bandesH((v) => Math.sin(t * 0.9 * f - v * 2.4 + ph) * w * 0.03 * Math.pow(v, 1.8));
+  } else if (mode === "axolotl") {
+    // axolotl : branchies et queue ondulent doucement
+    bandesH((v) => Math.sin(t * 1.2 * f - v * 3 + ph) * w * 0.025 * Math.pow(Math.max(0, (v - 0.4) / 0.6), 1.4));
+  } else if (mode === "bulle") {
+    // dans sa bulle : la bulle se déforme à peine, comme une bulle de savon, et tourne un tout petit peu
+    const a = Math.sin(t * 1.3 + ph), b = Math.sin(t * 0.85 + ph * 1.7);
+    c.rotate(Math.sin(t * 0.4 + ph) * 0.05);
+    c.transform(1, b * 0.012, a * 0.012, 1, 0, 0);
+    c.scale(1 + a * 0.022, 1 - a * 0.02);
+    c.drawImage(im, -w / 2, -h / 2, w, h);
+  } else if (mode === "souple") {
+    // comète (queue repliée) : tout le corps se plie en douceur depuis la tête, sans frétiller
+    const pivot = -w * 0.28;
+    c.translate(pivot, 0);
+    c.transform(1, Math.sin(t * 1.25 * f + ph) * 0.07, 0, 1, 0, 0);
+    c.rotate(Math.sin(t * 0.6 + ph) * 0.03);
+    c.translate(-pivot, 0);
+    c.drawImage(im, -w / 2, -h / 2, w, h);
+  } else if (mode === "etoile") {
+    // scintil : flotte et pivote lentement, en respirant
+    const p = Math.sin(t * 1.1 + ph);
+    c.rotate(Math.sin(t * 0.5 + ph) * 0.08);
+    c.scale(1 + p * 0.03, 1 + p * 0.03);
+    c.drawImage(im, -w / 2, -h / 2, w, h);
   } else {
-    // flotte (tortue, scintil) et crabe : l'image entière, qui se balance doucement
-    const a = mode === "crabe" ? Math.sin(t * 7 + ph) * 0.025 : Math.sin(t * 1.3 + ph) * 0.07;
-    const sq = mode === "crabe" ? 1 + Math.abs(Math.sin(t * 7 + ph)) * 0.03 : 1 + Math.sin(t * 2 + ph) * 0.02;
+    // flotte (tortue) et crabe
+    const a = mode === "crabe" ? Math.sin(t * 4.5 + ph) * 0.015 : Math.sin(t * 0.7 + ph) * 0.035;
+    const sq = mode === "crabe" ? 1 + Math.abs(Math.sin(t * 4.5 + ph)) * 0.015 : 1 + Math.sin(t * 1.1 + ph) * 0.012;
     c.rotate(a);
     c.scale(1 / Math.sqrt(sq), sq);
     c.drawImage(im, -w / 2, -h / 2, w, h);

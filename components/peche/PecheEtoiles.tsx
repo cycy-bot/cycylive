@@ -104,8 +104,12 @@ export default function PecheEtoiles() {
     if (Math.abs(r.top - 86) > 30) window.scrollTo({ top: window.scrollY + r.top - 86, behavior: "smooth" });
   }, [pretAffiche]);
 
+  const [focus, setFocus] = useState("");
   const aller = useCallback((o: string) => {
-    const v = o as Vue;
+    // « boutique:ticket » : ouvre la boutique sur l'objet à acheter, mis en lumière
+    const [cle, objet] = o.split(":");
+    setFocus(objet || "");
+    const v = cle as Vue;
     setVue(v);
     setMenu(false);
     if (v === "peche" || v === "nebularium") setScene(v);
@@ -236,7 +240,7 @@ export default function PecheEtoiles() {
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
                   {vue === "fusion" && <Fusion {...jeu} />}
-                  {vue === "boutique" && <Boutique {...jeu} />}
+                  {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
                   {vue === "missions" && <Missions {...jeu} />}
                   {vue === "collection" && <Collection {...jeu} />}
                 </div>
@@ -353,7 +357,7 @@ function Compteur({ icone, coeur, valeur, titre, couleur, jauge }: { icone?: str
         // eslint-disable-next-line @next/next/no-img-element
         <img src={icone} alt="" className="relative h-7 w-7" />
       )}
-      <span key={String(valeur)} className="pe-compte relative tabular-nums">{valeur}</span>
+      <span className="relative tabular-nums">{valeur}</span>
       <span className="sr-only">{titre}</span>
     </span>
   );

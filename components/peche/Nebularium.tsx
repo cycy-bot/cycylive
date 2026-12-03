@@ -9,7 +9,7 @@ import { appel, COULEUR_RARETE, ICONE_OBJET, NOMS_RARETE, POUSSIERE, signaler, t
 import { DispositionScene } from "./Cadre";
 import type { Jeu } from "./PecheEtoiles";
 import {
-  ajuster, AVEC_DODO, DE_FACE, dessinerParticules, dessinerVivante, gerbe, H, hautIlot, img, MODES, pointScene, pret, srcCreature, srcDeco, tailleCreature, tailleDeco, W, type Particule,
+  ajuster, AVEC_DODO, DE_FACE, modeDe, dessinerParticules, dessinerVivante, gerbe, H, hautIlot, img, MODES, pointScene, pret, srcCreature, srcDeco, tailleCreature, tailleDeco, W, type Particule,
 } from "./moteur";
 
 type Agent = {
@@ -84,13 +84,13 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
 
       // lumière qui respire
       const g = c.createRadialGradient(768, 420, 40, 768, 420, 620);
-      g.addColorStop(0, `rgba(255,200,255,${0.07 + Math.sin(t * 0.8) * 0.035})`);
+      g.addColorStop(0, `rgba(255,200,255,${0.07 + Math.sin(t * 0.5) * 0.02})`);
       g.addColorStop(1, "rgba(255,200,255,0)");
       c.fillStyle = g;
       c.fillRect(0, 0, W, H);
 
       // particules qui flottent dans la bulle
-      if (Math.random() < dt * 6) ambiance.push({ x: 260 + Math.random() * 1016, y: 650 + Math.random() * 100, vx: (Math.random() - 0.5) * 12, vy: -14 - Math.random() * 22, vie: 6 + Math.random() * 4, age: 0, taille: 1.6 + Math.random() * 2.6, couleur: ["#ffe9b0", "#f3c8ff", "#c8e6ff"][Math.floor(Math.random() * 3)], forme: Math.random() < 0.7 ? "rond" : "etoile" });
+      if (Math.random() < dt * 3) ambiance.push({ x: 260 + Math.random() * 1016, y: 650 + Math.random() * 100, vx: (Math.random() - 0.5) * 12, vy: -14 - Math.random() * 22, vie: 6 + Math.random() * 4, age: 0, taille: 1.6 + Math.random() * 2.6, couleur: ["#ffe9b0", "#f3c8ff", "#c8e6ff"][Math.floor(Math.random() * 3)], forme: Math.random() < 0.7 ? "rond" : "etoile" });
       dessinerParticules(c, ambiance, dt);
 
       // décorations et crabes, triés par profondeur
@@ -213,7 +213,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
     if (!pret(i)) return;
     const crabe = MODES[a.e] === "crabe";
     const saut = a.saut > t ? Math.sin((1 - (a.saut - t) / 0.6) * Math.PI) : 0;
-    const y = a.y + Math.sin(t * 1.3 + a.ph) * (crabe ? 1.5 : 6) * a.ech - saut * 26;
+    const y = a.y + Math.sin(t * 0.8 + a.ph) * (crabe ? 1 : 4) * a.ech - saut * 18;
     const w = a.w * a.ech, h = a.h * a.ech;
     if (choisi) {
       c.save();
@@ -226,7 +226,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ac
       c.restore();
     }
     dessinerVivante(c, i, {
-      x: a.x, y, w: a.w, h: a.h, mode: MODES[a.e] || "flotte", t, ph: a.ph, face: a.face, force: a.force * (a.bonheur > t ? 1.5 : 1),
+      x: a.x, y, w: a.w, h: a.h, mode: modeDe(a.e, a.s), t, ph: a.ph, face: a.face, force: a.force * (a.bonheur > t ? 1.2 : 1),
       echelle: a.ech * (1 + Math.sin(t * 2 + a.ph) * 0.012) * (1 + saut * 0.05), echelleX: a.echX, etirement: 1 + a.sombre * 0.12 - saut * 0.03,
       incl: a.incl, brume: crabe ? 0 : (1 - a.z) * 0.26, sombre: a.sombre, k, alpha: attenue ? 0.45 : 1,
     });
@@ -535,62 +535,65 @@ export function Barre({ v, max, couleur, fine }: { v: number; max: number; coule
 // peut pas tourner sur place), avance et recule en profondeur (plus petite et brumeuse
 // au loin), s'incline dans le sens de la nage et fait de vrais demi-tours.
 
-function cible(e: string): [number, number, number] {
+function cible(e: string, depuis?: [number, number]): [number, number, number] {
   if (MODES[e] === "crabe") {
     const x = 0.24 + Math.random() * 0.52;
     const y = hautIlot(x) + 0.06 + Math.random() * 0.12;
     return [x * W, y * H, 1];
   }
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 30; i++) {
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
     const x = BULLE.cx + Math.cos(a) * BULLE.rx * r, y = BULLE.cy + Math.sin(a) * BULLE.ry * r;
+    // de petites promenades : la prochaine destination n'est jamais très loin
+    if (depuis && Math.hypot(x - depuis[0], y - depuis[1]) > 340) continue;
     if (y < 610 && y > 150) return [x, y, 0.15 + Math.random() * 0.85];
   }
-  return [768, 400, 0.6];
+  return [depuis?.[0] ?? 768, depuis?.[1] ?? 400, 0.6];
 }
 
 function bouger(a: Agent, dt: number, t: number) {
   const mode = MODES[a.e];
   const crabe = mode === "crabe";
-  const vMax = (crabe ? 60 : 42 + 46 / a.s) * (a.bonheur > t ? 1.5 : 1);
+  // des déplacements lents et posés : avec beaucoup de créatures, l'aquarium reste calme
+  const vMax = (crabe ? 26 : 16 + 12 / a.s) * (a.bonheur > t ? 1.3 : 1);
   let vise = 0;
   if (a.attente > 0) {
     a.attente -= dt;
     // sur place : elle flotte doucement au lieu de s'arrêter net
-    a.vx += (Math.sin(t * 0.6 + a.ph) * 6 - a.vx) * Math.min(1, dt * 1.5);
-    a.vy += (Math.cos(t * 0.5 + a.ph) * 4 - a.vy) * Math.min(1, dt * 1.5);
-    if (a.attente <= 0) { const [x, y, z] = cible(a.e); a.tx = x; a.ty = y; a.tz = z; }
+    a.vx += (Math.sin(t * 0.4 + a.ph) * 3 - a.vx) * Math.min(1, dt * 1.2);
+    a.vy += (Math.cos(t * 0.35 + a.ph) * 2 - a.vy) * Math.min(1, dt * 1.2);
+    if (a.attente <= 0) { const [x, y, z] = cible(a.e, [a.x, a.y]); a.tx = x; a.ty = y; a.tz = z; }
   } else {
     const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 16) a.attente = crabe ? 0.8 + Math.random() * 2.5 : 1.2 + Math.random() * 3.5;
-    let v = vMax * Math.min(1, d / 150);
+    if (d < 16) a.attente = crabe ? 2 + Math.random() * 4 : 3 + Math.random() * 6;
+    let v = vMax * Math.min(1, d / 180);
     // la méduse et la pieuvre avancent par poussées, au rythme de leur ombrelle
-    if (mode === "meduse") v *= 0.3 + 1.15 * Math.max(0, Math.sin(t * 1.8 * a.force + a.ph));
+    if (mode === "meduse") v *= 0.35 + 1.1 * Math.max(0, Math.sin(t * 0.95 * a.force + a.ph));
     // le crabe trottine par petits pas
-    if (crabe) v *= 0.55 + 0.45 * Math.abs(Math.sin(t * 7 + a.ph));
+    if (crabe) v *= 0.55 + 0.45 * Math.abs(Math.sin(t * 4.5 + a.ph));
     // petite ondulation de trajectoire
-    const ox = (-dy / d) * Math.sin(t * 0.8 + a.ph) * 0.25, oy = (dx / d) * Math.sin(t * 0.8 + a.ph) * 0.25;
+    const ox = (-dy / d) * Math.sin(t * 0.5 + a.ph) * 0.2, oy = (dx / d) * Math.sin(t * 0.5 + a.ph) * 0.2;
     const vx = (dx / d + ox) * v, vy = (dy / d + oy) * v * (crabe ? 0.5 : 0.85);
-    const acc = (crabe ? 140 : mode === "queue" ? 70 : 45) * dt;
+    const acc = (crabe ? 60 : 18) * dt;
     const ax = vx - a.vx, ay = vy - a.vy, am = Math.hypot(ax, ay);
     const f = am > acc ? acc / am : 1;
     a.vx += ax * f; a.vy += ay * f;
     vise = Math.sign(dx);
   }
   // pendant un demi-tour, elle ralentit
-  if (a.tourneP >= 0) { a.vx *= 1 - Math.min(0.9, dt * 2.2); }
+  if (a.tourneP >= 0) { a.vx *= 1 - Math.min(0.9, dt * 1.6); }
   a.x += a.vx * dt; a.y += a.vy * dt;
-  a.z += (a.tz - a.z) * Math.min(1, dt * 0.35);
+  a.z += (a.tz - a.z) * Math.min(1, dt * 0.15);
   const vit = Math.hypot(a.vx, a.vy);
-  a.force = crabe ? 1 : 0.65 + Math.min(1.3, vit / Math.max(1, vMax)) * 0.9;
+  a.force = crabe ? 1 : 0.85 + Math.min(1, vit / Math.max(1, vMax)) * 0.3;
 
   // demi-tour (espèces de profil) : la créature s'aplatit, passe de profil, puis repart de l'autre côté
   if (!DE_FACE.has(a.e)) {
-    const voulu = a.vx > 14 ? 1 : a.vx < -14 ? -1 : vise && Math.abs(a.vx) > 4 ? vise : a.face;
+    const voulu = a.vx > 7 ? 1 : a.vx < -7 ? -1 : vise && Math.abs(a.vx) > 3 ? vise : a.face;
     if (voulu !== a.face && a.tourneP < 0) { a.tourneP = 0; a.faceCible = voulu; }
   }
   if (a.tourneP >= 0) {
-    a.tourneP += dt / 0.7;
+    a.tourneP += dt / 1.2;
     if (a.tourneP >= 0.5 && a.face !== a.faceCible) a.face = a.faceCible;
     if (a.tourneP >= 1) a.tourneP = -1;
   }
@@ -600,12 +603,12 @@ function bouger(a: Agent, dt: number, t: number) {
   a.sombre = a.tourneP >= 0 ? Math.sin(ease * Math.PI) * 0.3 : 0;
 
   // inclinaison dans le sens de la nage
-  const s = Math.max(30, vit);
+  const s = Math.max(20, vit);
   let incl = 0;
   if (crabe) incl = 0;
   else if (DE_FACE.has(a.e) || mode === "vertical") incl = (a.vx / s) * 0.14;
-  else incl = (-a.vy / s) * 0.34 * (a.face < 0 ? 1 : -1);
-  a.incl += (incl - a.incl) * Math.min(1, dt * 2.5);
+  else incl = (-a.vy / s) * 0.22 * (a.face < 0 ? 1 : -1);
+  a.incl += (incl - a.incl) * Math.min(1, dt * 1.2);
 
   // taille selon la profondeur (le crabe : selon sa place sur l'îlot)
   a.ech = crabe ? 0.85 + (a.y / H - 0.72) * 1.1 : 0.78 + 0.36 * a.z;

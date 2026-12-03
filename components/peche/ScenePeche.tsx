@@ -178,7 +178,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
       const tp = t - s.t0;
 
       // paillettes qui montent des nuages
-      if (Math.random() < dt * 9) decor.push({ x: Math.random() * W, y: 700 + Math.random() * 320, vx: (Math.random() - 0.5) * 10, vy: -18 - Math.random() * 30, vie: 4 + Math.random() * 3, age: 0, taille: 2 + Math.random() * 3, couleur: Math.random() < 0.5 ? "#ffe9b0" : "#f3c8ff", forme: Math.random() < 0.6 ? "rond" : "etoile" });
+      if (Math.random() < dt * 5) decor.push({ x: Math.random() * W, y: 700 + Math.random() * 320, vx: (Math.random() - 0.5) * 10, vy: -18 - Math.random() * 30, vie: 4 + Math.random() * 3, age: 0, taille: 2 + Math.random() * 3, couleur: Math.random() < 0.5 ? "#ffe9b0" : "#f3c8ff", forme: Math.random() < 0.6 ? "rond" : "etoile" });
       dessinerParticules(c, decor, dt);
 
       // barque et canne
@@ -381,7 +381,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
                     <img src={ICONE_OBJET.ticket} alt="" className="h-5 w-8 object-contain" /> Utiliser un ticket ({etat.objets.ticket})
                   </button>
                 ) : (
-                  <button type="button" onClick={() => aller("boutique")} className="pe-bouton pe-violet mt-3 rounded-full px-5 py-2 text-sm font-bold">Acheter un ticket</button>
+                  <button type="button" onClick={() => aller("boutique:ticket")} className="pe-bouton pe-violet mt-3 rounded-full px-5 py-2 text-sm font-bold">Acheter un ticket de pêche</button>
                 )}
               </>
             )}
