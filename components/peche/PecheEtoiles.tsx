@@ -280,7 +280,7 @@ export default function PecheEtoiles() {
               <>
               {/* fenêtre posée par-dessus le Nébularium, qu'on devine derrière */}
               <div className="pe-voile absolute inset-0 z-10 bg-[#07031a]/60 backdrop-blur-[3px]" onClick={fermerPanneau} aria-hidden />
-              <div className="pe-panneau absolute inset-x-2 inset-y-1 z-10 mx-auto flex max-w-3xl flex-col overflow-hidden rounded-[24px] border border-[#ffe7a3]/25 bg-[#140b2e]/[.97] shadow-[0_20px_60px_rgba(0,0,0,.55)] sm:inset-x-6 sm:inset-y-2" key={vue} role="dialog" aria-label={panneau}>
+              <div className="pe-panneau absolute inset-x-2 inset-y-1 z-10 mx-auto flex max-w-5xl flex-col overflow-hidden rounded-[24px] border border-[#ffe7a3]/25 bg-[#140b2e]/[.97] shadow-[0_20px_60px_rgba(0,0,0,.55)] sm:inset-x-6 sm:inset-y-2" key={vue} role="dialog" aria-label={panneau}>
                 <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2.5 py-2 sm:gap-3 sm:px-3">
                   <button type="button" onClick={retour} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Retour">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>

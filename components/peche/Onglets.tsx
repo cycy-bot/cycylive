@@ -80,7 +80,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
             </div>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
           {Object.entries(cat.objets).map(([k, o]) => (
             <div key={k} ref={focus === k ? (el) => { if (el && !el.dataset.vu) { el.dataset.vu = "1"; defilerVers(el); } } : undefined} className={`${carte} ${focus === k ? "border-[#ffe7a3]/80 bg-[#ffe7a3]/10 shadow-[0_0_28px_rgba(255,211,107,.35)]" : ""}`}>
               {focus === k && <p className="-mt-1 mb-1 rounded-full bg-[#ffe7a3] px-2 py-0.5 text-[10px] font-bold text-[#3b1a6e]">Pour pêcher encore aujourd&apos;hui</p>}
@@ -104,18 +104,18 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
         <>
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations à bonus</h3>
           <p className="mb-4 text-center text-xs text-ink-soft/80">Leur bonus marche quand elles sont posées dans le Nébularium.</p>
-          <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="mb-8 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
             {Object.entries(cat.decos).filter(([, d]) => d.bonus && !d.special).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
           </div>
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations</h3>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
             {Object.entries(cat.decos).filter(([, d]) => !d.bonus && !d.special).map(([k, d]) => <CarteDeco key={k} k={k} d={d} />)}
           </div>
         </>
       )}
 
       {rayon === "themes" && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3">
           {Object.entries(cat.themes).map(([k, th]) => {
             const a = etat.themes.includes(k);
             const s = etat.saisons[k];
@@ -153,14 +153,14 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
       {rayon === "machines" && (
         <>
           <p className="mx-auto mb-4 max-w-xl text-center text-sm text-ink-soft">Au début, tout se récolte à la main. Les machines prennent le relais petit à petit : elles produisent de la Poussière toutes seules, même quand tu n&apos;es pas là (jusqu&apos;à 4 heures).</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
             {Object.entries(cat.machines || {}).map(([k, m]) => {
               const e = etat.auto?.machines[k];
               const n = e?.n || 0;
               return (
                 <div key={k} className={`${carte} ${e?.bloque ? "opacity-60" : n ? "border-[#ffe7a3]/30" : ""}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={k === "pulsar" ? "/peche/objets/coeur-nebularium.webp" : POUSSIERE} alt="" className={`h-20 w-20 object-contain ${n ? "pe-flotte" : ""}`} />
+                  <img src={`/peche/objets/${k}.webp`} alt="" className={`h-28 w-28 object-contain ${n ? "pe-flotte" : ""}`} />
                   <p className="mt-2 font-display text-lg font-bold text-ink">{m.nom}</p>
                   <p className="mt-1 flex-1 text-xs text-ink-soft/80">{m.texte}</p>
                   <p className="mt-2 text-xs font-semibold text-[#ffe7a3]">{n ? `Niveau ${n} / ${m.max}` : "Pas encore installée"}</p>
@@ -179,7 +179,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
       )}
 
       {rayon === "cannes" && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
           {Object.entries(cat.cannes).map(([k, cn]) => {
             const a = etat.cannes.includes(k);
             return (
@@ -361,7 +361,7 @@ export function Collection({ etat, cat }: P) {
       <p className="mb-5 text-center text-sm text-ink-soft">
         <strong className="text-ink">{vus}</strong> / {total} découvertes · {etat.stats.prises} prise{etat.stats.prises > 1 ? "s" : ""} · {etat.stats.fusions} fusion{etat.stats.fusions > 1 ? "s" : ""}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
         {especes.map(([k, sp]) => (
           <div key={k} className="rounded-3xl border border-white/10 bg-card/75 p-3">
             <p className="mb-2 flex items-center justify-between px-1 text-xs">

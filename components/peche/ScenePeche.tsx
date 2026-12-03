@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Prise } from "./api";
-import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, silhouette, srcCreature, tailleCreature, W, type Particule } from "./moteur";
+import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, srcCreature, tailleCreature, W, type Particule } from "./moteur";
 import { DispositionScene } from "./Cadre";
 import { Doigt, Icone } from "./Ornements";
 import { musique } from "./musique";
@@ -237,16 +237,21 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
             o.x += o.vx * dt;
             if (o.x < 120 || o.x > W - 120) o.vx *= -1;
           }
-          const sil = silhouette(o.src);
-          if (!sil) continue;
+          // une simple forme ovale floue, de taille au hasard : on ne devine pas la créature avant de l'avoir pêchée
+          const oo = o as typeof o & { rx?: number; ry?: number };
+          if (!oo.rx) { oo.rx = 45 + Math.random() * 75; oo.ry = oo.rx * (0.45 + Math.random() * 0.3); }
+          const ry = oo.ry || 30;
           c.save();
-          c.globalAlpha = 0.42;
+          c.globalAlpha = 0.6;
           c.translate(o.x, o.y + Math.sin(t * 1.6 + o.ph) * 8);
-          const versDroite = o.vise ? (s.phase === "fuite" ? o.x > CIBLE.x : o.vx > 0) : o.vx > 0;
-          if (versDroite) c.scale(-1, 1);
-          c.rotate(Math.sin(t * 3 + o.ph) * 0.06);
-          const fx = sil.width / (sil.width - 48), fy = sil.height / (sil.height - 48); // marge transparente autour de l'ombre
-          c.drawImage(sil, (-o.w * fx) / 2, (-o.h * fy) / 2, o.w * fx, o.h * fy);
+          c.rotate(Math.sin(t * 1.4 + o.ph) * 0.08);
+          const resp = 1 + Math.sin(t * 2.2 + o.ph) * 0.05;
+          c.scale(resp, 1 / resp);
+          const og = c.createRadialGradient(0, 0, 1, 0, 0, oo.rx);
+          og.addColorStop(0, "rgba(24,8,56,1)"); og.addColorStop(0.6, "rgba(24,8,56,.9)"); og.addColorStop(1, "rgba(28,10,62,0)");
+          c.fillStyle = og;
+          c.scale(1, ry / oo.rx);
+          c.beginPath(); c.arc(0, 0, oo.rx, 0, Math.PI * 2); c.fill();
           c.restore();
         }
         // voile de nuages par-dessus : les ombres semblent sous la surface

@@ -136,7 +136,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
           <button type="button" onClick={() => aller("peche")} className="font-semibold text-lilac underline">Va pêcher</button> pour en réunir trois pareilles !
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
           {groupes.map(([k, liste]) => {
             const c = liste[0];
             const pret = liste.length >= 3;

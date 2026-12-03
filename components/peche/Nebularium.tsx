@@ -350,9 +350,10 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             c.shadowColor = "rgba(30,10,60,.75)"; c.shadowBlur = 8; c.shadowOffsetY = 1;
             c.fillStyle = f.couleur || "#ffe7a3"; c.fillText(f.texte || "", x, y);
           } else {
-            c.font = "bold 40px system-ui, sans-serif";
-            c.lineWidth = 6; c.strokeStyle = "#2a1255"; c.fillStyle = f.couleur || "#ffe7a3";
-            c.strokeText(f.texte || "", x, y); c.fillText(f.texte || "", x, y);
+            // messages (niveau gagné, coffre…) : un peu plus grands que les gains, mais fins et sans contour
+            c.font = "600 30px system-ui, sans-serif";
+            c.shadowColor = "rgba(30,10,60,.8)"; c.shadowBlur = 10; c.shadowOffsetY = 1;
+            c.fillStyle = f.couleur || "#ffe7a3"; c.fillText(f.texte || "", x, y);
           }
           c.restore();
           continue;
