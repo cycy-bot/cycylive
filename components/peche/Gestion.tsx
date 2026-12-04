@@ -5,7 +5,7 @@
 // (créatures, machines, couveuse) ou activer les pouvoirs des décorations.
 
 import { useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, NOMS_RARETE, nombre, numero, numeroTxt, petit, POUSSIERE, type Catalogue, type Creature, type Etat } from "./api";
+import { appel, signaler, COULEUR_RARETE, NOMS_RARETE, nombre, numero, numeroTxt, petit, POUSSIERE, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
@@ -92,6 +92,16 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
       setFlash(id); setTimeout(() => setFlash((f) => (f === id ? null : f)), 700);
     } catch (e) { toast((e as Error).message, "erreur"); }
   };
+  // relâcher : un premier toucher demande confirmation (3 s), le second relâche
+  const [aRelacher, setARelacher] = useState<number | null>(null);
+  useEffect(() => { if (aRelacher == null) return; const t = setTimeout(() => setARelacher(null), 3000); return () => clearTimeout(t); }, [aRelacher]);
+  const relacher = async (c: Creature) => {
+    if (aRelacher !== c.id) { setARelacher(c.id); return; }
+    setARelacher(null);
+    try { const n = await appel("relacher", { id: c.id }); majEtat(n); toast(`${c.nom} est retournée dans la mer de nébuleuses (+${nombre(Number(n.resultat?.gain) || 0)} ✦)`, "ok"); } catch (e) { toast((e as Error).message, "erreur"); }
+  };
+  // voir dans le Nébularium : la fenêtre se ferme, la créature est choisie et sa fiche s'ouvre
+  const voir = (id: number) => { aller("nebularium"); setTimeout(() => signaler("voir-creature", { id }), 80); };
   const pouvoirs = Object.entries(etat.boosts || {});
 
   return (
@@ -216,6 +226,17 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
                   </div>
                   <p className="mt-0.5"><Gain avant={`+${petit(c.parCalin)}`} apres={c.parCalinSuivant && petit(c.parCalinSuivant) !== petit(c.parCalin) ? `+${petit(c.parCalinSuivant)}` : null} unite="par câlin" /></p>
                   {c.parCalinEvol && <p className="text-[11px] text-ink-soft/80">Une fois évoluée : <strong className="text-[#c79bff]">+{petit(c.parCalinEvol)}</strong> par câlin</p>}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <button type="button" onClick={() => voir(c.id)} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-white/20">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/peche/icones/nebularium.webp" alt="" className="h-3.5 w-3.5 object-contain" />Voir dans le Nébularium
+                    </button>
+                    {!c.amour && (
+                      <button type="button" onClick={() => relacher(c)} className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${aRelacher === c.id ? "bg-[#ff7a9a]/20 text-[#ffb3c0] ring-1 ring-[#ff7a9a]/50" : "text-ink-soft/70 hover:bg-white/5 hover:text-[#ffb3c0]"}`}>
+                        {aRelacher === c.id ? "Confirmer : la relâcher ?" : "Relâcher"}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {/* niveau bien visible, au-dessus du bouton */}
                 <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
