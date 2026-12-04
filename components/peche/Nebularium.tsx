@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Creature, type Etat, type Placement } from "./api";
 import { DispositionScene } from "./Cadre";
-import { NomCreature } from "./NomCreature";
+import { Element, NomCreature } from "./NomCreature";
 import { avantDeco, effetsDeco } from "./effetsDecos";
 import { dessinerCiel, fondProfond } from "./ciel";
 import { Icone } from "./Ornements";
@@ -829,7 +829,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
             <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></div>
             <span className="text-[10px] text-ink-soft">{humeur}</span>
           </div>
-          <p className="mt-0.5 text-[10px] text-ink-soft/80"><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{petit(c.parCalin)} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[10px] text-ink-soft/80"><Element cle={cat.especes[c.e]?.element} nom={cat.elements?.[cat.especes[c.e]?.element || ""]} /><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{petit(c.parCalin)} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -901,11 +901,19 @@ function cible(e: string, depuis?: [number, number]): [number, number, number] {
   return [depuis?.[0] ?? 768, depuis?.[1] ?? 400, 0.6];
 }
 
+// Allure de chaque espèce : [vitesse, nervosité (accélération), ampleur des ondulations]
+// méduse lente qui pousse, baleine lente et ample, pieuvre par à-coups, raie et poissons fluides et plus vifs
+const ALLURE: Record<string, [number, number, number]> = {
+  meduzaline: [0.5, 0.8, 0.6], celestiale: [0.75, 0.55, 1.2], orbitorte: [0.65, 0.7, 0.6], hippocosme: [0.8, 0.9, 0.5],
+  pieuvrastre: [0.95, 1.6, 0.6], scintil: [0.85, 0.9, 1], bulloto: [1, 1, 1.1], lanterne: [1.15, 1.1, 1],
+  draconis: [1.2, 1, 1.6], comete: [1.3, 1.2, 1.2], aurorae: [1.35, 1.1, 1.5], meteocrabe: [1, 1, 0],
+};
 function bouger(a: Agent, dt: number, t: number) {
+  const [allure, nerf, ampleur] = ALLURE[a.e] || [1, 1, 1];
   const mode = MODES[a.e];
   const crabe = mode === "crabe";
   // des déplacements lents et posés : avec beaucoup de créatures, l'aquarium reste calme
-  const vMax = (crabe ? 26 : 16 + 12 / a.s) * (a.bonheur > t ? 1.3 : 1);
+  const vMax = (crabe ? 26 : (16 + 12 / a.s) * allure) * (a.bonheur > t ? 1.3 : 1);
   let vise = 0;
   if (a.attente > 0) {
     a.attente -= dt;
@@ -918,13 +926,16 @@ function bouger(a: Agent, dt: number, t: number) {
     if (d < 16) a.attente = crabe ? 2 + Math.random() * 4 : 3 + Math.random() * 6;
     let v = vMax * Math.min(1, d / 180);
     // la méduse et la pieuvre avancent par poussées, au rythme de leur ombrelle
-    if (mode === "meduse") v *= 0.35 + 1.1 * Math.max(0, Math.sin(t * 0.95 * a.force + a.ph));
+    // (au même rythme que l'animation de l'ombrelle : la poussée suit chaque contraction)
+    if (mode === "meduse") { const x = ((t * 0.55 + a.ph * 0.3) % 1 + 1) % 1; v *= 0.3 + 1.5 * (x < 0.55 ? Math.sin((x / 0.55) * Math.PI) : 0); }
+    // la pieuvre : de petits à-coups, une détente puis une glissade
+    if (mode === "pieuvre") v *= 0.35 + 1.4 * Math.pow(Math.max(0, Math.sin(t * 1.3 + a.ph)), 2);
     // le crabe trottine par petits pas
     if (crabe) v *= 0.55 + 0.45 * Math.abs(Math.sin(t * 4.5 + a.ph));
     // petite ondulation de trajectoire
-    const ox = (-dy / d) * Math.sin(t * 0.5 + a.ph) * 0.2, oy = (dx / d) * Math.sin(t * 0.5 + a.ph) * 0.2;
+    const ox = (-dy / d) * Math.sin(t * 0.5 + a.ph) * 0.2 * ampleur, oy = (dx / d) * Math.sin(t * 0.5 + a.ph) * 0.2 * ampleur;
     const vx = (dx / d + ox) * v, vy = (dy / d + oy) * v * (crabe ? 0.5 : 0.85);
-    const acc = (crabe ? 60 : 18) * dt;
+    const acc = (crabe ? 60 : 18 * nerf) * dt;
     const ax = vx - a.vx, ay = vy - a.vy, am = Math.hypot(ax, ay);
     const f = am > acc ? acc / am : 1;
     a.vx += ax * f; a.vy += ay * f;

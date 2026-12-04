@@ -6,7 +6,7 @@ import { useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
-import { NomCreature } from "./NomCreature";
+import { Element, NomCreature } from "./NomCreature";
 import Fusion from "./Fusion";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
@@ -416,7 +416,7 @@ export function Collection(props: P & { debut?: "fusion" }) {
               return (
                 <div key={k} className={`flex flex-col rounded-3xl border bg-card/75 p-3 ${complete && !recue ? "border-[#ffe7a3]/60 shadow-[0_0_24px_rgba(255,211,107,.25)]" : "border-white/10"}`}>
                   <p className="mb-2 flex items-center justify-between px-1 text-xs">
-                    <span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>
+                    <span className="flex items-center gap-1.5"><span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>{(etat.vus[k] || 0) > 0 && <Element cle={sp.element} nom={cat.elements?.[sp.element || ""]} />}</span>
                     <span className="text-ink-soft/70">{etat.vus[k] || 0} / 3</span>
                   </p>
                   <div className="grid grid-cols-3 gap-2">
@@ -463,6 +463,7 @@ export function Collection(props: P & { debut?: "fusion" }) {
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /></p>
                 <p className="text-[11px] text-ink-soft/80">{c.espece || cat.especes[c.e]?.noms[c.s - 1]} · {STADES[c.s - 1]} · <span style={{ color: COULEUR_RARETE[c.rarete] }}>{NOMS_RARETE[c.rarete]}</span></p>
+                <Element cle={cat.especes[c.e]?.element} nom={cat.elements?.[cat.especes[c.e]?.element || ""]} className="mt-0.5" />
                 <div className="mt-1 flex items-center gap-2 text-[11px]">
                   <span className="font-semibold text-[#ffe7a3]">Niv. {c.n}{c.n >= cat.niveauMax ? " (max)" : ""}</span>
                   <span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></span>

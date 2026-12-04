@@ -42,3 +42,19 @@ export function NomCreature({ id, nom, majEtat, toast, className = "", taille = 
     </span>
   );
 }
+
+// Élément de l'espèce : une petite pastille colorée (en attendant les icônes illustrées)
+const COULEUR_ELEMENT: Record<string, string> = {
+  eau: "#6fb6ff", feu: "#ff8a5c", plante: "#7fd88a", roche: "#c9a27a", sol: "#e0b866", dragon: "#a184ff",
+  acier: "#c3cede", fee: "#ff9fd8", psy: "#e07bff", spectre: "#a39be0", tenebres: "#8a76b8",
+};
+export function Element({ cle, nom, className = "" }: { cle?: string; nom?: string; className?: string }) {
+  if (!cle) return null;
+  const c = COULEUR_ELEMENT[cle] || "#ccc";
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-semibold leading-tight ${className}`} style={{ color: c, background: `${c}22`, boxShadow: `inset 0 0 0 1px ${c}55` }}>
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: c, boxShadow: `0 0 6px ${c}` }} />
+      {nom || cle}
+    </span>
+  );
+}

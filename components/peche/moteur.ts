@@ -137,12 +137,13 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
       },
     );
   } else if (mode === "pieuvre") {
-    // pieuvre : la tête respire, les bras s'ouvrent et se referment ensemble, avec un léger balancement
-    const p = Math.sin(t * 0.8 + ph);
-    c.scale(1 + p * 0.015, 1 - p * 0.02);
+    // pieuvre : à chaque à-coup les bras se referment d'un coup (propulsion), puis s'ouvrent lentement en glissant
+    const pouss = Math.max(0, Math.sin(t * 1.3 + ph));
+    const ouvre = Math.max(0, -Math.sin(t * 1.3 + ph));
+    c.scale(1 - pouss * 0.02 + ouvre * 0.015, 1 + pouss * 0.025 - ouvre * 0.015);
     bandesH(
-      (v) => Math.sin(t * 0.6 + ph - v * 2) * w * 0.012 * Math.max(0, (v - 0.5) / 0.5),
-      (v) => 1 + Math.sin(t * 0.8 + ph - v * 1.6) * 0.06 * Math.pow(Math.max(0, (v - 0.48) / 0.52), 1.2),
+      (v) => Math.sin(t * 0.7 + ph - v * 2.2) * w * 0.012 * f * Math.max(0, (v - 0.5) / 0.5),
+      (v) => { const q = Math.pow(Math.max(0, (v - 0.48) / 0.52), 1.2); return 1 - pouss * 0.08 * q + ouvre * 0.05 * q; },
     );
   } else if (mode === "serpent") {
     // dragon : une longue ondulation lente qui parcourt le corps

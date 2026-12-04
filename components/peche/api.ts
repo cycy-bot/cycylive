@@ -11,7 +11,8 @@ export type Placement = { cle: string; x: number; y: number; f: number; r?: numb
 export type Mission = { cle: string; texte: string; but: number; gain: number; icone: string; n: number; faite: boolean };
 export type Prise = { type: "creature" | "tresor"; e: string | null; rarete: Rarete | null; tresor: string | null; essais: number; zone: number; vitesse: number };
 export type Catalogue = {
-  especes: Record<string, { rarete: Rarete; noms: string[] }>;
+  especes: Record<string, { rarete: Rarete; noms: string[]; element?: string }>;
+  elements?: Record<string, string>;
   raretes: Record<string, string>;
   autel: { nom: string; prix: number; texte: string };
   cannes: Record<string, { nom: string; prix: number; zone: number; chance: number; texte: string }>;
