@@ -14,7 +14,7 @@ import { Icone } from "./Ornements";
 import { musique } from "./musique";
 import type { Jeu } from "./PecheEtoiles";
 import {
-  ajuster, AVEC_DODO, DE_FACE, modeDe, dessinerParticules, dessinerVivante, gerbe, H, hautIlot, img, MODES, pointScene, pret, srcCreature, srcDeco, tailleCreature, tailleDeco, W, type Particule,
+  ajuster, VUE, AVEC_DODO, DE_FACE, modeDe, dessinerParticules, dessinerVivante, gerbe, H, hautIlot, img, MODES, pointScene, pret, srcCreature, srcDeco, tailleCreature, tailleDeco, W, type Particule,
 } from "./moteur";
 
 type Agent = {
@@ -113,7 +113,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   useEffect(() => { for (const c of etat.creatures) if (AVEC_DODO.has(c.e)) img(srcCreature(c.e, c.s, true)); img(COEUR_IMG); img(BULLE_IMG); img(COFFRE_IMG); img("/peche/objets/coeur-nebularium.webp"); }, [etat.creatures]);
 
   // ── Coffre surprise : le serveur dit dans combien de temps il apparaît ; un seul à la fois ──
-  const coffre = useRef<{ des: number; x: number; y: number; ouvre: number; ouvert: boolean; arrivee: number; pose: number; dx: number; dy: number } | null>(null);
+  const coffre = useRef<{ des: number; x: number; y: number; ouvre: number; ouvert: boolean; arrivee: number; pose: number; dx: number; dy: number; vx?: number; vy?: number } | null>(null);
   const coffreOuvre = useRef(false);
   useEffect(() => {
     if (!etat.coffre) return;
@@ -142,7 +142,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     const t = performance.now() / 1000;
     k.ouvre = t;
     musique.tinte();
-    const x = k.x * W, y = k.y * H;
+    const x = k.vx ?? k.x * W, y = k.vy ?? k.y * H;
     gerbe(ps.current, x, y - 40, 26, ["#ffd36b", "#ffffff", "#f3c8ff"], { vitesse: 240, taille: 7, haut: 120 });
     popBulles(ps.current, x, y - 40, 5, 90);
     try {
@@ -235,7 +235,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             rot = Math.sin(t * 0.8) * 0.22 * (1 - ua) + (1 - ua) * 0.15;
             alpha = Math.min(1, ua / 0.12);
             if (Math.random() < dt * 14) ps.current.push({ x: x + (Math.random() - 0.5) * 50, y: y - 40 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 10, vy: -8, vie: 0.9, age: 0, taille: 3 + Math.random() * 3, couleur: Math.random() < 0.5 ? "#ffe7a3" : "#f3c8ff", forme: "etoile" });
-          } else if (!kf.pose) {
+          } else if (!kf.pose && !kf.ouvre) {
             kf.pose = t;
             musique.pose();
             gerbe(ps.current, lx, ly - 6, 10, ["#e8d6ff", "#f3c8ff", "#ffffff"], { vitesse: 90, taille: 5, haut: 25, vie: 0.7, forme: "rond" });
@@ -256,6 +256,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
           c.fillStyle = lg; c.fillRect(x - cw, y - ch * 1.4, cw * 2, ch * 1.8);
           c.globalCompositeOperation = "source-over";
           c.globalAlpha = alpha * (1 - u);
+          kf.vx = x; kf.vy = y + flotte; // position affichée (pour pouvoir le toucher pendant qu'il dérive)
           c.translate(x, y + flotte); c.rotate(rot);
           c.drawImage(ci, -cw / 2, -ch, cw, ch);
           c.restore();
@@ -528,7 +529,10 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       return;
     }
     const kc = coffre.current;
-    if (kc && coffreVisible() && kc.pose && !kc.ouvre && Math.abs(x - kc.x * W) < 75 && y > kc.y * H - 110 && y < kc.y * H + 15) { ouvrirCoffre(); return; }
+    if (kc && coffreVisible() && kc.arrivee && !kc.ouvre) {
+      const cx = kc.vx ?? kc.x * W, cy = kc.vy ?? kc.y * H;
+      if (Math.abs(x - cx) < 85 && y > cy - 120 && y < cy + 25) { ouvrirCoffre(); return; }
+    }
     const liste = [...agents.current.values()].sort((p, q) => q.z - p.z);
     for (const a of liste) {
       if (Math.abs(x - a.x) < a.w * a.ech * 0.45 && Math.abs(y - a.y) < a.h * a.ech * 0.45) {
@@ -693,6 +697,10 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
           </button>
         )}
       </div>
+    </>
+  );
+  const surScene = (
+    <>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
         <span className="flex-1 sm:hidden" />
@@ -802,7 +810,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     );
   }
 
-  return <DispositionScene scene={sceneNeb} console={console_} tuto="scene-neb" zone="zone-neb" apart={decorer || themes ? 112 : 0} />;
+  return <DispositionScene cadrable scene={sceneNeb} dansScene={surScene} console={console_} tuto="scene-neb" zone="zone-neb" apart={decorer || themes ? 112 : 0} />;
 }
 
 function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEtat, toast }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void }) {
@@ -817,8 +825,8 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
   const btnPetit = "pe-bouton flex h-10 items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-ink hover:bg-white/10 disabled:opacity-40";
   const humeur = c.bon >= 70 ? "Heureuse" : c.bon >= 50 ? "Contente" : c.bon >= 20 ? "Un peu triste" : "Triste";
   return (
-    <div className="pe-verre pe-pop flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-[18px] p-1.5 pr-2 sm:flex-nowrap">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+    <div className="pe-verre pe-pop relative flex w-full max-w-full flex-wrap sm:w-fit items-center gap-x-2.5 gap-y-1.5 rounded-[18px] p-1.5 pr-2 sm:flex-nowrap">
+      <div className="flex min-w-0 flex-1 items-center gap-2 pr-16 sm:pr-0">
         <div className="relative h-10 w-10 shrink-0">
           <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${coul}66, transparent 70%)` }} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -835,7 +843,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[10px] text-ink-soft/80"><Element cle={cat.especes[c.e]?.element} nom={cat.elements?.[cat.especes[c.e]?.element || ""]} /><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{petit(c.parCalin)} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex w-full flex-wrap items-center justify-center gap-1.5 sm:w-auto sm:shrink-0 sm:flex-nowrap">
         <button type="button" data-tuto="nourrir" className={btnPetit} disabled={occupe || !(objets.biscuit > 0) || c.bon >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Biscuit stellaire : +35 de bonheur (elle donne plus de Poussière quand elle est heureuse)">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ICONE_OBJET.biscuit} alt="Biscuit" className="h-7 w-7 object-contain" />×{objets.biscuit || 0}
@@ -859,10 +867,12 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
             <img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(c.cout)}
           </span>}
         </button>
+        {/* sur téléphone, « ⋯ » et la croix se placent en haut à droite de la fiche */}
+        <div className="absolute right-1 top-1 flex items-center sm:static">
         <div className="relative">
-          <button type="button" onClick={() => setPlus((p) => !p)} className="flex h-10 w-7 items-center justify-center rounded-xl text-ink-soft hover:bg-white/10" aria-label="Plus d'options">⋯</button>
+          <button type="button" onClick={() => setPlus((p) => !p)} className="flex h-8 w-7 sm:h-10 items-center justify-center rounded-xl text-ink-soft hover:bg-white/10" aria-label="Plus d'options">⋯</button>
           {plus && (
-            <div className="pe-pop absolute bottom-12 right-0 z-10 w-48 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 text-xs shadow-2xl">
+            <div className="pe-pop absolute right-0 top-9 z-10 w-48 sm:bottom-12 sm:top-auto rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 text-xs shadow-2xl">
               <button type="button" className="pe-menu text-[#ffc2d0]" onClick={() => { setPlus(false); agir("relacher"); }}>La relâcher dans la mer</button>
             </div>
           )}
@@ -870,6 +880,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
         <button type="button" onClick={fermer} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-ink" aria-label="Fermer la fiche">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
+        </div>
       </div>
     </div>
   );
@@ -904,7 +915,8 @@ const ALLURE: Record<string, [number, number]> = {
   pieuvrastre: [62, 1.6], celestiale: [52, 0.6], orbitorte: [42, 0.7], scintil: [40, 0.9],
   hippocosme: [38, 0.9], meduzaline: [34, 0.8], meteocrabe: [26, 2],
 };
-const bornes = (x: number, y: number): [number, number] => [Math.min(BULLE.x1 + 60, Math.max(BULLE.x0 - 60, x)), Math.min(BULLE.y1, Math.max(BULLE.y0, y))];
+const gauche = () => Math.max(BULLE.x0 - 60, VUE.x0 + 70), droite = () => Math.min(BULLE.x1 + 60, VUE.x1 - 70);
+const bornes = (x: number, y: number): [number, number] => [Math.min(droite(), Math.max(gauche(), x)), Math.min(BULLE.y1, Math.max(BULLE.y0, y))];
 
 function cible(e: string, s: number, depuis?: [number, number]): [number, number, number] {
   const st = styleDe(e, s);
@@ -926,7 +938,8 @@ function cible(e: string, s: number, depuis?: [number, number]): [number, number
     } else {
       // une vraie traversée : vers l'autre côté de la bulle, souvent en restant à la même hauteur, parfois en piquant
       const autreCote = Math.random() < 0.75;
-      x = autreCote ? (x0 < 768 ? 880 + Math.random() * 520 : 140 + Math.random() * 520) : x0 + (Math.random() - 0.5) * 700;
+      const g = gauche(), d = droite(), m = (g + d) / 2, l = (d - g) / 2;
+      x = autreCote ? (x0 < m ? m + l * (0.2 + Math.random() * 0.8) : g + l * Math.random() * 0.8) : x0 + (Math.random() - 0.5) * l * 1.2;
       const pique = Math.random() < 0.3;
       y = y0 + (Math.random() - 0.5) * (pique ? 600 : 220);
     }

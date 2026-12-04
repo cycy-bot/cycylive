@@ -305,6 +305,9 @@ export function ajuster(cv: HTMLCanvasElement): number {
   return pw / W;
 }
 
+/** Partie de la scène réellement visible (sur téléphone, le Nébularium est recadré au centre). */
+export const VUE = { x0: 0, x1: W };
+
 /** Position du pointeur dans le repère de la scène. */
 export function pointScene(cv: HTMLCanvasElement, ev: { clientX: number; clientY: number }): [number, number] {
   const r = cv.getBoundingClientRect();
