@@ -265,7 +265,7 @@ export default function PecheEtoiles() {
   const pouvoirsPrets = jeu ? Object.values(jeu.etat.boosts || {}).filter((b) => b.fin <= 0 && b.pret <= 0).length : 0;
   const raccourcis = jeu ? [
     { cle: "neb", nom: "Nébularium", icone: "/peche/objets/coeur-nebularium.webp", valeur: `♥ +${petit(jeu.etat.coeur.parTap)}`, alerte: false },
-    { cle: "creatures", nom: "Créatures", icone: "/peche/icones/collection.webp", valeur: `✦ +${petit(Math.max(0, ...jeu.etat.creatures.map((c) => c.parCalin)))}`, alerte: jeu.etat.creatures.some((c) => c.n < jeu.cat.niveauMax && c.cout <= poussiere) },
+    { cle: "creatures", nom: "Créatures", icone: "/peche/icones/collection.webp", valeur: `✦ +${petit(Math.max(0, ...jeu.etat.creatures.map((c) => c.parCalin)))}`, alerte: jeu.etat.creatures.some((c) => !c.amour && c.cout > 0 && c.n < jeu.cat.niveauMax && c.cout <= poussiere) }, // une créature peut monter d'un niveau
     { cle: "machines", nom: "Machines", icone: "/peche/objets/pulsar.webp", valeur: parSec ? `+${petit(parSec)}/s` : "—", alerte: Object.values(jeu.etat.auto?.machines || {}).some((m) => !m.bloque && m.n < m.max && m.prix <= poussiere) },
     { cle: "pouvoirs", nom: "Pouvoirs", icone: "/peche/decos/boite-musique.webp", valeur: pouvoirsPrets ? `${pouvoirsPrets} prêt${pouvoirsPrets > 1 ? "s" : ""}` : "—", alerte: pouvoirsPrets > 0 },
   ] : [];
@@ -425,7 +425,8 @@ export default function PecheEtoiles() {
                     <span className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={r.icone} alt="" className="h-7 w-7 object-contain sm:h-8 sm:w-8" />
-                      {r.alerte && <span className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff5fae] shadow-[0_0_8px_#ff5fae]" />}
+                      {/* pastille claire : une flèche = une amélioration est possible avec ta Poussière ; un éclair = un pouvoir est prêt */}
+                      {r.alerte && <span className="absolute -right-2 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#ffd36b] text-[10px] font-black leading-none text-[#3b1a6e] shadow-[0_0_8px_rgba(255,211,107,.7)]" title={r.cle === "pouvoirs" ? "Un pouvoir est prêt" : "Amélioration possible"}>{r.cle === "pouvoirs" ? "⚡" : "↑"}</span>}
                     </span>
                     <span className={`text-[10px] font-semibold sm:text-[11px] ${on ? "text-ink" : "text-ink-soft/80"}`}>{r.nom}</span>
                     <span className="max-w-full truncate text-[9px] font-bold tabular-nums text-[#ffe7a3] sm:text-[10px]">{r.valeur}</span>

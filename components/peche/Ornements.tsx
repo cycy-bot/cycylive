@@ -82,6 +82,16 @@ export function BoutonSon({ className = "" }: { className?: string }) {
   useEffect(() => { musique.charger(); maj((x) => x + 1); return musique.ecouter(() => maj((x) => x + 1)); }, []);
   // le petit encadré se referme dès qu'on touche ailleurs sur l'écran
   const boite = useRef<HTMLDivElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
+  // l'encadré se place sous le bouton, mais toujours entièrement dans l'écran (ex. pendant la cinématique)
+  const [place, setPlace] = useState<ReturnType<typeof placerSous>>(null);
+  useEffect(() => {
+    if (!ouvert) return;
+    const maj = () => setPlace(placerSous(bouton.current, 240));
+    maj();
+    window.addEventListener("resize", maj);
+    return () => window.removeEventListener("resize", maj);
+  }, [ouvert]);
   useEffect(() => {
     if (!ouvert) return;
     const ailleurs = (e: PointerEvent) => { if (boite.current && !boite.current.contains(e.target as Node)) setOuvert(false); };
@@ -106,12 +116,12 @@ export function BoutonSon({ className = "" }: { className?: string }) {
   );
   return (
     <div ref={boite} className={`relative ${className}`}>
-      <button type="button" onClick={() => { musique.demarrer(); setOuvert((o) => !o); }} className="pe-rond relative" aria-label="Son" aria-expanded={ouvert}>
-        <IconeJeu nom="son" className={`h-6 w-6 ${toutCoupe || !musique.pret ? "opacity-45 grayscale-[.4]" : ""}`} />
-        {(toutCoupe || !musique.pret) && <span className="absolute h-[2px] w-7 rotate-45 rounded-full bg-[#ff9fb5] shadow" aria-hidden />}
+      <button ref={bouton} type="button" onClick={() => { musique.demarrer(); setOuvert((o) => !o); }} className="pe-rond relative" aria-label="Son" aria-expanded={ouvert}>
+        <IconeJeu nom="son" className={`pointer-events-none h-6 w-6 ${toutCoupe || !musique.pret ? "opacity-45 grayscale-[.4]" : ""}`} />
+        {(toutCoupe || !musique.pret) && <span className="pointer-events-none absolute h-[2px] w-7 rotate-45 rounded-full bg-[#ff9fb5] shadow" aria-hidden />}
       </button>
-      {ouvert && (
-        <div className="pe-pop absolute right-0 top-12 z-40 w-60 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-3 text-sm text-ink shadow-2xl backdrop-blur" onPointerDown={(e) => e.stopPropagation()}>
+      {ouvert && place && (
+        <div style={place?.panneau} className="pe-pop z-[130] rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-3 text-sm text-ink shadow-2xl backdrop-blur" onPointerDown={(e) => e.stopPropagation()}>
           {ligne("Musique", "musique", r.volume, r.muet, (v) => { musique.demarrer(); musique.regler({ volume: v }); }, () => { musique.demarrer(); musique.regler({ muet: !r.muet }); })}
           {ligne("Bruitages", "effets", r.effets, r.effetsMuets, (v) => { musique.regler({ effets: v }); musique.bloup(); }, () => { musique.regler({ effetsMuets: !r.effetsMuets }); })}
         </div>
