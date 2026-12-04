@@ -312,7 +312,7 @@ export function Missions(p: P & { focus?: string }) {
   const jourRestant = etat.missions.filter((m) => !m.faite).length;
   const qn = noel?.quetes[noel.q];
   const noelBadge = noel?.actif ? (qn && (qn.fait >= qn.but || (qn.forge && !noel.forge && noel.eclats >= noel.forgeCout)) ? "!" : noel.restantes ? String(noel.restantes) : "") : "";
-  const onglets = [["histoire", "Histoire", etat.histoire.pret ? "!" : ""], ["jour", "Du jour", jourRestant ? String(jourRestant) : ""], ...(noel ? [["noel", "Noël", noelBadge]] : [])] as [typeof onglet, string, string][];
+  const onglets = [["histoire", "Principales", etat.histoire.pret || etat.objectifs?.some((o) => o.pret) ? "!" : ""], ["jour", "Du jour", jourRestant ? String(jourRestant) : ""], ...(noel ? [["noel", "Noël", noelBadge]] : [])] as [typeof onglet, string, string][];
   return (
     <div className="mx-auto max-w-2xl">
       <div className={`mb-4 grid gap-1 rounded-full bg-white/5 p-1 ${noel ? "grid-cols-3" : "grid-cols-2"}`}>
@@ -329,10 +329,10 @@ export function Missions(p: P & { focus?: string }) {
   );
 }
 
-function Histoire({ etat, majEtat, toast }: P) {
+function Histoire({ etat, majEtat, toast, cat, aller }: P) {
   const h = etat.histoire;
   const [occupe, setOccupe] = useState(false);
-  if (h.fini) return <p className="rounded-3xl border border-[#ffe7a3]/30 bg-[#ffe7a3]/5 p-6 text-center text-ink">Tu as terminé toute l&apos;histoire. Bravo, gardien·ne des étoiles !</p>;
+  if (h.fini) return <ListeObjectifs etat={etat} majEtat={majEtat} toast={toast} cat={cat} aller={aller} />;
   const reclamer = async () => {
     setOccupe(true);
     try { const n = await appel("histoire"); majEtat(n); musique.tinte(); toast(`Chapitre terminé : ${String(n.resultat?.chapitre || "")}`, "ok"); } catch (e) { toast((e as Error).message, "erreur"); }
@@ -341,7 +341,7 @@ function Histoire({ etat, majEtat, toast }: P) {
   return (
     <div>
       <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
-        <span className="font-semibold text-[#ffe7a3]">Chapitre {h.i + 1}</span>
+        <span className="font-semibold text-[#ffe7a3]">Premiers pas</span>
         <div className="flex flex-1 gap-1">{Array.from({ length: h.total }, (_, k) => <span key={k} className={`h-1.5 flex-1 rounded-full ${k < h.i ? "bg-[#ffe7a3]/70" : k === h.i ? "bg-[#ffe7a3]" : "bg-white/10"}`} />)}</div>
         <span>{h.i + 1} / {h.total}</span>
       </div>
@@ -565,6 +565,61 @@ function defilerVers(el: HTMLElement) {
   boite.scrollTo({ top: boite.scrollTop + e.top - b.top - (b.height - e.height) / 2, behavior: "smooth" });
 }
 
+// ── Objectifs (missions principales après les Premiers pas) ──
+const ICONE_OBJECTIF: Record<string, string> = {
+  poussiere: POUSSIERE, peches: "/peche/icones/peche.webp", especes: "/peche/icones/collection.webp", evolutions: "/peche/icones/collection.webp",
+  adultes: "/peche/creatures/celestiale-3.webp", nivmax: "/peche/objets/potion-galaxie.webp", fusions: "/peche/icones/fusion.webp", unions: "/peche/objets/coeur.webp",
+  eclosions: "/peche/oeufs/rare.webp", hybrides: "/peche/creatures/pixidrake-1.webp", legendaires: "/peche/creatures/draconis-1.webp", niveau: "/peche/icones/nebularium.webp", decos: "/peche/icones/amenager.webp",
+};
+const compact = (n: number) => (n >= 1e6 ? nombre(n) : n.toLocaleString("fr-FR"));
+
+/** Tous les objectifs avancent en même temps ; les compteurs suivent la partie en direct. */
+export function ListeObjectifs({ etat, majEtat, toast, petit = false }: P & { petit?: boolean }) {
+  const [occupe, setOccupe] = useState("");
+  const liste = etat.objectifs || [];
+  const reclamer = async (cle: string) => {
+    if (occupe) return;
+    setOccupe(cle);
+    try { const n = await appel("objectif", { cle }); majEtat(n); musique.tinte(); toast(`Objectif atteint : ${String(n.resultat?.objectif || "")}`, "ok"); } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe("");
+  };
+  // prêts à réclamer d'abord, puis les plus avancés ; les objectifs terminés à la fin
+  const tries = [...liste].sort((a, b) => Number(b.pret) - Number(a.pret) || Number(a.fini) - Number(b.fini) || b.n / b.but - a.n / a.but);
+  const faits = liste.reduce((t, o) => t + o.palier, 0), total = liste.reduce((t, o) => t + o.paliers, 0);
+  return (
+    <div>
+      <div className="mb-2 flex items-center gap-2 text-[11px] text-ink-soft">
+        <span className="font-semibold text-[#ffe7a3]">Objectifs</span>
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#ffe7a3]" style={{ width: `${total ? (faits / total) * 100 : 0}%` }} /></div>
+        <span className="tabular-nums">{total ? Math.round((faits / total) * 100) : 0} %</span>
+      </div>
+      <ul className={petit ? "space-y-1.5" : "grid gap-2 sm:grid-cols-2"}>
+        {tries.map((o) => (
+          <li key={o.cle} className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 ${o.pret ? "bg-[#ffe7a3]/10 ring-1 ring-[#ffe7a3]/45" : o.fini ? "bg-[#8ff0b5]/[.06]" : "bg-white/[.04]"} ${petit ? "" : "sm:px-3 sm:py-2.5"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ICONE_OBJECTIF[o.cle] || `/peche/icones/${o.icone}.webp`} alt="" className={`shrink-0 object-contain ${petit ? "h-8 w-8" : "h-10 w-10"} ${o.fini ? "opacity-60" : ""}`} />
+            <div className="min-w-0 flex-1">
+              <p className={`text-xs font-semibold leading-tight ${o.fini ? "text-[#8ff0b5]" : "text-ink"}`}>{o.fini ? "Terminé ✓ " : ""}{o.texte}</p>
+              {!o.fini && (
+                <div className="mt-1 flex items-center gap-1.5">
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full transition-[width] duration-500 ${o.pret ? "bg-[#ffd36b]" : "bg-gradient-to-r from-[#ffd36b] to-[#ffb3e6]"}`} style={{ width: `${Math.min(100, (o.n / o.but) * 100)}%` }} /></div>
+                  <span className="text-[10px] tabular-nums text-ink-soft">{compact(o.n)}/{compact(o.but)}</span>
+                </div>
+              )}
+              <p className="mt-0.5 text-[10px] text-ink-soft/60">Palier {Math.min(o.palier + 1, o.paliers)} / {o.paliers}</p>
+            </div>
+            {o.pret ? (
+              <button type="button" disabled={!!occupe} onClick={() => reclamer(o.cle)} className="pe-bouton pe-or shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold">Réclamer</button>
+            ) : !o.fini && o.gain ? (
+              <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px]"><Prix n={o.gain.poussiere} />{Object.entries(o.gain.objets || {}).map(([k, n]) => <span key={k} className="inline-flex items-center gap-0.5 text-ink-soft">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ICONE_OBJET[k]} alt="" className="h-3.5 w-3.5 object-contain" />×{n}</span>)}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // ── Missions : petit panneau sous l'icône du haut de l'écran ──
 // Deux onglets (Principale = l'Histoire, Quotidienne = les missions du jour), se replie dès qu'on touche ailleurs.
 
@@ -597,7 +652,7 @@ export function BoutonMissions(p: P & { actif?: boolean }) {
 
   const ouvrir = () => {
     if (ouvert) { setOuvert(false); return; }
-    setOnglet(h.pret || (toutes && !h.fini) ? "principale" : "quotidienne");
+    setOnglet(h.pret || objectifPret || (toutes && !h.fini) ? "principale" : "quotidienne");
     setOuvert(true);
     signaler("missions");
   };
@@ -608,7 +663,8 @@ export function BoutonMissions(p: P & { actif?: boolean }) {
     setOccupe(false);
   };
   const ou: Record<string, string> = { peche: "peche", nebularium: "nebularium", fusion: "fusion", boutique: "nebularium" };
-  const pastille = h.pret ? "!" : restantes ? String(restantes) : !etat.discord.pris ? "cadeau" : "";
+  const objectifPret = !!etat.objectifs?.some((o) => o.pret);
+  const pastille = h.pret || objectifPret ? "!" : restantes ? String(restantes) : !etat.discord.pris ? "cadeau" : "";
 
   return (
     <div ref={boite} className="relative">
@@ -627,7 +683,7 @@ export function BoutonMissions(p: P & { actif?: boolean }) {
           <span className="absolute -top-1.5 h-3 w-3 rotate-45 border-l border-t border-[#ffe7a3]/25 bg-[#1a0f38]" style={{ left: place?.pointe ?? 0 }} />
           {/* onglets */}
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-white/5 p-0.5" role="tablist">
-            {([["principale", "Principale", h.pret ? "!" : ""], ["quotidienne", "Quotidienne", restantes ? String(restantes) : ""]] as const).map(([k, nom, b]) => (
+            {([["principale", "Principale", h.pret || objectifPret ? "!" : ""], ["quotidienne", "Quotidienne", restantes ? String(restantes) : ""]] as const).map(([k, nom, b]) => (
               <button key={k} type="button" role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)} className={`flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e] shadow" : "text-ink-soft hover:text-ink"}`}>
                 {nom}
                 {b && <span className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] text-white ${k === "principale" ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>{b}</span>}
@@ -637,11 +693,11 @@ export function BoutonMissions(p: P & { actif?: boolean }) {
 
           {onglet === "principale" ? (
             h.fini ? (
-              <p className="py-4 text-center text-sm text-ink">Tu as terminé toute l&apos;histoire. Bravo !</p>
+              <div className="max-h-[min(60vh,28rem)] overflow-y-auto pr-0.5"><ListeObjectifs {...p} petit /></div>
             ) : (
               <div>
                 <div className="flex items-center gap-2 text-[11px] text-ink-soft">
-                  <span className="font-semibold text-[#ffe7a3]">Chapitre {h.i + 1}</span>
+                  <span className="font-semibold text-[#ffe7a3]">Premiers pas</span>
                   <div className="flex flex-1 gap-0.5">{Array.from({ length: h.total }, (_, k) => <span key={k} className={`h-1 flex-1 rounded-full ${k < h.i ? "bg-[#ffe7a3]/60" : k === h.i ? "bg-[#ffe7a3]" : "bg-white/10"}`} />)}</div>
                   <span className="tabular-nums">{h.i + 1}/{h.total}</span>
                 </div>

@@ -53,6 +53,7 @@ export type Etat = {
   prise: Prise | null; stats: { prises: number; fusions: number }; nouveau: boolean;
   autel: boolean; tuto: { etape: string; fini: boolean; dons: string[] }; testeur: boolean;
   nom: string; niveau: { n: number; xp: number; besoin: number; capacite: number }; nouveauxNiveaux?: number[];
+  objectifs?: Objectif[] | null;
   histoire: { i: number; total: number; fini?: boolean; titre?: string; texte?: string; objectif?: string; n?: number; but?: number; pret?: boolean; gain?: { poussiere?: number; objets?: Record<string, number> } };
   saisons: Record<string, { dispo: boolean; quand: string }>;
   catalogue?: Catalogue;
@@ -60,6 +61,7 @@ export type Etat = {
   missionsFinies?: { cle: string; texte: string; gain: number }[];
 };
 
+export type Objectif = { cle: string; icone: string; texte: string; n: number; but: number; palier: number; paliers: number; pret: boolean; fini: boolean; gain?: { poussiere: number; objets?: Record<string, number> } };
 export type QueteNoel = { texte: string; but: number; fait: number; gain: { eclats?: number; poussiere?: number; objets?: Record<string, number> }; etat: "recue" | "courante" | "avenir"; forge: boolean };
 export type Noel = {
   actif: boolean; fin: number; dans: number; eclats: number; gagnes: number; parties: number; restantes: number; parJour: number; duree: number;

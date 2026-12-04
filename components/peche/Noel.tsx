@@ -168,7 +168,7 @@ function Verrou({ N }: { N: Noel }) {
       <p className="mt-1 font-display text-base font-bold text-ink">L&apos;événement s&apos;ouvre bientôt pour toi</p>
       <ul className="mx-auto mt-2 max-w-xs space-y-1 text-left text-sm">
         <li className={N.tutoFini ? "text-[#8ff0b5]" : "text-ink-soft"}>{N.tutoFini ? "✓" : "○"} Terminer le tutoriel</li>
-        <li className={fait >= ch ? "text-[#8ff0b5]" : "text-ink-soft"}>{fait >= ch ? "✓" : "○"} Finir les {ch} premiers chapitres de l&apos;Histoire ({Math.min(fait, ch)}/{ch})</li>
+        <li className={fait >= ch ? "text-[#8ff0b5]" : "text-ink-soft"}>{fait >= ch ? "✓" : "○"} Finir les Premiers pas des missions principales ({Math.min(fait, ch)}/{ch})</li>
       </ul>
       <p className="mt-2 text-[11px] text-ink-soft/70">Les quêtes commenceront à compter à ce moment-là.</p>
     </div>
@@ -366,11 +366,25 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
   const [phase, setPhase] = useState<"intro" | "jeu" | "envoi" | "fin">("intro");
   const [hud, setHud] = useState({ score: 0, combo: 0, mult: 1, reste: DUREE });
   const [gain, setGain] = useState(0);
-  const S = useRef({ chutes: [] as Chute[], eclats: [] as Eclat[], t0: 0, dernier: 0, prochain: 0, score: 0, combo: 0, flash: 0, fini: false, w: 1, h: 1, unite: 1 });
-  const imgs = useRef<Record<string, HTMLImageElement>>({});
+  const S = useRef({ chutes: [] as Chute[], eclats: [] as Eclat[], t0: 0, dernier: 0, prochain: 0, score: 0, combo: 0, flash: 0, fini: false, w: 1, h: 1, unite: 1, dpr: 1, hud: "" });
+  // chaque sprite est préparé une fois, avec son halo, à la bonne taille : rien de lourd à recalculer à chaque image
+  const imgs = useRef<Record<string, HTMLCanvasElement>>({});
 
   useEffect(() => {
-    for (const [k, src] of Object.entries(SPRITES)) { const i = new Image(); i.src = src; imgs.current[k] = i; }
+    for (const [k, src] of Object.entries(SPRITES)) {
+      const i = new Image();
+      i.onload = () => {
+        const H = 128, pad = 24, w = Math.round(H * (i.naturalWidth / i.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = w + pad * 2; c.height = H + pad * 2;
+        const x = c.getContext("2d")!;
+        if (k === "dore") { x.shadowColor = "rgba(255,215,120,.95)"; x.shadowBlur = 20; }
+        if (k === "braise") { x.shadowColor = "rgba(255,120,60,.85)"; x.shadowBlur = 16; }
+        x.drawImage(i, pad, pad, w, H);
+        imgs.current[k] = c;
+      };
+      i.src = src;
+    }
     const avant = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     // petite musique de Noël pendant le mini-jeu, puis retour à la musique du jeu
@@ -411,15 +425,16 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
     const ctx = c.getContext("2d")!;
     let raf = 0;
     const taille = () => {
-      const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = c.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);
       c.width = r.width * dpr; c.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      Object.assign(S.current, { w: r.width, h: r.height, unite: Math.min(r.width, r.height * 0.75) / 420 });
+      Object.assign(S.current, { dpr, w: r.width, h: r.height, unite: Math.min(r.width, r.height * 0.75) / 420 });
     };
     taille();
     window.addEventListener("resize", taille);
     const boucle = (now: number) => {
       const s = S.current;
-      const dt = Math.min(0.05, (now - s.dernier) / 1000); s.dernier = now;
+      // pas de temps réel (jusqu'à 1/10 s) : même si l'écran a un raté, les flocons gardent leur vitesse
+      const dt = Math.min(0.1, (now - s.dernier) / 1000); s.dernier = now;
       const t = (now - s.t0) / 1000;
       const reste = Math.max(0, DUREE - t);
       // apparition : de plus en plus serrée au fil de la partie
@@ -430,21 +445,21 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
         const tirage = Math.random();
         const k: Chute["k"] = tirage < 0.12 ? "dore" : tirage < 0.12 + 0.16 + 0.12 * p ? "braise" : "flocon";
         const taille = (k === "dore" ? 46 : k === "braise" ? 42 : 52 + Math.random() * 14) * s.unite;
-        s.chutes.push({ k, x: taille + Math.random() * (s.w - 2 * taille), y: -taille, v: (k === "dore" ? 150 : 95 + Math.random() * 50) * s.unite * (1 + 0.7 * p), r: taille / 2, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.6, ph: Math.random() * 6, taille });
+        s.chutes.push({ k, x: taille + Math.random() * (s.w - 2 * taille), y: -taille, v: (k === "dore" ? 170 : 110 + Math.random() * 55) * s.unite * (1 + 0.7 * p), r: taille / 2, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.6, ph: Math.random() * 6, taille });
       }
+      ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       ctx.clearRect(0, 0, s.w, s.h);
       for (const f of s.chutes) {
         f.y += f.v * dt; f.rot += f.vr * dt; f.x += Math.sin(t * 1.6 + f.ph) * 22 * s.unite * dt;
         const im = imgs.current[f.k];
-        if (!im?.complete) continue;
-        const hgt = f.taille, lg = hgt * (im.naturalWidth / im.naturalHeight);
-        ctx.save(); ctx.translate(f.x, f.y);
-        if (f.k !== "braise") ctx.rotate(f.rot); else ctx.rotate(Math.sin(t * 6 + f.ph) * 0.12);
-        if (f.k === "dore") { ctx.shadowColor = "rgba(255,215,120,.9)"; ctx.shadowBlur = 18; }
-        if (f.k === "braise") { ctx.shadowColor = "rgba(255,120,60,.8)"; ctx.shadowBlur = 14; }
+        if (!im) continue;
+        const k = f.taille / 128, lg = im.width * k, hgt = im.height * k; // le sprite garde sa marge (halo)
+        const a = f.k !== "braise" ? f.rot : Math.sin(t * 6 + f.ph) * 0.12;
+        const co = Math.cos(a), si = Math.sin(a);
+        ctx.setTransform(co * s.dpr, si * s.dpr, -si * s.dpr, co * s.dpr, f.x * s.dpr, f.y * s.dpr);
         ctx.drawImage(im, -lg / 2, -hgt / 2, lg, hgt);
-        ctx.restore();
       }
+      ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       // un flocon manqué (qui fond en bas) casse la série ; les braises qui tombent, c'est très bien
       if (s.chutes.some((f) => f.k !== "braise" && f.y - f.r >= s.h)) s.combo = 0;
       s.chutes = s.chutes.filter((f) => f.y - f.r < s.h);
@@ -460,7 +475,9 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
         ctx.globalAlpha = 1;
       }
       if (s.flash > 0) { ctx.fillStyle = `rgba(255,90,60,${s.flash * 0.25})`; ctx.fillRect(0, 0, s.w, s.h); s.flash = Math.max(0, s.flash - dt * 3); }
-      setHud((h) => (Math.ceil(reste) !== h.reste || h.score !== Math.round(s.score) || h.combo !== s.combo ? { score: Math.round(s.score), combo: s.combo, mult: mult(s.combo), reste: Math.ceil(reste) } : h));
+      // l'affichage (score, chrono) ne se met à jour que s'il change : pas de rendu React à chaque image
+      const cleHud = `${Math.round(s.score)}|${s.combo}|${Math.ceil(reste)}`;
+      if (cleHud !== s.hud) { s.hud = cleHud; setHud({ score: Math.round(s.score), combo: s.combo, mult: mult(s.combo), reste: Math.ceil(reste) }); }
       if (reste <= 0) { terminer(); return; }
       raf = requestAnimationFrame(boucle);
     };
@@ -498,7 +515,11 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
     <div className="fixed inset-0 z-[200] flex flex-col bg-[#0a1028]" role="dialog" aria-label="Pluie de flocons">
       {/* fond givré (assombri et adouci pour bien voir les flocons), avec un voile plus sombre sur les bords */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/peche/noel/fond-jeu.webp" alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+      <picture className="pointer-events-none absolute inset-0">
+        <source media="(min-aspect-ratio: 1/1)" srcSet="/peche/noel/fond-jeu-large.webp" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/peche/noel/fond-jeu.webp" alt="" className="h-full w-full object-cover" />
+      </picture>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(8,12,34,0)_0%,rgba(6,8,24,.5)_100%)]" />
       {/* flocons d'ambiance */}
       <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(2px_2px_at_20%_30%,#fff,transparent),radial-gradient(1.5px_1.5px_at_70%_20%,#fff,transparent),radial-gradient(2px_2px_at_40%_70%,#fff,transparent),radial-gradient(1.5px_1.5px_at_85%_60%,#fff,transparent),radial-gradient(1px_1px_at_10%_85%,#fff,transparent)]" />

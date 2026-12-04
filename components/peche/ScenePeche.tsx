@@ -362,14 +362,9 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
   const scene = (
     <>
       <canvas ref={cv} className={`absolute inset-0 h-full w-full touch-none ${phase === "repos" && reste > 0 ? "cursor-pointer" : ""}`} onPointerDown={toucher} aria-label="Scène de pêche : touche la mer pour commencer à pêcher" />
-      {/* lancers du jour */}
-      <span className="pe-verre pointer-events-none absolute left-2 top-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-ink sm:left-3 sm:top-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/peche/scene/hamecon.webp" alt="" className="h-4 w-4" />
-        {Array.from({ length: etat.lancers.max }, (_, k) => (
-          <span key={k} className={`h-2 w-2 rounded-full ${k < reste ? "bg-[#ffe7a3] shadow-[0_0_6px_#ffe7a3]" : "bg-white/20"}`} />
-        ))}
-        <span className="sr-only">{reste} lancers restants</span>
+      {/* créatures dans le Nébularium (les lancers restants sont sur l'icône Pêche du menu) */}
+      <span className={`pe-verre pointer-events-none absolute left-2 top-2 rounded-full px-3 py-1 text-xs sm:left-3 sm:top-3 ${plein ? "text-[#ffb3c0]" : "text-ink-soft"}`}>
+        {etat.creatures.length} / {etat.maxCreatures} créatures{plein ? " · Nébularium plein" : ""}
       </span>
       {/* invitation à toucher la mer */}
       {phase === "repos" && reste > 0 && !plein && (
