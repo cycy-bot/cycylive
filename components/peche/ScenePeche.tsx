@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat, type Prise } from "./api";
 import { ajuster, dessinerParticules, gerbe, H, img, pointScene, pret, srcCreature, tailleCreature, W, type Particule } from "./moteur";
 import { NomCreature } from "./NomCreature";
+import { dessinerCiel } from "./ciel";
 import { DispositionScene } from "./Cadre";
 import { Doigt, Icone } from "./Ornements";
 import { musique } from "./musique";
@@ -179,6 +180,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
       c.setTransform(k, 0, 0, k, 0, 0);
       c.clearRect(0, 0, W, H);
       if (pret(fond)) c.drawImage(fond, 0, 0, W, H);
+      dessinerCiel(c, t, (x) => SURFACE - 60 - Math.abs(x / W - 0.5) * 40); // étoiles qui scintillent et étoiles filantes
       const tp = t - s.t0;
 
       // paillettes qui montent des nuages
@@ -297,7 +299,9 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
           c.save();
           c.translate(s.hook.x, s.hook.y + s.remonte.h * 0.45 * sc);
           c.rotate(Math.sin(t * 5) * 0.08);
-          c.drawImage(r, (-s.remonte.w * sc) / 2, (-s.remonte.h * sc) / 2, s.remonte.w * sc, s.remonte.h * sc);
+          // proportions de l'image respectées (la bouteille astrale est plus haute que large)
+          const rw = s.remonte.w * sc, rh = r.naturalWidth ? rw * (r.naturalHeight / r.naturalWidth) : s.remonte.h * sc;
+          c.drawImage(r, -rw / 2, -rh / 2, rw, rh);
           c.restore();
           if (Math.random() < dt * 20) gerbe(s.ps, s.hook.x + (Math.random() - 0.5) * s.remonte.w, s.hook.y + s.remonte.h * 0.4, 1, ["#ffe7a3", "#ffffff"], { vitesse: 60, taille: 6, vie: 0.8 });
         }

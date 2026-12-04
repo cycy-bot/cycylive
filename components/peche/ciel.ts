@@ -75,17 +75,20 @@ export function fondProfond(im: HTMLImageElement, cle: string): HTMLCanvasElemen
 
 // ── Étoiles ──
 type Etoile = { x: number; y: number; r: number; ph: number; v: number; croix: boolean };
-let etoiles: Etoile[] | null = null;
-function lesEtoiles() {
-  if (etoiles) return etoiles;
+const etoilesPar = new Map<string, Etoile[]>();
+function lesEtoiles(horizon: (x: number) => number, cle: string) {
+  const deja = etoilesPar.get(cle);
+  if (deja) return deja;
   let g = 12345;
   const rnd = () => ((g = (g * 16807) % 2147483647) / 2147483647);
-  etoiles = [];
-  while (etoiles.length < 46) {
+  const etoiles: Etoile[] = [];
+  let essais = 0;
+  while (etoiles.length < 46 && essais++ < 2000) {
     const x = rnd() * W, y = rnd() * H * 0.62;
-    if (y > hautIlot(x / W) * H - 40) continue;
+    if (y > horizon(x)) continue;
     etoiles.push({ x, y, r: 0.8 + rnd() * 1.6, ph: rnd() * 10, v: 0.6 + rnd() * 1.6, croix: rnd() < 0.18 });
   }
+  etoilesPar.set(cle, etoiles);
   return etoiles;
 }
 
@@ -93,10 +96,11 @@ type Filante = { t0: number; x: number; y: number; dx: number; dy: number; duree
 const filante: { courante: Filante | null; prochaine: number } = { courante: null, prochaine: 0 };
 
 /** Étoiles qui scintillent + une étoile filante de temps en temps (à dessiner juste après le fond). */
-export function dessinerCiel(c: CanvasRenderingContext2D, t: number) {
+const horizonIlot = (x: number) => hautIlot(x / W) * H - 40;
+export function dessinerCiel(c: CanvasRenderingContext2D, t: number, horizon: (x: number) => number = horizonIlot) {
   c.save();
   c.globalCompositeOperation = "lighter";
-  for (const e of lesEtoiles()) {
+  for (const e of lesEtoiles(horizon, horizon === horizonIlot ? "ilot" : "mer")) {
     const a = 0.25 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * e.v + e.ph), 2);
     c.fillStyle = `rgba(255,245,255,${a})`;
     c.beginPath(); c.arc(e.x, e.y, e.r, 0, Math.PI * 2); c.fill();

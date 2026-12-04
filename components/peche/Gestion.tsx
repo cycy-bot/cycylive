@@ -5,7 +5,7 @@
 // (créatures, machines, couveuse) ou activer les pouvoirs des décorations.
 
 import { useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, nombre, petit, POUSSIERE, type Catalogue, type Etat } from "./api";
+import { appel, COULEUR_RARETE, NOMS_RARETE, nombre, petit, POUSSIERE, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
@@ -60,8 +60,35 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
   const carte = "rounded-3xl border border-white/10 bg-card/80 p-3 sm:p-4";
   const bouton = "pe-bouton pe-or shrink-0 rounded-full px-3 py-1.5 text-xs font-bold disabled:opacity-45";
   const evoluables = new Set(etat.creatures.filter((c) => c.s < 3 && c.n >= (etat.fusionNiv ?? 1) && etat.creatures.filter((x) => x.e === c.e && x.s === c.s && x.n >= (etat.fusionNiv ?? 1)).length >= 3).map((c) => c.id));
-  const creatures = [...etat.creatures].sort((a, b) => b.parCalin - a.parCalin);
-  const meilleur = creatures[0]?.parCalin || 0;
+  const meilleur = Math.max(0, ...etat.creatures.map((c) => c.parCalin));
+  // tri et filtres de la liste des créatures ; l'ordre est figé tant qu'on ne change pas de tri,
+  // pour qu'une créature améliorée reste à sa place (on peut l'améliorer plusieurs fois de suite)
+  const [tri, setTri] = useState<"gain" | "niveau" | "rarete" | "stade" | "nom">("gain");
+  const [filtre, setFiltre] = useState<"toutes" | "ameliorables" | "commune" | "rare" | "epique" | "legendaire">("toutes");
+  const ordre = useRef<{ cle: string; ids: number[] }>({ cle: "", ids: [] });
+  const idsTxt = etat.creatures.map((c) => c.id).sort((a, b) => a - b).join(",");
+  if (ordre.current.cle !== tri + "|" + idsTxt) {
+    const R: Record<string, number> = { commune: 0, rare: 1, epique: 2, legendaire: 3 };
+    const cmp: Record<string, (a: Creature, b: Creature) => number> = {
+      gain: (a, b) => b.parCalin - a.parCalin,
+      niveau: (a, b) => b.n - a.n || b.parCalin - a.parCalin,
+      rarete: (a, b) => R[b.rarete] - R[a.rarete] || b.n - a.n,
+      stade: (a, b) => b.s - a.s || b.n - a.n,
+      nom: (a, b) => a.nom.localeCompare(b.nom, "fr"),
+    };
+    ordre.current = { cle: tri + "|" + idsTxt, ids: [...etat.creatures].sort(cmp[tri]).map((c) => c.id) };
+  }
+  const parId = new Map(etat.creatures.map((c) => [c.id, c]));
+  const creatures = ordre.current.ids.map((id) => parId.get(id)!).filter(Boolean).filter((c) =>
+    filtre === "toutes" ? true : filtre === "ameliorables" ? c.n < cat.niveauMax && c.cout <= etat.poussiere : c.rarete === filtre);
+  const [flash, setFlash] = useState<number | null>(null);
+  const ameliorer = async (id: number) => {
+    try {
+      majEtat(await appel("ameliorer", { id }));
+      musique.tinte();
+      setFlash(id); setTimeout(() => setFlash((f) => (f === id ? null : f)), 700);
+    } catch (e) { toast((e as Error).message, "erreur"); }
+  };
   const pouvoirs = Object.entries(etat.boosts || {});
 
   return (
@@ -133,39 +160,74 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
       )}
 
       {section === "creatures" && (
-        creatures.length === 0 ? <p className={`${carte} text-center text-sm text-ink-soft`}>Pas encore de créature : va pêcher !</p> : (
+        <>
+          {/* trier / filtrer */}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+              Trier par
+              <select value={tri} onChange={(e) => setTri(e.target.value as typeof tri)} className="rounded-full border border-white/15 bg-[#1a0f38] px-2.5 py-1 text-xs font-semibold text-ink">
+                <option value="gain">Gain par câlin</option>
+                <option value="niveau">Niveau</option>
+                <option value="rarete">Rareté</option>
+                <option value="stade">Stade d&apos;évolution</option>
+                <option value="nom">Nom</option>
+              </select>
+            </label>
+            <div className="flex flex-wrap gap-1">
+              {([["toutes", "Toutes"], ["ameliorables", "Améliorables"], ["commune", NOMS_RARETE.commune], ["rare", NOMS_RARETE.rare], ["epique", NOMS_RARETE.epique], ["legendaire", NOMS_RARETE.legendaire]] as const).map(([k, nom]) => (
+                <button key={k} type="button" onClick={() => setFiltre(k)} className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${filtre === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-white/5 text-ink-soft hover:bg-white/10"}`} style={filtre !== k && COULEUR_RARETE[k] ? { color: COULEUR_RARETE[k] } : undefined}>{nom}</button>
+              ))}
+            </div>
+          </div>
+          {creatures.length === 0 ? <p className={`${carte} text-center text-sm text-ink-soft`}>{etat.creatures.length ? "Aucune créature ne correspond à ce filtre." : "Pas encore de créature : va pêcher !"}</p> : (
           <div className="space-y-2">
-            {creatures.map((c) => (
-              <div key={c.id} className={`${carte} flex flex-wrap items-center gap-3 !py-2.5`}>
+            {creatures.map((c) => {
+              const max = c.n >= cat.niveauMax;
+              const assez = etat.poussiere >= c.cout;
+              return (
+              <div key={c.id} className={`${carte} flex flex-wrap items-center gap-3 !py-2.5 transition ${flash === c.id ? "border-[#ffe7a3]/70 shadow-[0_0_20px_rgba(255,211,107,.3)]" : ""}`}>
                 <div className="relative h-12 w-12 shrink-0">
                   <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${COULEUR_RARETE[c.rarete]}55, transparent 70%)` }} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={srcCreature(c.e, c.s)} alt="" className="relative h-full w-full object-contain" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /><span className="shrink-0 text-xs font-semibold text-[#ffe7a3]">Niv. {c.n}/{cat.niveauMax}</span></p>
+                  <p className="flex min-w-0 items-center text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /></p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <Elements e={c.e} cat={cat} />
-                    <Gain avant={`+${petit(c.parCalin)}`} apres={c.parCalinSuivant ? `+${petit(c.parCalinSuivant)}` : null} unite="par câlin" />
+                    <span className="text-[10px]" style={{ color: COULEUR_RARETE[c.rarete] }}>{NOMS_RARETE[c.rarete]} · {["Bébé", "Jeune", "Adulte"][c.s - 1]}</span>
                   </div>
-                  {c.parCalinEvol && (
-                    <p className="mt-0.5 text-[11px] text-ink-soft/80">Une fois évoluée : <strong className="text-[#c79bff]">+{petit(c.parCalinEvol)}</strong> par câlin</p>
-                  )}
+                  <p className="mt-0.5"><Gain avant={`+${petit(c.parCalin)}`} apres={c.parCalinSuivant ? `+${petit(c.parCalinSuivant)}` : null} unite="par câlin" /></p>
+                  {c.parCalinEvol && <p className="text-[11px] text-ink-soft/80">Une fois évoluée : <strong className="text-[#c79bff]">+{petit(c.parCalinEvol)}</strong> par câlin</p>}
                 </div>
-                <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
+                {/* niveau bien visible, au-dessus du bouton */}
+                <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
                   {evoluables.has(c.id) && (
-                    <button type="button" onClick={() => aller("fusion")} className="pe-bouton pe-violet rounded-full px-3 py-1.5 text-xs font-bold">Faire évoluer</button>
+                    <button type="button" onClick={() => aller("fusion")} className="pe-bouton pe-violet rounded-full px-3 py-2 text-xs font-bold">Faire évoluer</button>
                   )}
-                  {c.n < cat.niveauMax ? (
-                    <button type="button" disabled={occupe || etat.poussiere < c.cout} onClick={() => faire("ameliorer", { id: c.id }, `${c.nom} passe au niveau ${c.n + 1} !`)} className={`${bouton} ml-auto flex flex-col items-center leading-tight`}>
-                      Améliorer<Prix n={c.cout} ok={etat.poussiere >= c.cout} />
-                    </button>
-                  ) : <span className="text-xs font-semibold text-[#8ff0b5]">Niveau max ✓</span>}
+                  <div className="flex w-[8.5rem] flex-col items-stretch gap-1">
+                    <div className="flex items-baseline justify-between px-0.5">
+                      <span className="text-[10px] uppercase tracking-wider text-ink-soft/70">Niveau</span>
+                      <span className="text-sm font-bold tabular-nums text-[#ffe7a3]">{c.n}<span className="text-[11px] font-semibold text-ink-soft/60"> / {cat.niveauMax}</span></span>
+                    </div>
+                    <div className="flex gap-0.5">
+                      {Array.from({ length: cat.niveauMax }, (_, k) => (
+                        <span key={k} className={`h-1.5 flex-1 rounded-full ${k < c.n ? "bg-gradient-to-r from-[#ffd36b] to-[#ff9fd2]" : "bg-white/10"}`} />
+                      ))}
+                    </div>
+                    {max ? <span className="rounded-full bg-[#8ff0b5]/10 py-1.5 text-center text-xs font-bold text-[#8ff0b5]">Niveau max ✓</span> : (
+                      <button type="button" disabled={!assez} onClick={() => ameliorer(c.id)} className="pe-bouton pe-or flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold disabled:opacity-45">
+                        +1 niveau <Prix n={c.cout} ok={assez} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
-        )
+          )}
+        </>
       )}
 
       {section === "machines" && (
