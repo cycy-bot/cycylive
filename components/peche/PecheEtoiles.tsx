@@ -230,6 +230,14 @@ export default function PecheEtoiles() {
   };
   const fermerPanneau = () => { fil.current = []; aller("nebularium"); };
   const panneau = PANNEAUX[vue];
+  // raccourcis du bandeau du bas : chaque catégorie de « Mon Nébularium », avec son chiffre clé
+  const pouvoirsPrets = jeu ? Object.values(jeu.etat.boosts || {}).filter((b) => b.fin <= 0 && b.pret <= 0).length : 0;
+  const raccourcis = jeu ? [
+    { cle: "neb", nom: "Nébularium", icone: "/peche/objets/coeur-nebularium.webp", valeur: `♥ +${petit(jeu.etat.coeur.parTap)}`, alerte: false },
+    { cle: "creatures", nom: "Créatures", icone: "/peche/icones/collection.webp", valeur: `✦ +${petit(Math.max(0, ...jeu.etat.creatures.map((c) => c.parCalin)))}`, alerte: jeu.etat.creatures.some((c) => c.n < jeu.cat.niveauMax && c.cout <= poussiere) },
+    { cle: "machines", nom: "Machines", icone: "/peche/objets/pulsar.webp", valeur: parSec ? `+${petit(parSec)}/s` : "—", alerte: Object.values(jeu.etat.auto?.machines || {}).some((m) => !m.bloque && m.n < m.max && m.prix <= poussiere) },
+    { cle: "pouvoirs", nom: "Pouvoirs", icone: "/peche/decos/boite-musique.webp", valeur: pouvoirsPrets ? `${pouvoirsPrets} prêt${pouvoirsPrets > 1 ? "s" : ""}` : "—", alerte: pouvoirsPrets > 0 },
+  ] : [];
   const navOuverte = nav || !!(jeu && !jeu.etat.tuto.fini);
   // quelque chose peut être amélioré tout de suite ? (petit point sur le bouton)
   const ameliorable = !!jeu && (jeu.etat.creatures.some((c) => c.n < jeu.cat.niveauMax && c.cout <= poussiere)
@@ -369,41 +377,41 @@ export default function PecheEtoiles() {
                   {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
                   {vue === "missions" && <Missions {...jeu} />}
                   {vue === "collection" && <Collection {...jeu} />}
-                  {vue === "gestion" && <Gestion {...jeu} renommer={() => setRenommer(true)} />}
+                  {vue === "gestion" && <Gestion {...jeu} renommer={() => setRenommer(true)} section={focus} choisir={(k) => setFocus(k)} />}
                 </div>
               </div>
               </>
             )}
           </div>
 
-          {/* ── Barre « Mon Nébularium » : où en est la bulle, et ce qu'on peut améliorer ── */}
-          <div className="relative z-20 shrink-0 px-2 pb-2 pt-1 sm:px-4">
-            <button type="button" data-tuto="barre-gestion" onClick={() => aller("gestion")} className="pe-barre mx-auto flex w-full max-w-3xl items-center gap-2 rounded-[22px] border border-white/10 bg-[#0f0824]/85 px-2 py-1.5 text-left backdrop-blur sm:gap-3 sm:px-3">
-              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(#ffd36b ${Math.min(1, (jeu.etat.niveau.xp + enCours.xp) / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.12) 0)` }}>
-                <span className="flex h-[34px] w-[34px] flex-col items-center justify-center rounded-full bg-[#1a0f38] leading-none">
-                  <span className="text-[8px] uppercase text-ink-soft/70">Niv.</span>
-                  <span className="text-sm font-bold text-[#ffe7a3]">{jeu.etat.niveau.n}</span>
-                </span>
-              </span>
-              <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
-                {[
-                  ["♥", `+${petit(jeu.etat.coeur.parTap)}`, "par toucher du Cœur"],
-                  ["✦", `+${petit(Math.max(0, ...jeu.etat.creatures.map((c) => c.parCalin)))}`, "meilleur câlin"],
-                  ...(parSec ? [["⚙", `+${petit(parSec)}/s`, "automatique"]] : []),
-                ].map(([ic, v, l]) => (
-                  <span key={l} className="flex min-w-0 shrink-0 items-center gap-1 rounded-full bg-white/5 px-2 py-1">
-                    <span className="text-xs text-[#ff9fd2]">{ic}</span>
-                    <span className="text-xs font-bold tabular-nums text-[#ffe7a3]">{v}</span>
-                    <span className="hidden text-[10px] text-ink-soft/70 sm:inline">{l}</span>
+          {/* ── Bandeau « Mon Nébularium » : niveau + raccourcis vers chaque catégorie d'amélioration ── */}
+          <nav className="relative z-20 shrink-0 px-2 pb-2 pt-1 sm:px-4" aria-label="Mon Nébularium">
+            <div data-tuto="barre-gestion" className="mx-auto flex max-w-2xl items-stretch gap-1 rounded-[22px] border border-white/10 bg-[#0f0824]/85 p-1 backdrop-blur sm:gap-1.5">
+              <button type="button" onClick={() => aller("gestion:neb")} className="flex shrink-0 items-center rounded-2xl px-1 hover:bg-white/5" aria-label={`Niveau ${jeu.etat.niveau.n}`}>
+                <span className="relative flex h-11 w-11 items-center justify-center rounded-full" style={{ background: `conic-gradient(#ffd36b ${Math.min(1, (jeu.etat.niveau.xp + enCours.xp) / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.12) 0)` }}>
+                  <span className="flex h-[38px] w-[38px] flex-col items-center justify-center rounded-full bg-[#1a0f38] leading-none">
+                    <span className="text-[8px] uppercase text-ink-soft/70">Niv.</span>
+                    <span className="text-sm font-bold text-[#ffe7a3]">{jeu.etat.niveau.n}</span>
                   </span>
-                ))}
-              </span>
-              <span className="pe-or relative flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold sm:px-4">
-                Améliorer
-                {ameliorable && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff5fae] shadow-[0_0_8px_#ff5fae]" />}
-              </span>
-            </button>
-          </div>
+                </span>
+              </button>
+              {raccourcis.map((r) => {
+                const on = vue === "gestion" && focus === r.cle;
+                return (
+                  <button key={r.cle} type="button" onClick={() => aller(`gestion:${r.cle}`)} className={`pe-dock relative flex min-w-0 flex-1 flex-col items-center justify-center rounded-2xl px-0.5 py-1 leading-tight ${on ? "bg-white/10" : "hover:bg-white/5"}`}>
+                    <span className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={r.icone} alt="" className="h-7 w-7 object-contain sm:h-8 sm:w-8" />
+                      {r.alerte && <span className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff5fae] shadow-[0_0_8px_#ff5fae]" />}
+                    </span>
+                    <span className={`text-[10px] font-semibold sm:text-[11px] ${on ? "text-ink" : "text-ink-soft/80"}`}>{r.nom}</span>
+                    <span className="max-w-full truncate text-[9px] font-bold tabular-nums text-[#ffe7a3] sm:text-[10px]">{r.valeur}</span>
+                    {on && <span className="absolute -bottom-0.5 h-1 w-6 rounded-full bg-[#ffe7a3] shadow-[0_0_8px_#ffe7a3]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
 
           {inviter && <Inviter fermer={() => setInviter(false)} />}
           {renommer && <Renommer nom={jeu.etat.nom} fermer={() => setRenommer(false)} valider={async (nom) => { try { majEtat(await appel("nommer", { nom })); setRenommer(false); toast(`Ton Nébularium s'appelle maintenant « ${nom} »`, "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }} />}

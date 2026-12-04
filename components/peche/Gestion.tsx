@@ -10,9 +10,9 @@ import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
 
-type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void; renommer: () => void };
+type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void; renommer: () => void; section?: string; choisir?: (k: string) => void };
 
-const SECTIONS = [["neb", "Nébularium"], ["creatures", "Créatures"], ["machines", "Machines"], ["pouvoirs", "Pouvoirs"]] as const;
+const SECTIONS = [["neb", "Nébularium", "/peche/objets/coeur-nebularium.webp"], ["creatures", "Créatures", "/peche/icones/collection.webp"], ["machines", "Machines", "/peche/objets/pulsar.webp"], ["pouvoirs", "Pouvoirs", "/peche/decos/boite-musique.webp"]] as const;
 const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
 
 function Prix({ n, ok }: { n: number; ok: boolean }) {
@@ -34,8 +34,13 @@ function Gain({ avant, apres, unite }: { avant: string; apres?: string | null; u
   );
 }
 
-export default function Gestion({ etat, cat, majEtat, toast, aller, renommer }: P) {
-  const [section, setSection] = useState<(typeof SECTIONS)[number][0]>("neb");
+export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, section: debut, choisir }: P) {
+  type Cle = (typeof SECTIONS)[number][0];
+  const valide = (k?: string): k is Cle => SECTIONS.some(([c]) => c === k);
+  const [section, setSectionLocale] = useState<Cle>(valide(debut) ? debut : "neb");
+  // le bandeau du bas peut changer de catégorie pendant que la fenêtre est ouverte
+  useEffect(() => { if (valide(debut)) setSectionLocale(debut); }, [debut]);
+  const setSection = (k: Cle) => { setSectionLocale(k); choisir?.(k); };
   const [occupe, setOccupe] = useState(false);
   const recu = useRef(Date.now());
   useEffect(() => { recu.current = Date.now(); }, [etat]);
@@ -93,9 +98,13 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer }: 
       </div>
 
       {/* onglets */}
-      <div className="sticky -top-3 z-10 mb-3 grid grid-cols-4 gap-1 rounded-full bg-[#140b2e]/95 p-1 sm:-top-5">
-        {SECTIONS.map(([k, nom]) => (
-          <button key={k} type="button" onClick={() => setSection(k)} className={`whitespace-nowrap rounded-full px-1 py-1.5 text-[11px] font-semibold sm:px-3 sm:text-sm ${section === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}</button>
+      {/* 4 catégories, bien visibles : icône + nom */}
+      <div className="sticky -top-3 z-10 mb-3 grid grid-cols-4 gap-1.5 rounded-3xl bg-[#140b2e]/95 p-1.5 sm:-top-5">
+        {SECTIONS.map(([k, nom, ic]) => (
+          <button key={k} type="button" onClick={() => setSection(k)} className={`flex flex-col items-center gap-0.5 rounded-2xl border px-1 py-1.5 text-[11px] font-semibold transition sm:flex-row sm:justify-center sm:gap-2 sm:py-2 sm:text-sm ${section === k ? "border-[#ffe7a3]/60 bg-[#ffe7a3]/15 text-ink shadow-[0_0_18px_rgba(255,211,107,.18)]" : "border-white/10 bg-white/5 text-ink-soft hover:bg-white/10"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ic} alt="" className="h-7 w-7 object-contain" />{nom}
+          </button>
         ))}
       </div>
 
