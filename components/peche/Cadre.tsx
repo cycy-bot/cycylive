@@ -36,13 +36,10 @@ export function DispositionScene({ scene, dansScene, console: cons, tuto, zone, 
   if (cadrable && portrait) { sw = w; sh = Math.max(sw / 1.5, Math.min(h - reserve, sw * (sw < 600 ? 1.15 : 0.9))); }
   const cw = Math.max(sw, sh * 1.5); // largeur de la scène entière (plus large que l'écran si recadrée)
   const decal = (sw - cw) / 2;
-  useEffect(() => {
-    if (!cadrable) return;
-    // partie visible, en coordonnées de scène (1536 de large)
-    VUE.x0 = cw > 0 ? (-decal / cw) * W : 0;
-    VUE.x1 = cw > 0 ? ((sw - decal) / cw) * W : W;
-    return () => { VUE.x0 = 0; VUE.x1 = W; };
-  }, [cadrable, cw, sw, decal]);
+  // partie visible, en coordonnées de scène (1536 de large) : fixée dès le rendu, pour que les
+  // créatures qui arrivent soient tout de suite placées dans la partie visible
+  if (cadrable && cw > 0) { VUE.x0 = (-decal / cw) * W; VUE.x1 = ((sw - decal) / cw) * W; VUE.marge = 84 * (W / cw); }
+  useEffect(() => () => { if (cadrable) { VUE.x0 = 0; VUE.x1 = W; } }, [cadrable]);
   return (
     <div ref={ref} data-tuto={zone} className="relative flex h-full w-full touch-manipulation flex-col items-center justify-center overscroll-contain">
       <div data-tuto={tuto} className="relative shrink-0 overflow-hidden rounded-[22px] shadow-[0_10px_40px_rgba(0,0,0,.45)] ring-1 ring-white/10" style={{ width: sw, height: sh }}>

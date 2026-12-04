@@ -310,7 +310,7 @@ export function ajuster(cv: HTMLCanvasElement): number {
 }
 
 /** Partie de la scène réellement visible (sur téléphone, le Nébularium est recadré au centre). */
-export const VUE = { x0: 0, x1: W };
+export const VUE = { x0: 0, x1: W, marge: 130 }; // marge : place du menu à droite (en px de scène)
 
 /** Position du pointeur dans le repère de la scène. */
 export function pointScene(cv: HTMLCanvasElement, ev: { clientX: number; clientY: number }): [number, number] {

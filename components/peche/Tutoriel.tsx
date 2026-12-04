@@ -41,7 +41,7 @@ const ETAPES: Etape[] = [
   { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], main: ["nourrir", "vignette-1"], bulle: "haut", texte: "Touche ton **Cométin**, puis donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
   { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], main: ["ameliorer", "vignette-1"], bulle: "haut", texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
   { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", bulle: "haut", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
-  { id: "boutique-aller", cible: ["dock-boutique"], bulle: "haut", quand: (c) => c.vue === "boutique", texte: "Pour faire évoluer tes créatures, il faut l'**Autel de l'Union**. Ouvre la **Boutique**." },
+  { id: "boutique-aller", cible: ["dock-boutique"], pres: true, quand: (c) => c.vue === "boutique", texte: "Pour faire évoluer tes créatures, il faut l'**Autel de l'Union**. Ouvre la **Boutique**." },
   { id: "boutique-autel", onglet: "boutique", cible: ["autel"], bulle: "bas", quand: (c) => c.etat.autel, texte: "Achète l'**Autel de l'Union**." },
   { id: "fusion-aller", cible: ["aller-autel"], pres: true, quand: (c) => c.vue === "fusion", texte: "Ton **Autel** est posé dans ton Nébularium : plus tard, il suffira de **le toucher** pour faire évoluer tes créatures ou en unir deux. Pour l'instant, touche **Faire évoluer**." },
   { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], bulle: "bas", evenement: "fusion", texte: "Tes **3 Cométins** sont prêts : touche **Fusionner**." },
@@ -49,7 +49,8 @@ const ETAPES: Etape[] = [
   { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["outils-decorer", "outils", "dock-nebularium"], pres: true, evenement: "decorer", texte: "Cadeau : des **Cristaux** ! Touche le bouton **Aménager**, puis **Décorer**." },
   { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], bulle: "haut", evenement: "deco", texte: "Touche les **Cristaux** pour les poser sur l'îlot." },
   { id: "deco-placer", onglet: "nebularium", cible: ["zone-neb"], bulle: "haut", main: ["decorer"], evenement: "decorer-fin", texte: "Fais **glisser les Cristaux** où tu veux sur le sol, puis touche **Terminer**." },
-  { id: "collection", cible: ["dock-collection"], bulle: "haut", quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
+  { id: "collection", cible: ["dock-collection"], pres: true, quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
+  { id: "gestion", onglet: "nebularium", cible: ["barre-gestion"], bulle: "haut", suivant: "Compris !", texte: "En bas, **Mon Nébularium** : ton niveau, ce que rapportent le **Cœur** et tes **créatures**, et tout ce que tu peux **améliorer**." },
   { id: "missions", cible: ["hud-missions"], pres: true, quand: (c) => c.vue === "missions", texte: "Tes **Missions** : l'**Histoire** te guide pas à pas, et les **Missions du jour** offrent un **cadeau sur Discord**." },
   { id: "fin", don: "fin", bulle: "haut", suivant: "À moi de jouer !", texte: "Tu sais tout ! **+100 Poussière** pour bien commencer. Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche !" },
 ];

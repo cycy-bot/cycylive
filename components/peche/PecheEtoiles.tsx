@@ -15,12 +15,13 @@ import { appel, ConnexionRequise, nombre, petit, POUSSIERE, signaler, type Catal
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
 import { Boutique, Collection, Missions } from "./Onglets";
+import Gestion from "./Gestion";
 import { precharger } from "./moteur";
 import Tutoriel, { Cinematique } from "./Tutoriel";
 import { BoutonSon, Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
 
-type Vue = "peche" | "nebularium" | "fusion" | "union" | "boutique" | "missions" | "collection";
+type Vue = "peche" | "nebularium" | "fusion" | "union" | "boutique" | "missions" | "collection" | "gestion";
 const DOCK: { cle: Vue | "amenager"; nom: string }[] = [
   { cle: "peche", nom: "Pêche" },
   { cle: "collection", nom: "Collection" },
@@ -29,7 +30,7 @@ const DOCK: { cle: Vue | "amenager"; nom: string }[] = [
   { cle: "amenager", nom: "Aménager" },
 ];
 // la fusion se trouve dans la Collection (et en touchant l'autel posé dans le Nébularium)
-const PANNEAUX: Partial<Record<Vue, string>> = { fusion: "Collection", union: "Collection", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
+const PANNEAUX: Partial<Record<Vue, string>> = { gestion: "Mon Nébularium", fusion: "Collection", union: "Collection", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
 type Toast = { id: number; texte: string; type: "erreur" | "ok" };
 
 export type Jeu = {
@@ -201,6 +202,11 @@ export default function PecheEtoiles() {
   const [renommer, setRenommer] = useState(false);
   const [inviter, setInviter] = useState(false);
   const [amenager, setAmenager] = useState(false);
+  // bandeau de navigation : déplié par défaut (et toujours pendant le tutoriel), on peut le replier
+  const [nav, setNav] = useState(true);
+  // sur téléphone, il est replié par défaut pour laisser voir le Nébularium
+  useEffect(() => { try { const v = localStorage.getItem("pe-nav"); if (v === "0" || (v === null && window.innerWidth < 640)) setNav(false); } catch { /* rien */ } }, []);
+  useEffect(() => { try { localStorage.setItem("pe-nav", nav ? "1" : "0"); } catch { /* rien */ } }, [nav]);
   useEffect(() => {
     const f = (ev: Event) => { if ((ev as CustomEvent).detail?.type === "renommer") setRenommer(true); };
     window.addEventListener("pe-evenement", f);
@@ -224,6 +230,10 @@ export default function PecheEtoiles() {
   };
   const fermerPanneau = () => { fil.current = []; aller("nebularium"); };
   const panneau = PANNEAUX[vue];
+  const navOuverte = nav || !!(jeu && !jeu.etat.tuto.fini);
+  // quelque chose peut être amélioré tout de suite ? (petit point sur le bouton)
+  const ameliorable = !!jeu && (jeu.etat.creatures.some((c) => c.n < jeu.cat.niveauMax && c.cout <= poussiere)
+    || Object.values(jeu.etat.auto?.machines || {}).some((m) => !m.bloque && m.n < m.max && m.prix <= poussiere));
 
   return (
     <section className="pe-jeu relative" aria-label="La Pêche aux étoiles">
@@ -252,22 +262,26 @@ export default function PecheEtoiles() {
           <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
             <Compteur icone={POUSSIERE} valeur={nombre(poussiere)} titre="Poussière d'étoile" couleur="#ffe7a3" parSec={parSec} />
             <p className="pe-titre-jeu pointer-events-none hidden shrink-0 pl-1 text-[1.3rem] leading-none lg:block">La Pêche aux étoiles</p>
-            <button type="button" data-tuto="hud-niveau" onClick={() => setRenommer(true)} className="pe-verre flex h-10 min-w-0 items-center gap-2 rounded-full pl-1.5 pr-1.5 text-left md:pr-3" title="Ton Nébularium : touche pour le renommer">
-              <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#3b1a6e]" style={{ background: `conic-gradient(#ffd36b ${Math.min(1, (jeu.etat.niveau.xp + enCours.xp) / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.15) 0)` }}>
-                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#ffe7a3]">{jeu.etat.niveau.n}</span>
-              </span>
-              <span className="hidden min-w-0 leading-tight md:block">
-                <span className="block truncate text-sm font-semibold text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif", fontStyle: "italic" }}>{jeu.etat.nom}</span>
-                <span className="block text-[10px] text-ink-soft/70">Nébularium niv. {jeu.etat.niveau.n}</span>
-              </span>
-              <IconeJeu nom="crayon" className="hidden h-4 w-4 shrink-0 opacity-80 md:block" />
-            </button>
+            <div data-tuto="hud-niveau" className="pe-verre flex h-10 min-w-0 items-center gap-1 rounded-full pl-1 pr-1 md:pr-2">
+              {/* l'anneau (niveau + XP) ouvre « Mon Nébularium » ; le nom se renomme */}
+              <button type="button" onClick={() => aller("gestion")} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#3b1a6e] transition hover:scale-105" style={{ background: `conic-gradient(#ffd36b ${Math.min(1, (jeu.etat.niveau.xp + enCours.xp) / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.15) 0)` }} aria-label={`Niveau ${jeu.etat.niveau.n} : voir mon Nébularium`} title="Niveau, XP et améliorations">
+                <span className="flex h-[25px] w-[25px] items-center justify-center rounded-full bg-[#ffe7a3]">{jeu.etat.niveau.n}</span>
+              </button>
+              <button type="button" onClick={() => setRenommer(true)} className="hidden min-w-0 items-center gap-1.5 rounded-full px-1.5 text-left leading-tight hover:bg-white/5 md:flex" title="Renommer ton Nébularium">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif", fontStyle: "italic" }}>{jeu.etat.nom}</span>
+                  <span className="block text-[10px] tabular-nums text-ink-soft/70">{nombre(jeu.etat.niveau.xp + enCours.xp)} / {nombre(jeu.etat.niveau.besoin)} XP</span>
+                </span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/peche/icones/crayon2.webp" alt="" className="h-4 w-4 shrink-0 opacity-90" />
+              </button>
+            </div>
             <span className="flex-1" />
             <button type="button" data-tuto="hud-missions" onClick={() => aller("missions")} className={`pe-rond relative ${vue === "missions" ? "pe-rond-on" : ""}`} aria-label="Missions du jour">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
               {(jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
-                <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
+                <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : missionsFaites < jeu.etat.missions.length ? "bg-[#ff7ec0]" : "bg-[#3b1a6e] ring-1 ring-[#ffe7a3]/60"}`}>
                   {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-4 w-4 -m-0.5" />}
                 </span>
               )}
@@ -294,6 +308,45 @@ export default function PecheEtoiles() {
             <div className="h-full">
               {scene === "peche" ? <ScenePeche {...jeu} /> : <Nebularium {...jeu} actif={!panneau} />}
             </div>
+            {/* ── Navigation : petit bandeau vertical repliable, en haut à droite ── */}
+            <nav onPointerDown={(e) => e.stopPropagation()} className="absolute right-3 top-2 z-[6] flex flex-col items-center gap-1 rounded-[22px] border border-white/10 bg-[#0f0824]/80 p-1 shadow-xl backdrop-blur sm:right-5" aria-label="Navigation du jeu">
+              <button type="button" onClick={() => setNav((n) => !n)} className="flex h-7 w-11 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-ink" aria-expanded={navOuverte} aria-label={navOuverte ? "Replier le menu" : "Déplier le menu"}>
+                <svg viewBox="0 0 24 24" className={`h-5 w-5 transition ${navOuverte ? "" : "rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 15l6-6 6 6" /></svg>
+              </button>
+              {navOuverte ? DOCK.map((d) => {
+                const on = d.cle === "amenager" ? amenager : vue === d.cle && !amenager;
+                const badge = d.cle === "peche" ? jeu.etat.lancers.max - jeu.etat.lancers.faits : 0;
+                return (
+                  <button key={d.cle} type="button" data-tuto={d.cle === "amenager" ? "outils" : `dock-${d.cle}`} onClick={() => { if (d.cle === "amenager") { setAmenager((m) => !m); return; } setAmenager(false); aller(d.cle); }} aria-current={on ? "page" : undefined} aria-expanded={d.cle === "amenager" ? amenager : undefined} className={`pe-dock relative flex w-12 flex-col items-center rounded-2xl py-1 text-[9px] font-semibold leading-tight sm:w-14 sm:text-[10px] ${on ? "bg-white/10 text-ink" : "text-ink-soft/75 hover:bg-white/5 hover:text-ink"}`}>
+                    <span className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/peche/icones/${d.cle}.webp`} alt="" className="h-7 w-7 object-contain sm:h-8 sm:w-8" />
+                      {badge > 0 && <span className="absolute -right-2 -top-1 rounded-full bg-[#ff7ec0] px-1 text-[9px] font-bold text-white">{badge}</span>}
+                    </span>
+                    {d.nom}
+                    {on && <span className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[#ffe7a3] shadow-[0_0_8px_#ffe7a3]" />}
+                  </button>
+                );
+              }) : (
+                // replié : on montre l'endroit où l'on est
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/peche/icones/${scene}.webp`} alt="" className="mb-0.5 h-7 w-7 object-contain opacity-80" />
+              )}
+              {amenager && navOuverte && (
+                <div className="pe-pop absolute bottom-0 right-full mr-2 grid w-[11rem] grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 shadow-2xl backdrop-blur">
+                  {([
+                    ["outils-decorer", "/peche/decos/cristaux.webp", "Décorer", "decorer"],
+                    ["outils-themes", "/peche/themes/aurore-mini.webp", "Thèmes", "themes"],
+                  ] as const).map(([t, src, nom, quoi]) => (
+                    <button key={t} type="button" data-tuto={t} onClick={() => { setAmenager(false); aller("nebularium"); setTimeout(() => signaler("amenager", { quoi }), 60); }} className="flex flex-col items-center gap-1 rounded-xl bg-white/5 px-2 py-2 text-[11px] font-semibold text-ink hover:bg-white/10">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt="" className={quoi === "themes" ? "h-7 w-10 rounded-md object-cover" : "h-7 w-7 object-contain"} />{nom}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </nav>
+
             {panneau && (
               <>
               {/* fenêtre posée par-dessus le Nébularium, qu'on devine derrière */}
@@ -304,7 +357,7 @@ export default function PecheEtoiles() {
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
                   </button>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/peche/icones/${vue === "fusion" || vue === "union" ? "collection" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
+                  <img src={`/peche/icones/${vue === "fusion" || vue === "union" ? "collection" : vue === "gestion" ? "nebularium" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
                   <h2 className="flex-1 truncate font-display text-lg font-bold text-ink">{panneau}</h2>
                   <button type="button" onClick={fermerPanneau} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Fermer et revenir au Nébularium">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -316,62 +369,41 @@ export default function PecheEtoiles() {
                   {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
                   {vue === "missions" && <Missions {...jeu} />}
                   {vue === "collection" && <Collection {...jeu} />}
+                  {vue === "gestion" && <Gestion {...jeu} renommer={() => setRenommer(true)} />}
                 </div>
               </div>
               </>
             )}
           </div>
 
-          {/* ── Dock ── */}
-          <nav className="relative z-20 shrink-0 px-2 pb-2 pt-1 sm:px-4" aria-label="Pêche aux étoiles">
-            <div className="mx-auto grid max-w-xl grid-cols-5 items-end rounded-[22px] border border-white/10 bg-[#0f0824]/85 px-1 pb-1.5 pt-1 backdrop-blur">
-              {DOCK.map((d) => {
-                const on = d.cle === "amenager" ? amenager : vue === d.cle && !amenager;
-                const maison = d.cle === "nebularium";
-                const badge = d.cle === "peche" ? jeu.etat.lancers.max - jeu.etat.lancers.faits : 0;
-                const alerteMissions = d.cle === "missions" && (jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris);
-                return (
-                  <button key={d.cle} type="button" data-tuto={d.cle === "amenager" ? "outils" : `dock-${d.cle}`} onClick={() => { if (d.cle === "amenager") { setAmenager((m) => !m); return; } setAmenager(false); aller(d.cle); }} aria-current={on ? "page" : undefined} aria-expanded={d.cle === "amenager" ? amenager : undefined} className={`pe-dock relative flex flex-col items-center gap-0.5 rounded-2xl py-1 text-[11px] font-semibold ${on ? "text-ink" : "text-ink-soft/70 hover:text-ink"}`}>
-                    <span className={`relative flex items-center justify-center rounded-full transition ${maison ? "-mt-6 h-14 w-14 border-2 bg-gradient-to-b from-[#3a1f7a] to-[#1c0f40] shadow-[0_6px_20px_rgba(123,56,255,.45)] " + (on ? "border-[#ffe7a3]" : "border-white/20") : "h-9 w-9"} ${on && !maison ? "bg-white/10" : ""}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/peche/icones/${d.cle}.webp`} alt="" className={`${maison ? "h-10 w-10" : "h-8 w-8"} object-contain`} />
-                      {badge > 0 && <span className="absolute -right-1.5 -top-1 rounded-full bg-[#ff7ec0] px-1.5 text-[10px] font-bold text-white">{badge}</span>}
-                      {alerteMissions && (
-                        <span className={`absolute -right-1.5 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
-                          {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-4 w-4 -m-0.5" />}
-                        </span>
-                      )}
-                    </span>
-                    {d.nom}
-                    {on && <span className="absolute -bottom-1 h-1 w-6 rounded-full bg-[#ffe7a3] shadow-[0_0_8px_#ffe7a3]" />}
-                  </button>
-                );
-              })}
-            </div>
-            {amenager && (
-              <div className="pe-pop absolute bottom-full right-2 z-30 mb-2 w-[16.5rem] rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-2 shadow-2xl backdrop-blur sm:right-[max(.5rem,calc(50%-18rem))]">
-                <button type="button" onClick={() => { setAmenager(false); setRenommer(true); }} className="mb-2 flex w-full items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-left hover:bg-white/10" title="Renommer ton Nébularium">
-                  <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block truncate text-sm font-semibold text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif", fontStyle: "italic" }}>{jeu.etat.nom}</span>
-                    <span className="block text-[10px] text-ink-soft/70">Nébularium niv. {jeu.etat.niveau.n}</span>
+          {/* ── Barre « Mon Nébularium » : où en est la bulle, et ce qu'on peut améliorer ── */}
+          <div className="relative z-20 shrink-0 px-2 pb-2 pt-1 sm:px-4">
+            <button type="button" data-tuto="barre-gestion" onClick={() => aller("gestion")} className="pe-barre mx-auto flex w-full max-w-3xl items-center gap-2 rounded-[22px] border border-white/10 bg-[#0f0824]/85 px-2 py-1.5 text-left backdrop-blur sm:gap-3 sm:px-3">
+              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(#ffd36b ${Math.min(1, (jeu.etat.niveau.xp + enCours.xp) / jeu.etat.niveau.besoin) * 360}deg, rgba(255,255,255,.12) 0)` }}>
+                <span className="flex h-[34px] w-[34px] flex-col items-center justify-center rounded-full bg-[#1a0f38] leading-none">
+                  <span className="text-[8px] uppercase text-ink-soft/70">Niv.</span>
+                  <span className="text-sm font-bold text-[#ffe7a3]">{jeu.etat.niveau.n}</span>
+                </span>
+              </span>
+              <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
+                {[
+                  ["♥", `+${petit(jeu.etat.coeur.parTap)}`, "par toucher du Cœur"],
+                  ["✦", `+${petit(Math.max(0, ...jeu.etat.creatures.map((c) => c.parCalin)))}`, "meilleur câlin"],
+                  ...(parSec ? [["⚙", `+${petit(parSec)}/s`, "automatique"]] : []),
+                ].map(([ic, v, l]) => (
+                  <span key={l} className="flex min-w-0 shrink-0 items-center gap-1 rounded-full bg-white/5 px-2 py-1">
+                    <span className="text-xs text-[#ff9fd2]">{ic}</span>
+                    <span className="text-xs font-bold tabular-nums text-[#ffe7a3]">{v}</span>
+                    <span className="hidden text-[10px] text-ink-soft/70 sm:inline">{l}</span>
                   </span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/peche/icones/crayon2.webp" alt="Renommer" className="h-5 w-5 object-contain" />
-                </button>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {([
-                    ["outils-decorer", "/peche/decos/cristaux.webp", "Décorer", "decorer"],
-                    ["outils-themes", "/peche/themes/aurore-mini.webp", "Thèmes", "themes"],
-                  ] as const).map(([t, src, nom, quoi]) => (
-                    <button key={t} type="button" data-tuto={t} onClick={() => { setAmenager(false); aller("nebularium"); setTimeout(() => signaler("amenager", { quoi }), 60); }} className="flex flex-col items-center gap-1 rounded-xl bg-white/5 px-2 py-2 text-[11px] font-semibold text-ink hover:bg-white/10">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt="" className={quoi === "themes" ? "h-7 w-10 rounded-md object-cover" : "h-7 w-7 object-contain"} />{nom}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </nav>
+                ))}
+              </span>
+              <span className="pe-or relative flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold sm:px-4">
+                Améliorer
+                {ameliorable && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff5fae] shadow-[0_0_8px_#ff5fae]" />}
+              </span>
+            </button>
+          </div>
 
           {inviter && <Inviter fermer={() => setInviter(false)} />}
           {renommer && <Renommer nom={jeu.etat.nom} fermer={() => setRenommer(false)} valider={async (nom) => { try { majEtat(await appel("nommer", { nom })); setRenommer(false); toast(`Ton Nébularium s'appelle maintenant « ${nom} »`, "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }} />}
@@ -396,6 +428,8 @@ export default function PecheEtoiles() {
         .pe-rond-on{border-color:rgba(255,231,163,.5);background:rgba(255,231,163,.1)}
         .pe-menu{display:block;width:100%;border-radius:.75rem;padding:.55rem .75rem;text-align:left;color:#F5F1FF}
         .pe-menu:hover{background:rgba(255,255,255,.08)}
+        .pe-barre{transition:border-color .2s, background .2s}
+        .pe-barre:hover{border-color:rgba(255,231,163,.35);background:rgba(26,15,56,.9)}
         .pe-dock span img{transition:transform .2s}
         .pe-dock:hover span img{transform:translateY(-2px) scale(1.06)}
         .pe-dock:active span{transform:scale(.92)}

@@ -5,7 +5,7 @@ const BOT = process.env.NEXT_PUBLIC_CYCYBOT_URL || "https://bot.cycylive.fr";
 
 export type Rarete = "commune" | "rare" | "epique" | "legendaire";
 export type Creature = {
-  id: number; e: string; s: number; nom: string; espece?: string; perso?: boolean; rarete: Rarete; n: number; bon: number; res: number; prod: number; parCalin: number; cout: number;
+  id: number; e: string; s: number; nom: string; espece?: string; perso?: boolean; rarete: Rarete; n: number; bon: number; res: number; prod: number; parCalin: number; cout: number; parCalinSuivant?: number | null; parCalinEvol?: number | null;
 };
 export type Placement = { cle: string; x: number; y: number; f: number; r?: number };
 export type Mission = { cle: string; texte: string; but: number; gain: number; icone: string; n: number; faite: boolean };
@@ -30,7 +30,7 @@ export type Catalogue = {
 export type Etat = {
   poussiere: number; objets: Record<string, number>; cannes: string[]; canne: string;
   creatures: Creature[]; maxCreatures: number;
-  coeur: { parTap: number; mult: number };
+  coeur: { parTap: number; mult: number; parTapSuivant?: number; multSuivant?: number; capaciteSuivante?: number };
   coffre: { dans: number };
   union?: { a: number; b: number; e: string; dans: number } | null;
   couvee?: { id: number; e: string; rarete: Rarete; dans: number }[];

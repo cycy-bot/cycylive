@@ -534,8 +534,10 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       setDecoChoisie(null);
       return;
     }
+    // une créature qui passe devant le Cœur (ou pendant le tutoriel) est prioritaire : c'est elle qu'on touche
+    const devant = [...agents.current.values()].some((a) => (a.z > 0.45 || !tutoFini.current) && Math.abs(x - a.x) < a.w * a.ech * 0.45 && Math.abs(y - a.y) < a.h * a.ech * 0.45);
     // le Cœur du Nébularium : chaque tap le fait battre, rapporte de la Poussière et fait grandir le Nébularium
-    if (Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r * 1.05) {
+    if (!devant && Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r * 1.05) {
       const g = taperCoeur();
       musique.coeur();
       const t = performance.now() / 1000;
@@ -748,7 +750,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
         <span className="flex-1 sm:hidden" />
-        <div className="pointer-events-auto flex gap-1.5 sm:gap-2">
+        <div className="pointer-events-auto absolute left-1/2 top-2 flex -translate-x-1/2 gap-1.5 sm:top-3 sm:gap-2">
           {decorer || themes ? (
             <button type="button" data-tuto="decorer" onClick={() => { if (decorer) signaler("decorer-fin"); setDecorer(false); setThemes(false); setDecoChoisie(null); }} className="pe-bouton pe-or rounded-full px-4 py-1.5 text-xs font-bold sm:text-sm">Terminer</button>
           ) : null}
@@ -888,7 +890,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
             <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></div>
             <span className="text-[10px] text-ink-soft">{humeur}</span>
           </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[10px] text-ink-soft/80"><Elements e={c.e} cat={cat} /><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{petit(c.parCalin)} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[10px] text-ink-soft/80"><Elements e={c.e} cat={cat} /><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · <strong className="text-[#ffe7a3]">+{petit(c.parCalin)}</strong> par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}{c.parCalinEvol ? <> · <span className="text-[#c79bff]">évoluée : +{petit(c.parCalinEvol)}</span></> : null}</p>
         </div>
       </div>
       <div className="flex w-full flex-wrap items-center justify-center gap-1.5 sm:w-auto sm:shrink-0 sm:flex-nowrap">
@@ -969,7 +971,8 @@ const ALLURE: Record<string, [number, number]> = {
   hippocosme: [38, 0.9], meduzaline: [34, 0.8], meteocrabe: [26, 2],
   vapeurine: [95, 1.1], nenulotl: [62, 1], volcrabe: [24, 2], jardinorte: [38, 0.7], pixidrake: [78, 1], nyctopus: [58, 1.6],
 };
-const gauche = () => Math.max(BULLE.x0 - 60, VUE.x0 + 70), droite = () => Math.min(BULLE.x1 + 60, VUE.x1 - 70);
+// à droite, on garde de la marge : le menu du jeu est posé en haut à droite de la scène
+const gauche = () => Math.max(BULLE.x0 - 60, VUE.x0 + 70), droite = () => Math.min(BULLE.x1 - 20, VUE.x1 - VUE.marge - 70);
 const bornes = (x: number, y: number): [number, number] => [Math.min(droite(), Math.max(gauche(), x)), Math.min(BULLE.y1, Math.max(BULLE.y0, y))];
 
 function cible(e: string, s: number, depuis?: [number, number]): [number, number, number] {
@@ -1009,6 +1012,11 @@ function bouger(a: Agent, dt: number, t: number, frein = 1) {
   const st = styleDe(a.e, a.s);
   const crabe = st === "crabe";
   const [croisiere, nerf] = st === "bulle" ? [13, 0.5] : ALLURE[a.e] || [60, 1];
+  // partie visible qui change (téléphone recadré, menu) : la créature reste dans le cadre
+  if (!crabe) {
+    a.tx = bornes(a.tx, a.ty)[0];
+    if (a.x < VUE.x0 + 20 || a.x > VUE.x1 - 20) a.x = Math.min(droite(), Math.max(gauche(), a.x));
+  }
   const vMax = croisiere * (a.s === 1 ? 0.85 : 1) * (a.bonheur > t ? 1.25 : 1) * frein;
   let vise = 0;
   if (a.attente > 0) {

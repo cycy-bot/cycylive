@@ -3,7 +3,7 @@
 // Boutique, missions du jour et collection de la Pêche aux étoiles.
 
 import { useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
+import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
@@ -472,6 +472,7 @@ export function Collection(props: P & { debut?: "fusion" | "union" }) {
                 <p className="flex min-w-0 items-center text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /></p>
                 <p className="text-[11px] text-ink-soft/80">{c.espece || cat.especes[c.e]?.noms[c.s - 1]} · {STADES[c.s - 1]} · <span style={{ color: COULEUR_RARETE[c.rarete] }}>{NOMS_RARETE[c.rarete]}</span></p>
                 <span className="mt-0.5 flex flex-wrap gap-1"><Elements e={c.e} cat={cat} /></span>
+                <p className="mt-0.5 text-[11px] text-ink-soft/80"><strong className="text-[#ffe7a3]">+{petit(c.parCalin)}</strong> par câlin{c.parCalinEvol ? <> · <span className="text-[#c79bff]">évoluée : +{petit(c.parCalinEvol)}</span></> : null}</p>
                 <div className="mt-1 flex items-center gap-2 text-[11px]">
                   <span className="font-semibold text-[#ffe7a3]">Niv. {c.n}{c.n >= cat.niveauMax ? " (max)" : ""}</span>
                   <span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></span>
