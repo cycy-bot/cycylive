@@ -24,6 +24,9 @@ export function IconeJeu({ nom, className = "h-6 w-6" }: { nom: "amenager" | "re
 
 /** Icônes du jeu (dessinées, dans le thème : traits doux, touches dorées). */
 export function Icone({ nom, className = "h-5 w-5" }: { nom: "decorer" | "theme" | "plume" | "outils" | "cadeau" | "brume" | "musique" | "effets" | "coeur" | "boutique" | "fermer"; className?: string }) {
+  // le cadeau a son illustration (dans la DA du jeu)
+  // eslint-disable-next-line @next/next/no-img-element
+  if (nom === "cadeau") return <img src="/peche/icones/cadeau.webp" alt="" className={`object-contain ${className}`} aria-hidden />;
   const trait = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
@@ -45,11 +48,6 @@ export function Icone({ nom, className = "h-5 w-5" }: { nom: "decorer" | "theme"
       {nom === "outils" && (<>
         <path {...trait} d="M12 3.5l1.6 3.6 3.9.4-2.9 2.6.8 3.9-3.4-2-3.4 2 .8-3.9-2.9-2.6 3.9-.4z" />
         <path {...trait} d="M5 17.5h14M7.5 20.5h9" />
-      </>)}
-      {nom === "cadeau" && (<>
-        <rect {...trait} x="4" y="9" width="16" height="11" rx="2" />
-        <path {...trait} d="M3.5 9h17v3.2h-17zM12 9v11" />
-        <path d="M12 9c-1.5-3.6-5.3-4.4-5.3-2 0 1.5 2.4 2 5.3 2zm0 0c1.5-3.6 5.3-4.4 5.3-2 0 1.5-2.4 2-5.3 2z" fill="#ffd36b" />
       </>)}
       {nom === "brume" && (<>
         <path {...trait} d="M6.5 15.5a3.5 3.5 0 0 1 .3-7 5 5 0 0 1 9.6 1.2 3 3 0 0 1 .6 5.8" />

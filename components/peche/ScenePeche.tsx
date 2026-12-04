@@ -214,6 +214,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
         if (tp > s.touche) {
           gerbe(s.ps, CIBLE.x, SURFACE + 10, 26, ["#ffe7a3", "#ffffff"], { vitesse: 260, taille: 7 });
           s.ferrageT0 = t;
+          if (s.prise?.sure) setMessage("Ton appât l'a bien accrochée : elle ne peut pas s'échapper !");
           changer("ferrage");
         }
       } else if (s.phase === "ferrage") s.hook = { x: CIBLE.x + Math.sin(t * 19) * 10, y: CIBLE.y + 10 + Math.sin(t * 13) * 8 };

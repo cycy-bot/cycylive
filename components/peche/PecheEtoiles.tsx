@@ -268,7 +268,7 @@ export default function PecheEtoiles() {
               <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
               {(jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
                 <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
-                  {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-3 w-3" />}
+                  {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-4 w-4 -m-0.5" />}
                 </span>
               )}
             </button>
@@ -338,7 +338,7 @@ export default function PecheEtoiles() {
                       {badge > 0 && <span className="absolute -right-1.5 -top-1 rounded-full bg-[#ff7ec0] px-1.5 text-[10px] font-bold text-white">{badge}</span>}
                       {alerteMissions && (
                         <span className={`absolute -right-1.5 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
-                          {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-3 w-3" />}
+                          {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-4 w-4 -m-0.5" />}
                         </span>
                       )}
                     </span>

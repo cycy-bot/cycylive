@@ -65,20 +65,20 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
     return (
       <div className="relative mx-auto flex h-[min(27rem,68vh)] w-full max-w-4xl items-center justify-center overflow-hidden rounded-[28px] sm:aspect-[3/2] sm:h-auto border border-white/10 bg-[radial-gradient(ellipse_at_center,#3a1d78,#120a28_70%)] shadow-glow">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/peche/decos/autel-fusion.webp" alt="" className={`pe-autel absolute bottom-[3%] left-1/2 w-[55%] -translate-x-1/2 sm:w-[32%] ${anim.etape === "tourbillon" ? "pe-autel-on" : ""} ${anim.etape === "fin" ? "opacity-25" : ""}`} />
+        <img src="/peche/decos/autel-fusion.webp" alt="" className={`pe-autel absolute bottom-[20%] left-1/2 w-[50%] -translate-x-1/2 sm:bottom-[22%] sm:w-[28%] ${anim.etape === "tourbillon" ? "pe-autel-on" : ""} ${anim.etape === "fin" ? "opacity-25" : ""}`} />
         {anim.etape === "tourbillon" && anim.avant.map((c, i) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={c.id} src={srcCreature(c.e, c.s)} alt="" className="pe-aspire absolute left-1/2 top-[64%] w-[16%]" style={{ ["--a" as string]: `${i * 120}deg` }} />
+          <img key={c.id} src={srcCreature(c.e, c.s)} alt="" className="pe-aspire absolute left-1/2 top-[56%] w-[16%]" style={{ ["--a" as string]: `${i * 120}deg` }} />
         ))}
-        {anim.etape === "tourbillon" && <span className="pe-vortex absolute left-1/2 top-[64%] aspect-square w-[40%]" />}
+        {anim.etape === "tourbillon" && <span className="pe-vortex absolute left-1/2 top-[56%] aspect-square w-[40%]" />}
         {anim.etape === "mue" && a && (
           // la créature grandit : sa silhouette de lumière s'agrandit par poussées, entourée d'anneaux, puis ses couleurs apparaissent
           <>
             <span className="pe-flash absolute inset-0 bg-white" />
-            <span className="pe-anneau absolute left-1/2 top-1/2 aspect-square w-[30%]" />
-            <span className="pe-anneau absolute left-1/2 top-1/2 aspect-square w-[30%] [animation-delay:.7s]" />
-            <span className="pe-anneau absolute left-1/2 top-1/2 aspect-square w-[30%] [animation-delay:1.4s]" />
-            <span className="pe-mue absolute left-1/2 top-1/2 w-[34%] sm:w-[26%]">
+            <span className="pe-anneau absolute left-1/2 top-[45%] aspect-square w-[30%]" />
+            <span className="pe-anneau absolute left-1/2 top-[45%] aspect-square w-[30%] [animation-delay:.7s]" />
+            <span className="pe-anneau absolute left-1/2 top-[45%] aspect-square w-[30%] [animation-delay:1.4s]" />
+            <span className="pe-mue absolute left-1/2 top-[45%] w-[34%] sm:w-[26%]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={srcCreature(a.e, a.s)} alt="" className="w-full object-contain" />
               {/* eslint-disable-next-line @next/next/no-img-element */}

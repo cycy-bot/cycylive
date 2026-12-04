@@ -33,7 +33,7 @@ export function precharger(srcs: string[]) {
 export const srcCreature = (e: string, s: number, dodo = false) => `/peche/creatures/${e}${dodo ? "-dodo" : ""}-${s}.webp`;
 export const srcDeco = (cle: string) => `/peche/decos/${cle}.webp`;
 // toutes les espèces ont maintenant leur version « yeux fermés » (bonheur, clignement)
-export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis"]);
+export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis", "vapeurine", "nenulotl", "volcrabe", "jardinorte", "pixidrake", "nyctopus"]);
 
 export type Mode = "queue" | "meduse" | "pieuvre" | "ailes" | "serpent" | "vertical" | "flotte" | "crabe" | "axolotl" | "bulle" | "souple" | "etoile";
 export const MODES: Record<string, Mode> = {
