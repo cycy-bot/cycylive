@@ -52,7 +52,7 @@ export type Etat = {
   lancers: { faits: number; max: number }; missions: Mission[]; discord: { pris: boolean; label: string };
   prise: Prise | null; stats: { prises: number; fusions: number }; nouveau: boolean;
   autel: boolean; tuto: { etape: string; fini: boolean; dons: string[] }; testeur: boolean;
-  nom: string; niveau: { n: number; xp: number; besoin: number; capacite: number }; nouveauxNiveaux?: number[];
+  nom: string; niveau: { n: number; xp: number; besoin: number; capacite: number }; nouveauxNiveaux?: number[]; recompNiveaux?: { n: number; poussiere: number; objets: Record<string, number>; mult: number }[];
   objectifs?: Objectif[] | null;
   histoire: { i: number; total: number; fini?: boolean; titre?: string; texte?: string; objectif?: string; n?: number; but?: number; pret?: boolean; gain?: { poussiere?: number; objets?: Record<string, number> } };
   saisons: Record<string, { dispo: boolean; quand: string }>;
@@ -61,13 +61,21 @@ export type Etat = {
   missionsFinies?: { cle: string; texte: string; gain: number }[];
 };
 
-export type Objectif = { cle: string; icone: string; texte: string; n: number; but: number; palier: number; paliers: number; pret: boolean; fini: boolean; gain?: { poussiere: number; objets?: Record<string, number> } };
+export type Objectif = { cle: string; secondaire?: boolean; icone: string; texte: string; n: number; but: number; palier: number; paliers: number; pret: boolean; fini: boolean; gain?: { poussiere: number; objets?: Record<string, number> } };
 export type QueteNoel = { texte: string; but: number; fait: number; gain: { eclats?: number; poussiere?: number; objets?: Record<string, number> }; etat: "recue" | "courante" | "avenir"; forge: boolean };
 export type Noel = {
   actif: boolean; fin: number; dans: number; eclats: number; gagnes: number; parties: number; restantes: number; parJour: number; duree: number;
   forge: boolean; forgeCout: number; givrou: boolean; q: number; quetes: QueteNoel[]; niveauGivrou: number;
   ouvert?: boolean; chapitres?: number; chapitre?: number; tutoFini?: boolean; pct?: number;
 };
+
+/** Numéro d'une espèce (N°1, N°2…) : espèces de base, puis hybrides, puis créatures spéciales. */
+export function ordreEspeces(cat: Catalogue): string[] {
+  const k = Object.keys(cat.especes);
+  return [...k.filter((e) => !cat.especes[e].hybride && !cat.especes[e].special), ...k.filter((e) => cat.especes[e].hybride), ...k.filter((e) => cat.especes[e].special)];
+}
+export const numero = (cat: Catalogue, e: string) => ordreEspeces(cat).indexOf(e) + 1;
+export const numeroTxt = (n: number) => `N°${String(n).padStart(2, "0")}`;
 
 export class ConnexionRequise extends Error {}
 

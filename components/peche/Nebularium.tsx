@@ -233,6 +233,12 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         if (pret(ci)) {
           if (!kf.arrivee) { kf.arrivee = t; musique.scintillement(); }
           const ARR = 9;
+          // toujours dans la partie visible de l'îlot (sur téléphone, les côtés de la scène sont recadrés)
+          if (!kf.ouvre) {
+            const xmin = Math.max(0.2, VUE.x0 / W + 0.08), xmax = Math.min(0.8, (VUE.x1 - VUE.marge) / W - 0.08);
+            const nx = Math.min(Math.max(kf.x, xmin), Math.max(xmin, xmax));
+            if (nx !== kf.x) { kf.x = nx; kf.y = hautIlot(nx) + 0.08; }
+          }
           const ua = Math.min(1, (t - kf.arrivee) / ARR);
           const lx = kf.x * W, ly = kf.y * H;
           let x = lx, y = ly, rot = Math.sin(t * 1.7) * 0.03, alpha = 1;

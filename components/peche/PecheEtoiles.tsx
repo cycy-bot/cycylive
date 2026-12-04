@@ -11,13 +11,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
-import { appel, ConnexionRequise, nombre, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
+import { appel, ConnexionRequise, ICONE_CANNE, ICONE_OBJET, nombre, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
 import { Boutique, BoutonMissions, Collection, Missions } from "./Onglets";
 import Gestion from "./Gestion";
-import { precharger } from "./moteur";
+import { precharger, srcDeco } from "./moteur";
 import Tutoriel from "./Tutoriel";
+import Fusion from "./Fusion";
 import { BoutonNoel } from "./Noel";
 import { BoutonSon, Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
@@ -31,7 +32,7 @@ const DOCK: { cle: Vue | "amenager"; nom: string }[] = [
   { cle: "amenager", nom: "Aménager" },
 ];
 // la fusion se trouve dans la Collection (et en touchant l'autel posé dans le Nébularium)
-const PANNEAUX: Partial<Record<Vue, string>> = { gestion: "Mon Nébularium", fusion: "Collection", union: "Collection", boutique: "Boutique", missions: "Missions", collection: "Collection" };
+const PANNEAUX: Partial<Record<Vue, string>> = { gestion: "Mon Nébularium", fusion: "Évolution", union: "Collection", boutique: "Boutique", missions: "Missions", collection: "Collection" };
 type Toast = { id: number; texte: string; type: "erreur" | "ok" };
 
 export type Jeu = {
@@ -72,8 +73,12 @@ export default function PecheEtoiles() {
     if (e.catalogue) setCat(e.catalogue);
     setEtat(e);
     for (const m of e.missionsFinies || []) { toast(`Mission accomplie : ${m.texte} · +${m.gain} ✦`, "ok"); musique.tinte(); }
-    for (const n of e.nouveauxNiveaux || []) { toast(`Ton Nébularium passe au niveau ${n} ! +2 places pour tes créatures`, "ok"); musique.tinte(); }
+    // niveau gagné : une jolie fenêtre au centre (pendant le tutoriel, un simple message pour ne pas le gêner)
+    const rec = e.recompNiveaux || [];
+    if (rec.length && e.tuto.fini) { setNiveauGagne(rec); musique.eclosion(); }
+    else for (const n of e.nouveauxNiveaux || []) { toast(`Ton Nébularium passe au niveau ${n} ! +2 places pour tes créatures`, "ok"); musique.tinte(); }
   }, [toast]);
+  const [niveauGagne, setNiveauGagne] = useState<NonNullable<Etat["recompNiveaux"]> | null>(null);
 
   // fin d'une union : on redemande l'état pour voir l'œuf apparaître dans la couveuse
   const finUnion = etat?.union?.dans;
@@ -218,6 +223,30 @@ export default function PecheEtoiles() {
   const nouveau: Record<string, number> = {};
   if (etat && connus) for (const [e, n] of Object.entries(etat.vus)) if (n > (connus[e] || 0)) nouveau[e] = connus[e] || 0;
   const nouveautes = Object.keys(nouveau);
+  // Boutique : ce qui vient d'être débloqué depuis la dernière visite (pastille + rayon « Nouveau »)
+  const dispoBoutique = etat ? [
+    ...Object.entries(etat.prix.decos).filter(([, p]) => !p.bloque).map(([k]) => `deco:${k}`),
+    ...Object.entries(etat.prix.cannes).filter(([, p]) => !p.bloque).map(([k]) => `canne:${k}`),
+    ...Object.entries(etat.prix.themes).filter(([k, p]) => !p.bloque && !cat?.themes[k]?.evenement && (!etat.saisons[k] || etat.saisons[k].dispo)).map(([k]) => `theme:${k}`),
+    ...Object.entries(etat.auto?.machines || {}).filter(([, m]) => !m.bloque).map(([k]) => `machine:${k}`),
+  ] : [];
+  const [vusBoutique, setVusBoutique] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!etat || vusBoutique) return;
+    try { const v = localStorage.getItem("pe-boutique-vus"); const l = v ? JSON.parse(v) : dispoBoutique; setVusBoutique(l); if (!v) localStorage.setItem("pe-boutique-vus", JSON.stringify(l)); } catch { setVusBoutique(dispoBoutique); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etat, vusBoutique]);
+  const nouveauxBoutique = vusBoutique && etat?.tuto.fini ? dispoBoutique.filter((k) => !vusBoutique.includes(k)) : [];
+  const dansBoutique = vue === "boutique";
+  const etaitBoutique = useRef(false);
+  useEffect(() => {
+    if (etaitBoutique.current && !dansBoutique && etat) {
+      setVusBoutique(dispoBoutique);
+      try { localStorage.setItem("pe-boutique-vus", JSON.stringify(dispoBoutique)); } catch { /* rien */ }
+    }
+    etaitBoutique.current = dansBoutique;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dansBoutique, etat]);
   // en refermant la collection, les nouveautés deviennent connues : pastilles et mise en avant disparaissent
   const dansCollection = vue === "collection";
   const etaitCollection = useRef(false);
@@ -229,15 +258,15 @@ export default function PecheEtoiles() {
     etaitCollection.current = dansCollection;
   }, [dansCollection, etat]);
   useEffect(() => {
-    const f = (ev: Event) => { const d = (ev as CustomEvent).detail; if (d?.type === "amenager-etat") setAmenager(!!d.ouvert); };
+    const f = (ev: Event) => { const d = (ev as CustomEvent).detail; if (d?.type === "amenager-etat") { setAmenager(!!d.ouvert); if (!d.ouvert) { try { setNav(localStorage.getItem("pe-nav2") !== "0"); } catch { setNav(true); } } } };
     window.addEventListener("pe-evenement", f);
     return () => window.removeEventListener("pe-evenement", f);
   }, []);
   // bandeau de navigation : déplié par défaut (et toujours pendant le tutoriel), on peut le replier
   const [nav, setNav] = useState(true);
-  // sur téléphone, il est replié par défaut pour laisser voir le Nébularium
-  useEffect(() => { try { const v = localStorage.getItem("pe-nav"); if (v === "0" || (v === null && window.innerWidth < 640)) setNav(false); } catch { /* rien */ } }, []);
-  useEffect(() => { try { localStorage.setItem("pe-nav", nav ? "1" : "0"); } catch { /* rien */ } }, [nav]);
+  // déplié par défaut partout (on voit tout de suite Pêche, Boutique…) ; s'il le replie, on s'en souvient
+  useEffect(() => { try { if (localStorage.getItem("pe-nav2") === "0") setNav(false); } catch { /* rien */ } }, []);
+  const replierNav = (v: boolean) => { setNav(v); try { localStorage.setItem("pe-nav2", v ? "1" : "0"); } catch { /* rien */ } };
   useEffect(() => {
     const f = (ev: Event) => { if ((ev as CustomEvent).detail?.type === "renommer") setRenommer(true); };
     window.addEventListener("pe-evenement", f);
@@ -359,13 +388,13 @@ export default function PecheEtoiles() {
               {navOuverte && DOCK.map((d) => {
                 const on = d.cle === "amenager" ? amenager : vue === d.cle && !amenager;
                 // Pêche : de quoi pêcher (lancers du jour qui restent + tickets de pêche) ; rien du tout = pas de pastille
-                const badge = d.cle === "peche" ? Math.max(0, jeu.etat.lancers.max - jeu.etat.lancers.faits) + (jeu.etat.objets.ticket || 0) : d.cle === "collection" ? nouveautes.length : 0;
+                const badge = d.cle === "peche" ? Math.max(0, jeu.etat.lancers.max - jeu.etat.lancers.faits) + (jeu.etat.objets.ticket || 0) : d.cle === "collection" ? nouveautes.length : d.cle === "boutique" ? nouveauxBoutique.length : 0;
                 return (
                   <button key={d.cle} type="button" data-tuto={d.cle === "amenager" ? "outils" : `dock-${d.cle}`} onClick={() => { if (d.cle === "amenager") { setAmenager(true); aller("nebularium"); if (window.innerWidth < 640 && jeu.etat.tuto.fini) setNav(false); /* téléphone : le menu se replie pour laisser voir tout l'îlot */ setTimeout(() => signaler("amenager", { quoi: "decorer" }), 60); return; } if (amenager) signaler("amenager", { quoi: "fin" }); aller(d.cle); }} aria-current={on ? "page" : undefined} className={`pe-dock relative flex w-12 flex-col items-center rounded-2xl py-1 text-[9px] font-semibold leading-tight sm:w-14 sm:text-[10px] ${on ? "bg-white/10 text-ink" : "text-ink-soft/75 hover:bg-white/5 hover:text-ink"}`}>
                     <span className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/peche/icones/${d.cle}.webp`} alt="" className="h-7 w-7 object-contain sm:h-8 sm:w-8" />
-                      {badge > 0 && <span className={`absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white ${d.cle === "collection" ? "bg-[#f4a93b] shadow-[0_0_8px_#f4a93b]" : "bg-[#ff7ec0]"}`} title={d.cle === "peche" ? "Lancers et tickets de pêche disponibles" : "Nouveautés dans ta collection"}>{d.cle === "collection" ? "!" : badge}</span>}
+                      {badge > 0 && <span className={`absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white ${d.cle === "peche" ? "bg-[#ff7ec0]" : "bg-[#f4a93b] shadow-[0_0_8px_#f4a93b]"}`} title={d.cle === "peche" ? "Lancers et tickets de pêche disponibles" : d.cle === "boutique" ? "Nouveaux articles débloqués" : "Nouveautés dans ta collection"}>{d.cle === "collection" ? "!" : badge}</span>}
                     </span>
                     {d.nom}
                     {on && <span className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[#ffe7a3] shadow-[0_0_8px_#ffe7a3]" />}
@@ -373,7 +402,7 @@ export default function PecheEtoiles() {
                 );
               })}
               {/* replier / déplier : en bas du menu, là où il s'arrête */}
-              <button type="button" onClick={() => setNav((n) => !n)} className="flex h-6 w-11 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-ink" aria-expanded={navOuverte} aria-label={navOuverte ? "Replier le menu" : "Déplier le menu"}>
+              <button type="button" onClick={() => replierNav(!nav)} className="flex h-6 w-11 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-ink" aria-expanded={navOuverte} aria-label={navOuverte ? "Replier le menu" : "Déplier le menu"}>
                 <svg viewBox="0 0 24 24" className={`h-5 w-5 transition ${navOuverte ? "" : "rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 15l6-6 6 6" /></svg>
               </button>
             </nav>
@@ -388,16 +417,16 @@ export default function PecheEtoiles() {
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
                   </button>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/peche/icones/${vue === "fusion" || vue === "union" ? "collection" : vue === "gestion" ? "nebularium" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
+                  <img src={`/peche/icones/${vue === "fusion" ? "fusion" : vue === "union" ? "collection" : vue === "gestion" ? "nebularium" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
                   <h2 className="flex-1 truncate font-display text-lg font-bold text-ink">{panneau}</h2>
                   <button type="button" onClick={fermerPanneau} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Fermer et revenir au Nébularium">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
                   </button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-                  {vue === "fusion" && <Collection {...jeu} debut="fusion" />}
+                  {vue === "fusion" && <Fusion {...jeu} />}
                   {vue === "union" && <Collection {...jeu} debut="union" />}
-                  {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
+                  {vue === "boutique" && <Boutique {...jeu} focus={focus} nouveaux={nouveauxBoutique} />}
                   {vue === "missions" && <Missions {...jeu} focus={focus} />}
                   {vue === "collection" && <Collection {...jeu} nouveau={nouveau} />}
                   {vue === "gestion" && <Gestion {...jeu} renommer={() => setRenommer(true)} section={focus} choisir={(k) => setFocus(k)} />}
@@ -439,6 +468,7 @@ export default function PecheEtoiles() {
 
           {inviter && <Inviter fermer={() => setInviter(false)} />}
           {renommer && <Renommer nom={jeu.etat.nom} fermer={() => setRenommer(false)} valider={async (nom) => { try { majEtat(await appel("nommer", { nom })); setRenommer(false); toast(`Ton Nébularium s'appelle maintenant « ${nom} »`, "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }} />}
+          {niveauGagne && jeu && <FenetreNiveau rec={niveauGagne} etat={jeu.etat} cat={jeu.cat} fermer={() => setNiveauGagne(null)} />}
           {tuto.actif && <Tutoriel key={tuto.n} etat={jeu.etat} majEtat={majEtat} vue={vue} aller={aller} onFin={finTuto} revoir={tuto.revoir} />}
         </div>
       )}
@@ -606,6 +636,63 @@ function Renommer({ nom, fermer, valider }: { nom: string; fermer: () => void; v
         </div>
         <button type="submit" className="pe-bouton pe-or mt-4 w-full rounded-full py-2 font-bold">Valider</button>
       </form>
+    </div>
+  );
+}
+
+/** Fenêtre « Nouveau niveau » : le niveau, ce qu'il apporte, les récompenses et ce qui vient d'être débloqué. */
+function FenetreNiveau({ rec, etat, cat, fermer }: { rec: NonNullable<Etat["recompNiveaux"]>; etat: Etat; cat: Catalogue; fermer: () => void }) {
+  const dernier = rec[rec.length - 1];
+  const niveaux = new Set(rec.map((r) => r.n));
+  const poussiere = rec.reduce((t, r) => t + r.poussiere, 0);
+  const objets: Record<string, number> = {};
+  for (const r of rec) for (const [k, q] of Object.entries(r.objets)) objets[k] = (objets[k] || 0) + q;
+  // ce qui se débloque à ces niveaux
+  const debloque: { src: string; nom: string; quoi: string }[] = [];
+  for (const [k, p] of Object.entries(etat.prix.decos)) if (niveaux.has(p.niv) && p.niv > 1 && !p.givre && cat.decos[k]) debloque.push({ src: srcDeco(k), nom: cat.decos[k].nom, quoi: cat.decos[k].bonus ? "Décoration à pouvoir" : "Décoration" });
+  for (const [k, p] of Object.entries(etat.prix.cannes)) if (niveaux.has(p.niv) && p.niv > 1 && cat.cannes[k]) debloque.push({ src: ICONE_CANNE[k], nom: `Canne ${cat.cannes[k].nom}`, quoi: "Canne" });
+  for (const [k, p] of Object.entries(etat.prix.themes)) if (niveaux.has(p.niv) && p.niv > 1 && cat.themes[k]) debloque.push({ src: `/peche/themes/${k}-mini.webp`, nom: cat.themes[k].nom, quoi: "Thème" });
+  for (const [k, m] of Object.entries(cat.machines || {})) if (niveaux.has(m.niv)) debloque.push({ src: `/peche/objets/${k}.webp`, nom: m.nom, quoi: "Machine" });
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#07031a]/70 p-4 backdrop-blur-[3px]" onClick={fermer} role="dialog" aria-label={`Niveau ${dernier.n}`}>
+      <div className="pe-pop relative w-full max-w-sm overflow-hidden rounded-[28px] border border-[#ffe7a3]/40 bg-gradient-to-b from-[#2b1660] to-[#140b2e] p-5 text-center shadow-[0_20px_60px_rgba(0,0,0,.6),0_0_60px_rgba(255,211,107,.2)]" onClick={(e) => e.stopPropagation()}>
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-[#ffd36b]/20 blur-3xl" />
+        <p className="relative text-[11px] font-bold uppercase tracking-[0.3em] text-[#ffe7a3]/80">Nouveau niveau</p>
+        <div className="relative mx-auto mt-3 flex h-24 w-24 items-center justify-center rounded-full bg-[conic-gradient(#ffd36b,#ffb3e6,#c79bff,#ffd36b)] p-1 shadow-[0_0_30px_rgba(255,211,107,.45)]">
+          <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-[#1a0f38]">
+            <span className="text-[10px] uppercase text-ink-soft/70">Niveau</span>
+            <span className="font-display text-4xl font-bold leading-none text-[#ffe7a3]">{dernier.n}</span>
+          </span>
+        </div>
+        <p className="relative mt-3 font-display text-lg font-bold text-ink">Ton Nébularium grandit !</p>
+        <div className="relative mt-3 grid grid-cols-2 gap-2 text-xs">
+          <div className="rounded-2xl bg-white/5 px-2 py-2"><p className="text-base font-bold text-[#ffe7a3]">×{String(dernier.mult).replace(".", ",")}</p><p className="text-ink-soft">tous tes gains</p></div>
+          <div className="rounded-2xl bg-white/5 px-2 py-2"><p className="text-base font-bold text-[#ffe7a3]">+{2 * rec.length}</p><p className="text-ink-soft">places de créatures</p></div>
+        </div>
+        <p className="relative mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-ink-soft/70">Récompenses</p>
+        <div className="relative flex flex-wrap items-center justify-center gap-2 text-sm">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#ffe7a3]/10 px-3 py-1 font-bold text-[#ffe7a3]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={POUSSIERE} alt="" className="h-4 w-4" />+{nombre(poussiere)}</span>
+          {Object.entries(objets).map(([k, q]) => (
+            <span key={k} className="inline-flex items-center gap-1 rounded-full bg-white/5 px-3 py-1 font-semibold text-ink">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ICONE_OBJET[k]} alt="" className="h-5 w-5 object-contain" />×{q}</span>
+          ))}
+        </div>
+        {debloque.length > 0 && (
+          <>
+            <p className="relative mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-ink-soft/70">Nouveau dans la boutique</p>
+            <div className="relative flex flex-wrap justify-center gap-2">
+              {debloque.slice(0, 6).map((d) => (
+                <div key={d.nom} className="flex w-[5.5rem] flex-col items-center rounded-2xl border border-[#ffe7a3]/25 bg-white/5 p-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={d.src} alt="" className={d.quoi === "Thème" ? "h-10 w-14 rounded-md object-cover" : "h-10 w-10 object-contain"} />
+                  <span className="mt-1 line-clamp-2 text-[10px] font-semibold leading-tight text-ink">{d.nom}</span>
+                  <span className="text-[9px] text-ink-soft/70">{d.quoi}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        <button type="button" onClick={fermer} className="pe-bouton pe-or relative mt-5 w-full rounded-full py-2 text-sm font-bold">Super !</button>
+      </div>
     </div>
   );
 }

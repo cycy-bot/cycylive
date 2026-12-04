@@ -5,7 +5,7 @@
 // (créatures, machines, couveuse) ou activer les pouvoirs des décorations.
 
 import { useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, NOMS_RARETE, nombre, petit, POUSSIERE, type Catalogue, type Creature, type Etat } from "./api";
+import { appel, COULEUR_RARETE, NOMS_RARETE, nombre, numero, numeroTxt, petit, POUSSIERE, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
@@ -63,13 +63,16 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
   const meilleur = Math.max(0, ...etat.creatures.map((c) => c.parCalin));
   // tri et filtres de la liste des créatures ; l'ordre est figé tant qu'on ne change pas de tri,
   // pour qu'une créature améliorée reste à sa place (on peut l'améliorer plusieurs fois de suite)
-  const [tri, setTri] = useState<"gain" | "niveau" | "rarete" | "stade" | "nom">("gain");
+  const [tri, setTri] = useState<"espece" | "gain" | "niveau" | "rarete" | "stade" | "nom">("espece");
   const [filtre, setFiltre] = useState<"toutes" | "ameliorables" | "commune" | "rare" | "epique" | "legendaire">("toutes");
   const ordre = useRef<{ cle: string; ids: number[] }>({ cle: "", ids: [] });
   const idsTxt = etat.creatures.map((c) => c.id).sort((a, b) => a - b).join(",");
   if (ordre.current.cle !== tri + "|" + idsTxt) {
     const R: Record<string, number> = { commune: 0, rare: 1, epique: 2, legendaire: 3 };
+    const num = (e: string) => numero(cat, e);
     const cmp: Record<string, (a: Creature, b: Creature) => number> = {
+      // par espèce (N°1, N°2…), puis bébé → jeune → adulte, puis niveau croissant
+      espece: (a, b) => num(a.e) - num(b.e) || a.s - b.s || a.n - b.n || a.id - b.id,
       gain: (a, b) => b.parCalin - a.parCalin,
       niveau: (a, b) => b.n - a.n || b.parCalin - a.parCalin,
       rarete: (a, b) => R[b.rarete] - R[a.rarete] || b.n - a.n,
@@ -166,6 +169,7 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
             <label className="flex items-center gap-1.5 text-xs text-ink-soft">
               Trier par
               <select value={tri} onChange={(e) => setTri(e.target.value as typeof tri)} className="rounded-full border border-white/15 bg-[#1a0f38] px-2.5 py-1 text-xs font-semibold text-ink">
+                <option value="espece">Espèce</option>
                 <option value="gain">Gain par câlin</option>
                 <option value="niveau">Niveau</option>
                 <option value="rarete">Rareté</option>
@@ -181,12 +185,24 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
           </div>
           {creatures.length === 0 ? <p className={`${carte} text-center text-sm text-ink-soft`}>{etat.creatures.length ? "Aucune créature ne correspond à ce filtre." : "Pas encore de créature : va pêcher !"}</p> : (
           <div className="space-y-2">
-            {creatures.map((c) => {
+            {creatures.map((c, i) => {
               const nmax = c.nmax || cat.niveauMax;
+              // en tri par espèce : un petit titre avant chaque espèce
+              const titre = tri === "espece" && (i === 0 || creatures[i - 1].e !== c.e);
+              const nbEsp = titre ? creatures.filter((x) => x.e === c.e).length : 0;
               const max = c.n >= nmax;
               const assez = etat.poussiere >= c.cout;
               return (
-              <div key={c.id} className={`${carte} flex flex-wrap items-center gap-3 !py-2.5 transition ${flash === c.id ? "border-[#ffe7a3]/70 shadow-[0_0_20px_rgba(255,211,107,.3)]" : ""}`}>
+              <div key={c.id}>
+              {titre && (
+                <p className="mb-1.5 mt-3 flex items-center gap-2 px-1 text-xs font-semibold text-ink-soft first:mt-0">
+                  <span className="rounded-full bg-[#ffe7a3]/15 px-2 py-0.5 font-bold tabular-nums text-[#ffe7a3]">{numeroTxt(numero(cat, c.e))}</span>
+                  <span className="text-ink">{cat.especes[c.e]?.noms[0]}</span>
+                  <span className="text-ink-soft/60">· {nbEsp}</span>
+                  <span className="h-px flex-1 bg-white/10" />
+                </p>
+              )}
+              <div className={`${carte} flex flex-wrap items-center gap-3 !py-2.5 transition ${flash === c.id ? "border-[#ffe7a3]/70 shadow-[0_0_20px_rgba(255,211,107,.3)]" : ""}`}>
                 <div className="relative h-12 w-12 shrink-0">
                   <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${COULEUR_RARETE[c.rarete]}55, transparent 70%)` }} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -231,6 +247,7 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
                     </>)}
                   </div>
                 </div>
+              </div>
               </div>
               );
             })}

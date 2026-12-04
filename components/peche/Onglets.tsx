@@ -3,12 +3,11 @@
 // Boutique, missions du jour et collection de la Pêche aux étoiles.
 
 import { useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
+import { appel, COULEUR_RARETE, numero, numeroTxt, ordreEspeces, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
 import { placerSous } from "./Ornements";
-import Fusion from "./Fusion";
 import Union from "./Union";
 import { EvenementNoel } from "./Noel";
 
@@ -41,9 +40,12 @@ function Bloque({ niv, givre }: { niv: number; givre?: number }) {
 
 // ── Boutique ────────────────────────────────────────────────
 
-export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focus?: string }) {
+export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [] }: P & { focus?: string; nouveaux?: string[] }) {
+  const neuf = (cle: string) => nouveaux.includes(cle);
+  const surbrillance = (cle: string) => (neuf(cle) ? "!border-[#ffd36b] shadow-[0_0_24px_rgba(255,211,107,.35)]" : "");
+  const pastilleNeuf = (cle: string) => (neuf(cle) ? <span className="absolute -right-1.5 -top-2 z-10 rounded-full bg-[#f4a93b] px-2 py-0.5 text-[10px] font-bold text-white shadow-[0_0_10px_#f4a93b]">Nouveau</span> : null);
   const evenement = !!etat.noel?.actif;
-  const [rayon, setRayon] = useState<"tout" | "evenement" | "objets" | "decos" | "themes" | "cannes" | "machines">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : focus === "machines" ? "machines" : focus === "evenement" ? "evenement" : (focus && focus in cat.objets) || !etat.tuto.fini ? "objets" : "tout");
+  const [rayon, setRayon] = useState<"nouveau" | "tout" | "evenement" | "objets" | "decos" | "themes" | "cannes" | "machines">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : focus === "machines" ? "machines" : focus === "evenement" ? "evenement" : (focus && focus in cat.objets) || !etat.tuto.fini ? "objets" : nouveaux.length ? "nouveau" : "tout");
   const tout = rayon === "tout";
   const voir = (r: string) => rayon === r || tout;
   const titreRayon = (nom: string, sous?: string) => tout ? (
@@ -77,7 +79,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
     } catch (e) { toast((e as Error).message, "erreur"); }
     setOccupe(false);
   };
-  const rayons = [["tout", "Tout"], ...(evenement ? [["evenement", "Noël"]] as const : []), ["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"], ["machines", "Machines"]] as const;
+  const rayons = [...(nouveaux.length ? [["nouveau", `Nouveau (${nouveaux.length})`]] as const : []), ["tout", "Tout"], ...(evenement ? [["evenement", "Noël"]] as const : []), ["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"], ["machines", "Machines"]] as const;
   const carte = "flex flex-col items-center rounded-3xl border border-white/10 bg-card/75 p-4 text-center";
   const bouton = "pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white disabled:opacity-40";
 
@@ -88,6 +90,30 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
           <button key={k} type="button" onClick={() => setRayon(k)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${rayon === k ? (k === "evenement" ? "bg-[#bfe6ff] text-[#0f2a4a]" : "bg-[#ffe7a3] text-[#3b1a6e]") : k === "evenement" ? "bg-[#bfe6ff]/10 text-[#bfe6ff] hover:bg-[#bfe6ff]/20" : "bg-white/5 text-ink-soft hover:bg-white/10"}`}>{k === "evenement" && <img src="/peche/noel/flocon.webp" alt="" className="-mt-0.5 mr-1 inline h-4 w-auto" />}{nom}</button>
         ))}
       </div>
+
+      {rayon === "nouveau" && (
+        <>
+          <p className="mb-4 text-center text-sm text-ink-soft">Débloqué depuis ta dernière visite. Touche un article pour le voir dans son rayon.</p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+            {nouveaux.map((n) => {
+              const [type, k] = n.split(":");
+              const info = type === "deco" ? { src: srcDeco(k), nom: cat.decos[k]?.nom, rayon: "decos" as const, quoi: "Décoration" }
+                : type === "canne" ? { src: ICONE_CANNE[k], nom: `Canne ${cat.cannes[k]?.nom}`, rayon: "cannes" as const, quoi: "Canne" }
+                : type === "theme" ? { src: `/peche/themes/${k}-mini.webp`, nom: cat.themes[k]?.nom, rayon: "themes" as const, quoi: "Thème" }
+                : { src: `/peche/objets/${k}.webp`, nom: cat.machines?.[k]?.nom, rayon: "machines" as const, quoi: "Machine" };
+              return (
+                <button key={n} type="button" onClick={() => setRayon(info.rayon)} className={`${carte} relative ${surbrillance(n)} hover:bg-white/5`}>
+                  {pastilleNeuf(n)}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={info.src} alt="" className={type === "theme" ? "aspect-[3/2] w-full rounded-xl object-cover" : "h-20 w-20 object-contain"} />
+                  <p className="mt-2 text-sm font-semibold text-ink">{info.nom}</p>
+                  <p className="text-[11px] text-ink-soft/70">{info.quoi}</p>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       {evenement && voir("evenement") && (
         <>
@@ -191,7 +217,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
             const a = etat.themes.includes(k);
             const s = etat.saisons[k];
             return (
-              <div key={k} className={carte}>
+              <div key={k} className={`${carte} relative ${surbrillance(`theme:${k}`)}`}>
+                {pastilleNeuf(`theme:${k}`)}
                 {!a && ((s && !s.dispo) || etat.prix.themes[k]?.bloque) ? (
                   // édition limitée hors saison : on garde la surprise, un cadenas à la place de l'aperçu
                   <div className="flex aspect-[3/2] w-full items-center justify-center rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_center,#2a1856_0%,#0d0720_75%)]">
@@ -232,7 +259,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
               const e = etat.auto?.machines[k];
               const n = e?.n || 0;
               return (
-                <div key={k} className={`${carte} ${n ? "border-[#ffe7a3]/30" : ""}`}>
+                <div key={k} className={`${carte} relative ${n ? "border-[#ffe7a3]/30" : ""} ${surbrillance(`machine:${k}`)}`}>
+                  {pastilleNeuf(`machine:${k}`)}
                   {e?.bloque ? <Verrouille src={`/peche/objets/${k}.webp`} className="h-28 w-28" /> : (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={`/peche/objets/${k}.webp`} alt="" className={`h-28 w-28 object-contain ${n ? "pe-flotte" : ""}`} />
@@ -260,7 +288,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
           {Object.entries(cat.cannes).map(([k, cn]) => {
             const a = etat.cannes.includes(k);
             return (
-              <div key={k} className={carte}>
+              <div key={k} className={`${carte} relative ${surbrillance(`canne:${k}`)}`}>
+                {pastilleNeuf(`canne:${k}`)}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {!a && etat.prix.cannes[k]?.bloque ? <Verrouille src={ICONE_CANNE[k]} className="h-28 w-28" /> : <img src={ICONE_CANNE[k]} alt="" className="h-28 w-28 object-contain" />}
                 <p className="mt-2 font-semibold text-ink">{!a && etat.prix.cannes[k]?.bloque ? "Canne ???" : `Canne ${cn.nom}`}</p>
@@ -284,7 +313,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
     const a = etat.decos.possedees.includes(k);
     const px = etat.prix.decos[k];
     return (
-      <div key={k} className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""} `}>
+      <div key={k} className={`${carte} relative ${d.bonus ? "border-[#ffe7a3]/25" : ""} ${surbrillance(`deco:${k}`)}`}>
+        {pastilleNeuf(`deco:${k}`)}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {px?.bloque && !a ? <Verrouille src={srcDeco(k)} className="h-20 w-20" /> : <img src={srcDeco(k)} alt="" className="h-20 w-20 object-contain" />}
         <p className="mt-2 text-sm font-semibold text-ink">{px?.bloque && !a ? "???" : d.nom}</p>
@@ -439,9 +469,9 @@ function MissionsJour({ etat, majEtat, toast, aller }: P) {
 export function Collection(props: P & { debut?: "fusion" | "union"; nouveau?: Record<string, number> }) {
   const nouveau = props.nouveau || {};
   const { etat, cat, majEtat, toast, aller } = props;
-  const [onglet, setOnglet] = useState<"especes" | "miennes" | "fusion" | "union">(props.debut || "especes");
+  const [onglet, setOnglet] = useState<"especes" | "miennes" | "union">(props.debut === "union" ? "union" : "especes");
   const [occupe, setOccupe] = useState(false);
-  const especes = Object.entries(cat.especes);
+  const especes = ordreEspeces(cat).map((k) => [k, cat.especes[k]] as [string, Catalogue["especes"][string]]);
   const total = especes.length * 3;
   const vus = especes.reduce((t, [k]) => t + (etat.vus[k] || 0), 0);
   const recuperer = async (e: string) => {
@@ -466,7 +496,7 @@ export function Collection(props: P & { debut?: "fusion" | "union"; nouveau?: Re
                 <div key={k} ref={premierNeuf ? (el) => { if (el && !el.dataset.vu) { el.dataset.vu = "1"; setTimeout(() => defilerVers(el), 120); } } : undefined} className={`relative flex flex-col rounded-3xl border bg-card/75 p-3 ${neuf ? "pe-neuf border-[#ffd36b] shadow-[0_0_28px_rgba(255,211,107,.4)]" : complete && !recue ? "border-[#ffe7a3]/60 shadow-[0_0_24px_rgba(255,211,107,.25)]" : "border-white/10"}`}>
                   {neuf && <span className="absolute -right-1.5 -top-2 z-10 rounded-full bg-[#f4a93b] px-2 py-0.5 text-[10px] font-bold text-white shadow-[0_0_10px_#f4a93b]">Nouveau !</span>}
                   <p className="mb-2 flex items-center justify-between px-1 text-xs">
-                    <span className="flex items-center gap-1.5"><span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>{(etat.vus[k] || 0) > 0 && <Elements e={k} cat={cat} />}</span>
+                    <span className="flex items-center gap-1.5"><span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-bold tabular-nums text-ink-soft">{numeroTxt(numero(cat, k))}</span><span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>{(etat.vus[k] || 0) > 0 && <Elements e={k} cat={cat} />}</span>
                     <span className="text-ink-soft/70">{etat.vus[k] || 0} / 3</span>
                   </p>
                   <div className="grid grid-cols-3 gap-2">
@@ -499,20 +529,19 @@ export function Collection(props: P & { debut?: "fusion" | "union"; nouveau?: Re
                 </div>
               );
   };
-  const miennes = [...etat.creatures].sort((a, b) => b.s - a.s || b.n - a.n);
+  // rangées par espèce (N°1, N°2…), puis bébé → jeune → adulte, puis niveau
+  const miennes = [...etat.creatures].sort((a, b) => numero(cat, a.e) - numero(cat, b.e) || a.s - b.s || a.n - b.n);
   return (
     <div className="mx-auto max-w-6xl">
       <style>{`.pe-neuf{animation:pe-neuf 1.6s ease-in-out 3}@keyframes pe-neuf{50%{box-shadow:0 0 40px rgba(255,211,107,.7)}}`}</style>
-      <div className="mx-auto mb-4 grid max-w-xl grid-cols-4 gap-1 rounded-full bg-white/5 p-1">
-        {([["especes", "Encyclopédie"], ["miennes", "Mes créatures"], ["fusion", "Évolution"], ["union", "Union"]] as const).map(([k, nom]) => (
+      <div className="mx-auto mb-4 grid max-w-md grid-cols-3 gap-1 rounded-full bg-white/5 p-1">
+        {([["especes", "Encyclopédie"], ["miennes", "Mes créatures"], ["union", "Union"]] as const).map(([k, nom]) => (
           <button key={k} type="button" onClick={() => setOnglet(k)} className={`relative rounded-full px-1.5 py-1.5 text-[11px] font-semibold leading-tight whitespace-nowrap sm:px-3 sm:text-sm ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}{k === "especes" && Object.keys(nouveau).length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#f4a93b] shadow-[0_0_8px_#f4a93b]" />}</button>
         ))}
       </div>
 
       {onglet === "union" ? (
         <Union {...props} />
-      ) : onglet === "fusion" ? (
-        <Fusion {...props} />
       ) : onglet === "especes" ? (
         <>
           <p className="mb-5 text-center text-sm text-ink-soft">
@@ -569,7 +598,7 @@ function defilerVers(el: HTMLElement) {
 const ICONE_OBJECTIF: Record<string, string> = {
   poussiere: POUSSIERE, peches: "/peche/icones/peche.webp", especes: "/peche/icones/collection.webp", evolutions: "/peche/icones/collection.webp",
   adultes: "/peche/creatures/celestiale-3.webp", nivmax: "/peche/objets/potion-galaxie.webp", fusions: "/peche/icones/fusion.webp", unions: "/peche/objets/coeur.webp",
-  eclosions: "/peche/oeufs/rare.webp", hybrides: "/peche/creatures/pixidrake-1.webp", legendaires: "/peche/creatures/draconis-1.webp", niveau: "/peche/icones/nebularium.webp", decos: "/peche/icones/amenager.webp",
+  eclosions: "/peche/oeufs/rare.webp", hybrides: "/peche/creatures/pixidrake-1.webp", legendaires: "/peche/creatures/draconis-1.webp", niveau: "/peche/icones/nebularium.webp", decos: "/peche/icones/amenager.webp", nommer: "/peche/icones/crayon2.webp", renommer: "/peche/icones/nebularium.webp",
 };
 const compact = (n: number) => (n >= 1e6 ? nombre(n) : n.toLocaleString("fr-FR"));
 
@@ -584,7 +613,30 @@ export function ListeObjectifs({ etat, majEtat, toast, petit = false }: P & { pe
     setOccupe("");
   };
   // prêts à réclamer d'abord, puis les plus avancés ; les objectifs terminés à la fin
-  const tries = [...liste].sort((a, b) => Number(b.pret) - Number(a.pret) || Number(a.fini) - Number(b.fini) || b.n / b.but - a.n / a.but);
+  const principaux = liste.filter((o) => !o.secondaire), secondaires = liste.filter((o) => o.secondaire);
+  const trier = (l: typeof liste) => [...l].sort((a, b) => Number(b.pret) - Number(a.pret) || Number(a.fini) - Number(b.fini) || b.n / b.but - a.n / a.but);
+  const tries = [...principaux].sort((a, b) => Number(b.pret) - Number(a.pret) || Number(a.fini) - Number(b.fini) || b.n / b.but - a.n / a.but);
+  const ligne = (o: (typeof liste)[number]) => (
+    <li key={o.cle} className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 ${o.pret ? "bg-[#ffe7a3]/10 ring-1 ring-[#ffe7a3]/45" : o.fini ? "bg-[#8ff0b5]/[.06]" : "bg-white/[.04]"} ${petit ? "" : "sm:px-3 sm:py-2.5"}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ICONE_OBJECTIF[o.cle] || `/peche/icones/${o.icone}.webp`} alt="" className={`shrink-0 object-contain ${petit ? "h-8 w-8" : "h-10 w-10"} ${o.fini ? "opacity-60" : ""}`} />
+      <div className="min-w-0 flex-1">
+        <p className={`text-xs font-semibold leading-tight ${o.fini ? "text-[#8ff0b5]" : "text-ink"}`}>{o.fini ? "Terminé ✓ " : ""}{o.texte}</p>
+        {!o.fini && (
+          <div className="mt-1 flex items-center gap-1.5">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full transition-[width] duration-500 ${o.pret ? "bg-[#ffd36b]" : "bg-gradient-to-r from-[#ffd36b] to-[#ffb3e6]"}`} style={{ width: `${Math.min(100, (o.n / o.but) * 100)}%` }} /></div>
+            <span className="text-[10px] tabular-nums text-ink-soft">{compact(o.n)}/{compact(o.but)}</span>
+          </div>
+        )}
+        {o.paliers > 1 && <p className="mt-0.5 text-[10px] text-ink-soft/60">Palier {Math.min(o.palier + 1, o.paliers)} / {o.paliers}</p>}
+      </div>
+      {o.pret ? (
+        <button type="button" disabled={!!occupe} onClick={() => reclamer(o.cle)} className="pe-bouton pe-or shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold">Réclamer</button>
+      ) : !o.fini && o.gain ? (
+        <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px]"><Prix n={o.gain.poussiere} />{Object.entries(o.gain.objets || {}).map(([k, n]) => <span key={k} className="inline-flex items-center gap-0.5 text-ink-soft">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ICONE_OBJET[k]} alt="" className="h-3.5 w-3.5 object-contain" />×{n}</span>)}</span>
+      ) : null}
+    </li>
+  );
   const faits = liste.reduce((t, o) => t + o.palier, 0), total = liste.reduce((t, o) => t + o.paliers, 0);
   return (
     <div>
@@ -593,29 +645,13 @@ export function ListeObjectifs({ etat, majEtat, toast, petit = false }: P & { pe
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#ffe7a3]" style={{ width: `${total ? (faits / total) * 100 : 0}%` }} /></div>
         <span className="tabular-nums">{total ? Math.round((faits / total) * 100) : 0} %</span>
       </div>
-      <ul className={petit ? "space-y-1.5" : "grid gap-2 sm:grid-cols-2"}>
-        {tries.map((o) => (
-          <li key={o.cle} className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 ${o.pret ? "bg-[#ffe7a3]/10 ring-1 ring-[#ffe7a3]/45" : o.fini ? "bg-[#8ff0b5]/[.06]" : "bg-white/[.04]"} ${petit ? "" : "sm:px-3 sm:py-2.5"}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ICONE_OBJECTIF[o.cle] || `/peche/icones/${o.icone}.webp`} alt="" className={`shrink-0 object-contain ${petit ? "h-8 w-8" : "h-10 w-10"} ${o.fini ? "opacity-60" : ""}`} />
-            <div className="min-w-0 flex-1">
-              <p className={`text-xs font-semibold leading-tight ${o.fini ? "text-[#8ff0b5]" : "text-ink"}`}>{o.fini ? "Terminé ✓ " : ""}{o.texte}</p>
-              {!o.fini && (
-                <div className="mt-1 flex items-center gap-1.5">
-                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full transition-[width] duration-500 ${o.pret ? "bg-[#ffd36b]" : "bg-gradient-to-r from-[#ffd36b] to-[#ffb3e6]"}`} style={{ width: `${Math.min(100, (o.n / o.but) * 100)}%` }} /></div>
-                  <span className="text-[10px] tabular-nums text-ink-soft">{compact(o.n)}/{compact(o.but)}</span>
-                </div>
-              )}
-              <p className="mt-0.5 text-[10px] text-ink-soft/60">Palier {Math.min(o.palier + 1, o.paliers)} / {o.paliers}</p>
-            </div>
-            {o.pret ? (
-              <button type="button" disabled={!!occupe} onClick={() => reclamer(o.cle)} className="pe-bouton pe-or shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold">Réclamer</button>
-            ) : !o.fini && o.gain ? (
-              <span className="flex shrink-0 flex-col items-end gap-0.5 text-[10px]"><Prix n={o.gain.poussiere} />{Object.entries(o.gain.objets || {}).map(([k, n]) => <span key={k} className="inline-flex items-center gap-0.5 text-ink-soft">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={ICONE_OBJET[k]} alt="" className="h-3.5 w-3.5 object-contain" />×{n}</span>)}</span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      <ul className={petit ? "space-y-1.5" : "grid gap-2 sm:grid-cols-2"}>{tries.map(ligne)}</ul>
+      {secondaires.length > 0 && (
+        <>
+          <p className="mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-ink-soft/70">Missions secondaires</p>
+          <ul className={petit ? "space-y-1.5" : "grid gap-2 sm:grid-cols-2"}>{trier(secondaires).map(ligne)}</ul>
+        </>
+      )}
     </div>
   );
 }
