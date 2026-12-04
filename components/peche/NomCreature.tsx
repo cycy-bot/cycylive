@@ -3,7 +3,7 @@
 // Nom d'une créature avec un petit crayon : on peut lui donner le nom qu'on veut (vide = nom de son espèce).
 
 import { useEffect, useRef, useState } from "react";
-import { appel, type Etat } from "./api";
+import { appel, type Catalogue, type Etat } from "./api";
 
 export function NomCreature({ id, nom, majEtat, toast, className = "", taille = "h-4 w-4" }: { id: number; nom: string; majEtat: (e: Etat) => void; toast: (t: string, type?: "ok" | "erreur") => void; className?: string; taille?: string }) {
   const [edition, setEdition] = useState(false);
@@ -58,4 +58,11 @@ export function Element({ cle, nom, className = "" }: { cle?: string; nom?: stri
       {nom || cle}
     </span>
   );
+}
+
+/** Le ou les éléments d'une espèce (les hybrides en ont deux). */
+export function Elements({ e, cat, className = "" }: { e: string; cat: Catalogue; className?: string }) {
+  const sp = cat.especes[e];
+  const liste = sp?.elements || (sp?.element ? [sp.element] : []);
+  return <>{liste.map((k) => <Element key={k} cle={k} nom={cat.elements?.[k]} className={className} />)}</>;
 }

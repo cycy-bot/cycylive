@@ -11,7 +11,8 @@ export type Placement = { cle: string; x: number; y: number; f: number; r?: numb
 export type Mission = { cle: string; texte: string; but: number; gain: number; icone: string; n: number; faite: boolean };
 export type Prise = { type: "creature" | "tresor"; e: string | null; rarete: Rarete | null; tresor: string | null; essais: number; zone: number; vitesse: number };
 export type Catalogue = {
-  especes: Record<string, { rarete: Rarete; noms: string[]; element?: string }>;
+  especes: Record<string, { rarete: Rarete; noms: string[]; element?: string; elements?: string[]; hybride?: boolean }>;
+  couveeMin?: Record<string, number>;
   elements?: Record<string, string>;
   raretes: Record<string, string>;
   autel: { nom: string; prix: number; texte: string };
@@ -31,6 +32,10 @@ export type Etat = {
   creatures: Creature[]; maxCreatures: number;
   coeur: { parTap: number; mult: number };
   coffre: { dans: number };
+  union?: { a: number; b: number; e: string; dans: number } | null;
+  couvee?: { id: number; e: string; rarete: Rarete; dans: number }[];
+  oeufsAttente?: number;
+  couveuse?: { places: number; max: number; prix: number; niv: number };
   fusionNiv?: number; collections?: string[];
   recompCollection?: Record<string, { poussiere: number; objets: string[] }>;
   boosts?: Record<string, { fin: number; pret: number }>;

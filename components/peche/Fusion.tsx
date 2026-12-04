@@ -139,7 +139,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
       )}
       {!etat.autel ? (
         <div className="rounded-3xl border border-white/10 bg-card/70 p-6 text-center">
-          <p className="text-ink-soft">Pour fusionner, il te faut l&apos;<strong className="text-ink">Autel de fusion</strong>. Il s&apos;achète une seule fois à la boutique.</p>
+          <p className="text-ink-soft">Pour faire évoluer tes créatures, il te faut l&apos;<strong className="text-ink">Autel de l&apos;Union</strong>. Il s&apos;achète une seule fois à la boutique.</p>
           <button type="button" onClick={() => aller("boutique")} className="pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-5 py-2 text-sm font-bold text-white">Aller à la boutique</button>
         </div>
       ) : groupes.length === 0 ? (

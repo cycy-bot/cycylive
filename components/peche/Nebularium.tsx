@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Creature, type Etat, type Placement } from "./api";
 import { DispositionScene } from "./Cadre";
-import { Element, NomCreature } from "./NomCreature";
+import { Elements, NomCreature } from "./NomCreature";
 import { avantDeco, effetsDeco } from "./effetsDecos";
 import { dessinerCiel, fondProfond } from "./ciel";
 import { Icone } from "./Ornements";
@@ -82,6 +82,13 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   machines.current.recolteur = etat.auto?.machines.recolteur?.n || 0;
   machines.current.parTap = etat.coeur.parTap;
   const montrer = useRef<Record<string, number>>({});
+  // union en cours et œufs de la couveuse (temps recalés à chaque nouvel état)
+  const nid = useRef({ union: etat.union || null, couvee: etat.couvee || [], recu: Date.now() });
+  useEffect(() => {
+    nid.current = { union: etat.union || null, couvee: etat.couvee || [], recu: Date.now() };
+    oeufsCourants = etat.couvee || []; oeufsRecu = Date.now();
+  }, [etat.union, etat.couvee]);
+  const naissance = useRef<{ id: number; x: number; y: number } | null>(null);
   const tutoFini = useRef(etat.tuto.fini);
   tutoFini.current = etat.tuto.fini;
   const boosts = useRef({ etat: {} as Record<string, { fin: number; pret: number }>, recu: Date.now() });
@@ -103,7 +110,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       const [w, h] = tailleCreature(c.e, c.s, c.rarete);
       const a = m.get(c.id);
       if (a) { if (a.s !== c.s) { a.s = c.s; a.w = w; a.h = h; } continue; }
-      const p = cible(c.e, c.s);
+      const p: [number, number, number] = naissance.current?.id === c.id ? [naissance.current.x, naissance.current.y, 0.9] : cible(c.e, c.s);
       const face = DE_FACE.has(c.e) ? -1 : Math.random() < 0.5 ? -1 : 1;
       m.set(c.id, { id: c.id, e: c.e, s: c.s, rarete: c.rarete, x: p[0], y: p[1], z: p[2], tx: p[0], ty: p[1], tz: p[2], vx: 0, vy: 0, face, faceCible: face, tourneP: -1, incl: 0, ph: Math.random() * 10, w, h, attente: Math.random() * 2, dodo: 0, cligne: 2 + Math.random() * 4, saut: 0, bonheur: 0, ech: 1, echX: 1, sombre: 0, force: 1, anim: Math.random() * 20 });
     }
@@ -315,14 +322,25 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             c.drawImage(di, -dw / 2, -dh, dw, dh);
             c.restore();
             effetsDeco(c, p.cle, di, dw, dh, t, p.x * 13, !!p.f);
+            if (p.cle === "couveuse-etoile" && !v.decorer) dessinerOeufs(c, di, dw, dh, t);
             c.restore();
-            if (p.cle === "autel-fusion" && fusionPrete.current && !v.decorer) {
+            // pastilles : union en cours (♥ + minuteur) ou évolution possible sur l'autel ; œufs dans la couveuse
+            const ecoule2 = (Date.now() - nid.current.recu) / 1000;
+            let pastille = "";
+            if (p.cle === "autel-fusion" && nid.current.union) pastille = `♥ ${mmss(Math.max(0, nid.current.union.dans - ecoule2))}`;
+            else if (p.cle === "autel-fusion" && fusionPrete.current) pastille = "Évolution !";
+            if (p.cle === "couveuse-etoile" && nid.current.couvee.length) {
+              const restes = nid.current.couvee.map((o) => o.dans - ecoule2);
+              pastille = restes.some((r) => r <= 0) ? "Prêt à éclore !" : mmss(Math.min(...restes));
+            }
+            if (pastille && !v.decorer) {
               c.save();
-              c.font = "bold 26px system-ui, sans-serif"; c.textAlign = "center";
-              const ly = y - dh - 18 + Math.sin(t * 2) * 3;
-              c.fillStyle = "rgba(20,11,44,.75)";
-              c.beginPath(); c.roundRect(x - 62, ly - 24, 124, 34, 17); c.fill();
-              c.fillStyle = "#ffe7a3"; c.fillText("Fusion !", x, ly);
+              c.font = "600 22px system-ui, sans-serif"; c.textAlign = "center";
+              const lw = c.measureText(pastille).width + 26;
+              const ly = y - dh - 14 + Math.sin(t * 2) * 3;
+              c.fillStyle = "rgba(20,11,44,.78)";
+              c.beginPath(); c.roundRect(x - lw / 2, ly - 23, lw, 32, 16); c.fill();
+              c.fillStyle = pastille.startsWith("♥") ? "#ffb3dd" : "#ffe7a3"; c.fillText(pastille, x, ly);
               c.restore();
             }
             // pastille du pouvoir : minuteur quand il agit, recharge ensuite, petite étoile quand il est prêt
@@ -379,6 +397,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         c.fillRect(a.x - rx, sol - rx, rx * 2, rx * 2);
         c.restore();
       }
+      const un = nid.current.union;
+      if (un && Math.random() < dt * 1.2) for (const id of [un.a, un.b]) { const a = agents.current.get(id); if (a) popCoeurs(ps.current, a.x, a.y - a.h * a.ech * 0.4, 1); }
       const mc = machines.current;
       if (mc.pulsar && !v.decorer && t > mc.prochain) {
         // un battement tout seul toutes les 2 s, avec un petit gain discret
@@ -560,13 +580,37 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       const [dw, dh] = tailleDeco(p.cle, p.y);
       if (x > p.x * W - dw / 2 && x < p.x * W + dw / 2 && y > p.y * H - dh - 30 && y < p.y * H) { activerBoost(p.cle); return; }
     }
+    // la couveuse : un œuf prêt éclot, sinon on va voir l'Union
+    const cvP = places.current.find((q) => q.cle === "couveuse-etoile");
+    if (cvP) {
+      const [dw, dh] = tailleDeco("couveuse-etoile", cvP.y);
+      if (x > cvP.x * W - dw / 2 && x < cvP.x * W + dw / 2 && y > cvP.y * H - dh - 30 && y < cvP.y * H) {
+        const ecoule = (Date.now() - nid.current.recu) / 1000;
+        const pret = nid.current.couvee.find((o) => o.dans - ecoule <= 0);
+        if (pret) eclore(pret.id, cvP.x * W, cvP.y * H - dh * 0.45);
+        else { musique.bloup(); aller("union"); }
+        return;
+      }
+    }
     // l'autel posé sur l'îlot : on le touche pour aller fusionner
     const autel = places.current.find((p) => p.cle === "autel-fusion");
     if (autel) {
       const [dw, dh] = tailleDeco(autel.cle, autel.y);
-      if (x > autel.x * W - dw / 2 && x < autel.x * W + dw / 2 && y > autel.y * H - dh && y < autel.y * H) { musique.bloup(); aller("fusion"); return; }
+      if (x > autel.x * W - dw / 2 && x < autel.x * W + dw / 2 && y > autel.y * H - dh && y < autel.y * H) { musique.bloup(); aller(!nid.current.union && fusionPrete.current ? "fusion" : "union"); return; }
     }
     setChoisie(null);
+  };
+  const eclore = async (id: number, x: number, y: number) => {
+    try {
+      const n = await appel("eclore", { id });
+      const r = n.resultat || {};
+      naissance.current = { id: Number(r.id), x, y: y - 40 };
+      musique.eclosion();
+      gerbe(ps.current, x, y, 50, ["#ffe7a3", "#ffffff", "#f3c8ff", "#ffb3dd"], { vitesse: 320, taille: 9 });
+      popCoeurs(ps.current, x, y - 30, 5);
+      majEtat(n);
+      toast(`${r.nouvelle ? "Nouvelle espèce découverte ! " : ""}L'œuf a éclos : voici ${String(r.nom)} !`, "ok");
+    } catch (e) { toast((e as Error).message, "erreur"); }
   };
   const activerBoost = async (cle: string) => {
     const bo = boosts.current.etat[cle];
@@ -682,13 +726,13 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             <img src="/peche/icones/retourner.webp" alt="" className="h-6 w-6 object-contain" />
           </button>
         )}
-        {decoChoisie && decoChoisie !== "autel-fusion" && (
+        {decoChoisie && decoChoisie !== "autel-fusion" && decoChoisie !== "couveuse-etoile" && (
           <button type="button" onClick={() => rangerDeco(decoChoisie)} className="pe-verre flex h-10 w-10 items-center justify-center rounded-full shadow-lg hover:bg-white/15" aria-label="Ranger" title="Ranger dans ta collection (tu pourras la reposer)">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/peche/icones/ranger.webp" alt="" className="h-6 w-6 object-contain" />
           </button>
         )}
-        {decoChoisie && decoChoisie !== "autel-fusion" && etat.prix.decos[decoChoisie] && (
+        {decoChoisie && decoChoisie !== "autel-fusion" && decoChoisie !== "couveuse-etoile" && etat.prix.decos[decoChoisie] && (
           <button type="button" onClick={() => vendreDeco(decoChoisie)} className={`pe-verre flex h-10 items-center justify-center gap-1 rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15 ${aVendre === decoChoisie ? "px-3 !bg-[#ffe7a3]/20 ring-1 ring-[#ffe7a3]" : "w-10"}`} aria-label="Vendre" title={`Vendre pour ${nombre(Math.round(etat.prix.decos[decoChoisie].prix / 2))} Poussière d'étoile`}>
             {aVendre === decoChoisie ? <span className="whitespace-nowrap text-xs font-bold">Vendre +{nombre(Math.round(etat.prix.decos[decoChoisie].prix / 2))} ?</span> : (
               <>{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -779,7 +823,10 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       </div>
     );
   } else if (creature) {
-    console_ = <FicheCreature c={creature} cat={cat} objets={etat.objets} poussiere={etat.poussiere} occupe={occupe} agir={agir} fermer={() => setChoisie(null)} majEtat={majEtat} toast={toast} />;
+    const jumelles = etat.creatures.filter((x) => x.e === creature.e && x.s === creature.s && x.n >= (etat.fusionNiv ?? 1)).length;
+    const evoluable = etat.autel && creature.s < 3 && creature.n >= (etat.fusionNiv ?? 1) && jumelles >= 3;
+    const enUnion = !!etat.union && (etat.union.a === creature.id || etat.union.b === creature.id);
+    console_ = <FicheCreature c={creature} cat={cat} objets={etat.objets} poussiere={etat.poussiere} occupe={occupe} agir={agir} fermer={() => setChoisie(null)} majEtat={majEtat} toast={toast} evoluer={evoluable ? () => aller("fusion") : undefined} enUnion={enUnion} />;
   } else if (etat.creatures.length > 0 && replie && etat.tuto.fini) {
     console_ = (
       <button type="button" onClick={() => replier(false)} className="pe-verre flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-3 text-[11px] font-semibold text-ink-soft hover:text-ink" aria-label="Afficher mes créatures">
@@ -813,7 +860,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   return <DispositionScene cadrable scene={sceneNeb} dansScene={surScene} console={console_} tuto="scene-neb" zone="zone-neb" apart={decorer || themes ? 112 : 0} />;
 }
 
-function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEtat, toast }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void }) {
+function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEtat, toast, evoluer, enUnion }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; evoluer?: () => void; enUnion?: boolean }) {
   const [plus, setPlus] = useState(false);
   // objets précieux (festin, élixir) : un premier toucher demande confirmation, pour ne pas les utiliser par erreur
   const [confirme, setConfirme] = useState<string | null>(null);
@@ -835,12 +882,13 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1 text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /> <span className="shrink-0 font-semibold text-[#ffe7a3]">· Niv. {c.n}</span></p>
           {c.perso && c.espece && <p className="-mt-0.5 text-[10px] text-ink-soft/70">{c.espece}</p>}
+          {enUnion && <p className="text-[10px] font-semibold text-[#ffb3dd]">♥ En pleine union à l&apos;Autel</p>}
           <div className="mt-0.5 flex items-center gap-1.5">
             <Icone nom="coeur" className="h-3.5 w-3.5 shrink-0" />
             <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></div>
             <span className="text-[10px] text-ink-soft">{humeur}</span>
           </div>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[10px] text-ink-soft/80"><Element cle={cat.especes[c.e]?.element} nom={cat.elements?.[cat.especes[c.e]?.element || ""]} /><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{petit(c.parCalin)} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[10px] text-ink-soft/80"><Elements e={c.e} cat={cat} /><span style={{ color: coul }}>{NOMS_RARETE[c.rarete]}</span> · +{petit(c.parCalin)} ✦ par câlin{c.bon < 50 ? " (réduit : nourris-la)" : ""}</p>
         </div>
       </div>
       <div className="flex w-full flex-wrap items-center justify-center gap-1.5 sm:w-auto sm:shrink-0 sm:flex-nowrap">
@@ -858,6 +906,11 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
           <button type="button" className={`${btnPetit} ${confirme === "elixir" ? "!border-[#ffe7a3] !bg-[#ffe7a3]/15" : ""}`} disabled={occupe} onClick={() => precieux("elixir", () => agir("elixir"))} title="Élixir de nébuleuse : un niveau gratuit pour cette créature">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ICONE_OBJET.elixir} alt="Élixir" className="h-7 w-7 object-contain" />{confirme === "elixir" ? <span className="text-[10px] leading-tight text-[#ffe7a3]">Utiliser<br />l&apos;élixir ?</span> : `×${objets.elixir}`}
+          </button>
+        )}
+        {evoluer && (
+          <button type="button" onClick={evoluer} className="pe-bouton flex h-10 flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-3 text-[11px] font-bold leading-tight text-white" title="Tu as 3 créatures identiques prêtes : elles peuvent grandir en une seule">
+            Faire<br />évoluer
           </button>
         )}
         <button type="button" data-tuto="ameliorer" disabled={occupe || max || poussiere < c.cout} onClick={() => agir("ameliorer")} className="pe-bouton pe-or flex h-10 flex-col items-center justify-center rounded-2xl px-3 leading-tight disabled:opacity-50" title="Améliorer : +1 niveau, plus de Poussière par câlin">
@@ -914,6 +967,7 @@ const ALLURE: Record<string, [number, number]> = {
   comete: [105, 1.3], aurorae: [95, 1], draconis: [85, 1], lanterne: [80, 1.1], bulloto: [70, 1.1],
   pieuvrastre: [62, 1.6], celestiale: [52, 0.6], orbitorte: [42, 0.7], scintil: [40, 0.9],
   hippocosme: [38, 0.9], meduzaline: [34, 0.8], meteocrabe: [26, 2],
+  vapeurine: [95, 1.1], nenulotl: [62, 1], volcrabe: [24, 2], jardinorte: [38, 0.7], pixidrake: [78, 1], nyctopus: [58, 1.6],
 };
 const gauche = () => Math.max(BULLE.x0 - 60, VUE.x0 + 70), droite = () => Math.min(BULLE.x1 + 60, VUE.x1 - 70);
 const bornes = (x: number, y: number): [number, number] => [Math.min(droite(), Math.max(gauche(), x)), Math.min(BULLE.y1, Math.max(BULLE.y0, y))];
@@ -1020,6 +1074,43 @@ function bouger(a: Agent, dt: number, t: number, frein = 1) {
 
   // taille selon la profondeur (le crabe : selon sa place sur l'îlot)
   a.ech = crabe ? 0.85 + (a.y / H - 0.72) * 1.1 : 0.78 + 0.36 * a.z;
+}
+
+const mmss = (n: number) => (n >= 3600 ? `${Math.floor(n / 3600)} h ${String(Math.floor((n % 3600) / 60)).padStart(2, "0")}` : `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`);
+const SRC_OEUF: Record<string, string> = { commune: "commun", rare: "rare", epique: "epique", legendaire: "legendaire" };
+/** Œufs posés dans le nid de nuages de la couveuse (repère de l'image : x ∈ [-dw/2, dw/2], y ∈ [-dh, 0]). */
+let oeufsCourants: { dans: number; rarete: string }[] = [];
+let oeufsRecu = 0;
+function dessinerOeufs(c: CanvasRenderingContext2D, di: HTMLImageElement, dw: number, dh: number, t: number) {
+  const liste = oeufsCourants;
+  if (!liste.length) return;
+  const ecoule = (Date.now() - oeufsRecu) / 1000;
+  const n = liste.length;
+  const eh = dh * (n === 1 ? 0.52 : 0.4);
+  liste.forEach((o, i) => {
+    const im = img(`/peche/oeufs/${SRC_OEUF[o.rarete] || "commun"}.webp`);
+    if (!pret(im)) return;
+    const ew = eh * (im.naturalWidth / im.naturalHeight);
+    const u = n === 1 ? 0.5 : 0.5 + (i - (n - 1) / 2) * 0.24;
+    const bx = -dw / 2 + u * dw, by = -dh + 0.66 * dh;
+    const prete = o.dans - ecoule <= 0;
+    // prêt à éclore : il scintille et se balance doucement de gauche à droite
+    const bal = prete ? Math.sin(t * 5 + i) * 0.13 * (0.6 + 0.4 * Math.sin(t * 1.3 + i)) : Math.sin(t * 0.8 + i) * 0.02;
+    c.save();
+    if (prete) {
+      c.globalCompositeOperation = "lighter";
+      const g = c.createRadialGradient(bx, by - eh * 0.5, 2, bx, by - eh * 0.5, eh * 0.9);
+      g.addColorStop(0, `rgba(255,236,170,${0.45 + Math.sin(t * 4) * 0.15})`); g.addColorStop(1, "rgba(255,236,170,0)");
+      c.fillStyle = g; c.fillRect(bx - eh, by - eh * 1.5, eh * 2, eh * 2);
+      c.globalCompositeOperation = "source-over";
+    }
+    c.translate(bx, by); c.rotate(bal);
+    c.drawImage(im, -ew / 2, -eh, ew, eh);
+    c.restore();
+  });
+  // le bas du nid repasse devant les œufs : ils sont bien posés dedans
+  const sy = di.naturalHeight * 0.62;
+  c.drawImage(di, 0, sy, di.naturalWidth, di.naturalHeight - sy, -dw / 2, -dh + dh * 0.62, dw, dh * 0.38);
 }
 
 // ── Le Cœur du Nébularium ──

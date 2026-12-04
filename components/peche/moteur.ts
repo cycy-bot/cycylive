@@ -40,6 +40,8 @@ export const MODES: Record<string, Mode> = {
   meduzaline: "meduse", pieuvrastre: "pieuvre", comete: "souple", celestiale: "queue", lanterne: "queue",
   orbitorte: "flotte", aurorae: "ailes", bulloto: "axolotl", draconis: "serpent", hippocosme: "vertical",
   meteocrabe: "crabe", scintil: "etoile",
+  // hybrides
+  vapeurine: "souple", nenulotl: "axolotl", volcrabe: "crabe", jardinorte: "flotte", pixidrake: "flotte", nyctopus: "pieuvre",
 };
 // Un stade peut bouger autrement que les autres (le bébé Bulloto vit dans une bulle)
 const MODES_STADE: Record<string, Mode> = { "bulloto-1": "bulle" };
@@ -52,6 +54,8 @@ const FACTEUR_RARETE: Record<string, number> = { commune: 0.92, rare: 1, epique:
 const TAILLE_ESPECE: Record<string, number> = {
   celestiale: 1.3, orbitorte: 1.2, draconis: 1.12, aurorae: 1.1, pieuvrastre: 1.05, lanterne: 1,
   bulloto: 0.95, hippocosme: 0.95, meduzaline: 0.92, comete: 0.88, meteocrabe: 0.82, scintil: 0.8,
+  // hybrides (planches plus larges : on les ramène à une carrure cohérente)
+  vapeurine: 0.8, nenulotl: 0.78, volcrabe: 0.82, jardinorte: 0.95, pixidrake: 0.95, nyctopus: 1.05,
 };
 export function tailleCreature(e: string, s: number, rarete: string): [number, number] {
   const d = IMG_CREATURES[`${e}-${s}`] || [300, 300, 300];
@@ -64,7 +68,7 @@ export function tailleCreature(e: string, s: number, rarete: string): [number, n
 // Taille de base des décorations (hauteur, à l'arrière de l'îlot) : certaines sont plus grandes que d'autres
 const TAILLE_DECO: Record<string, number> = {
   // petits (≈ un bébé), moyens (≈ une créature adulte), grands (nettement plus hauts qu'une adulte)
-  "champignons-etoiles": 120, "cristaux": 135, "boite-musique": 130, "couveuse-etoile": 145, "mini-trou-noir": 150, "lanterne-lune": 175,
+  "champignons-etoiles": 120, "cristaux": 135, "boite-musique": 130, "couveuse-etoile": 195, "mini-trou-noir": 150, "lanterne-lune": 175,
   "banc-nuage": 180, "fougere-aurore": 200, "telescope": 210, "mini-saturne": 190, "satellite": 200, "neon-cycy": 180, "fontaine-poussiere": 215, "horloge-celeste": 215,
   "mini-fusee": 290, "chateau-lunaire": 280, "arche-constellation": 320, "phare-lunaire": 340, "autel-fusion": 250,
 };
@@ -359,4 +363,4 @@ export function dessinerVivante(c: CanvasRenderingContext2D, im: HTMLImageElemen
 }
 
 /** Espèces dessinées de face : elles ne font pas demi-tour, elles s'inclinent seulement. */
-export const DE_FACE = new Set(["aurorae", "bulloto", "draconis", "meteocrabe", "pieuvrastre", "scintil", "meduzaline"]);
+export const DE_FACE = new Set(["aurorae", "bulloto", "draconis", "meteocrabe", "pieuvrastre", "scintil", "meduzaline", "nyctopus"]);

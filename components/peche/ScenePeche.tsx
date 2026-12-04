@@ -126,16 +126,16 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
         s.remonte = { src: SRC_TRESOR[String(r.tresor)], w: 150, h: 150 };
         gerbe(s.ps, s.hook.x, SURFACE, 40, ["#ffe7a3", "#ffffff", "#f6b7ff"], { vitesse: 380, taille: 9 });
         changer("remonte");
-        setTimeout(() => { setCarte({ type: "tresor", tresor: String(r.tresor), nom: String(r.nom), gain: Number(r.gain) || 0, objetNom: (r.objetNom as string) || null }); changer("carte"); }, 1300);
+        setTimeout(() => { musique.objet(); setCarte({ type: "tresor", tresor: String(r.tresor), nom: String(r.nom), gain: Number(r.gain) || 0, objetNom: (r.objetNom as string) || null }); changer("carte"); }, 1300);
       } else {
         const e = String(r.e);
         const [w, h] = tailleCreature(e, 1, String(r.rarete));
         s.remonte = { src: srcCreature(e, 1), w: w * 1.5, h: h * 1.5 };
-        musique.tinte();
         const coul = COULEUR_RARETE[String(r.rarete)] || "#fff";
         gerbe(s.ps, s.hook.x, SURFACE, 60, [coul, "#ffffff", "#ffe7a3"], { vitesse: 440, taille: 10 });
         changer("remonte");
         setTimeout(() => {
+          musique.prise(String(r.rarete)); // un son différent selon la rareté
           setCarte({ type: "creature", id: Number(r.creature), e, nom: String(r.nom), rarete: String(r.rarete), gain: Number(r.gain) || 0, parfait: !!r.parfait, nouvelleEspece: !!r.nouvelleEspece });
           changer("carte");
         }, 1400);

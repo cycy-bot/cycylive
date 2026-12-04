@@ -254,6 +254,73 @@ class Musique {
     });
   }
 
+  /** Petite note (sinus + harmonique douce), utilisée par les sons de prise. */
+  private son(ctx: AudioContext, f: number, d: number, duree: number, vol: number, type: OscillatorType = "sine") {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, d);
+    g.gain.exponentialRampToValueAtTime(vol, d + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, d + duree);
+    o.connect(g).connect(this.bruitages!);
+    o.start(d); o.stop(d + duree + 0.05);
+  }
+  /** Créature pêchée : plus elle est rare, plus le son est riche et long. */
+  prise(rarete: string) {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const suites: Record<string, number[]> = {
+      commune: [784, 1047],                       // deux notes claires
+      rare: [659, 880, 1175],                     // petit arpège qui monte
+      epique: [587, 784, 988, 1319],              // arpège plus long
+      legendaire: [523, 659, 784, 1047, 1319, 1568], // fanfare céleste
+    };
+    const notes = suites[rarete] || suites.commune;
+    const pas = rarete === "legendaire" ? 0.11 : 0.09;
+    notes.forEach((f, k) => {
+      this.son(ctx, f, t + k * pas, 0.9, rarete === "commune" ? 0.11 : 0.1);
+      if (rarete !== "commune") this.son(ctx, f * 2, t + k * pas, 0.5, 0.025, "triangle");
+    });
+    // traîne scintillante pour les plus rares
+    if (rarete === "epique" || rarete === "legendaire") {
+      const n = rarete === "legendaire" ? 10 : 5;
+      for (let k = 0; k < n; k++) this.son(ctx, 2093 + Math.random() * 1500, t + notes.length * pas + k * 0.06, 0.4, 0.03);
+    }
+    if (rarete === "legendaire") this.son(ctx, 262, t + notes.length * pas, 1.6, 0.08, "triangle");
+  }
+  /** Objet repêché (chaussette, géode, trésor…) : un petit « plic-ploc » amusé. */
+  objet() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(880, t + 0.08);
+    o.frequency.setValueAtTime(700, t + 0.12); o.frequency.exponentialRampToValueAtTime(440, t + 0.24);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+    g.gain.setValueAtTime(0.1, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(this.bruitages!);
+    o.start(t); o.stop(t + 0.35);
+  }
+  /** Éclosion d'un œuf : petit craquement puis carillon joyeux. */
+  eclosion() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let k = 0; k < 3; k++) {
+      const len = Math.floor(ctx.sampleRate * 0.03);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      const src = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      f.type = "highpass"; f.frequency.value = 1800;
+      src.buffer = buf; g.gain.value = 0.25;
+      src.connect(f).connect(g).connect(this.bruitages!);
+      src.start(t + k * 0.13);
+    }
+    [784, 988, 1175, 1568].forEach((fr, k) => this.son(ctx, fr, t + 0.45 + k * 0.08, 0.8, 0.1));
+  }
+
   /** Petit scintillement magique, très discret (un coffre qui arrive en dérivant). */
   scintillement() {
     const ctx = this.pretPourEffet();

@@ -20,7 +20,7 @@ import Tutoriel, { Cinematique } from "./Tutoriel";
 import { BoutonSon, Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
 
-type Vue = "peche" | "nebularium" | "fusion" | "boutique" | "missions" | "collection";
+type Vue = "peche" | "nebularium" | "fusion" | "union" | "boutique" | "missions" | "collection";
 const DOCK: { cle: Vue | "amenager"; nom: string }[] = [
   { cle: "peche", nom: "Pêche" },
   { cle: "collection", nom: "Collection" },
@@ -29,7 +29,7 @@ const DOCK: { cle: Vue | "amenager"; nom: string }[] = [
   { cle: "amenager", nom: "Aménager" },
 ];
 // la fusion se trouve dans la Collection (et en touchant l'autel posé dans le Nébularium)
-const PANNEAUX: Partial<Record<Vue, string>> = { fusion: "Collection", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
+const PANNEAUX: Partial<Record<Vue, string>> = { fusion: "Collection", union: "Collection", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
 type Toast = { id: number; texte: string; type: "erreur" | "ok" };
 
 export type Jeu = {
@@ -71,8 +71,22 @@ export default function PecheEtoiles() {
     if (e.catalogue) setCat(e.catalogue);
     setEtat(e);
     for (const m of e.missionsFinies || []) { toast(`Mission accomplie : ${m.texte} · +${m.gain} ✦`, "ok"); musique.tinte(); }
-    for (const n of e.nouveauxNiveaux || []) { toast(`Ton Nébularium passe au niveau ${n} ! +2 places et +10 câlins`, "ok"); musique.tinte(); }
+    for (const n of e.nouveauxNiveaux || []) { toast(`Ton Nébularium passe au niveau ${n} ! +2 places pour tes créatures`, "ok"); musique.tinte(); }
   }, [toast]);
+
+  // fin d'une union : on redemande l'état pour voir l'œuf apparaître dans la couveuse
+  const finUnion = etat?.union?.dans;
+  useEffect(() => {
+    if (finUnion === undefined) return;
+    const k = setTimeout(async () => {
+      try {
+        const n = await appel("etat");
+        majEtat(n);
+        if (!n.union) { toast("L'union est terminée : un œuf a rejoint la couveuse !", "ok"); musique.scintillement(); }
+      } catch { /* on réessaiera au prochain échange */ }
+    }, finUnion * 1000 + 800);
+    return () => clearTimeout(k);
+  }, [finUnion, majEtat, toast]);
 
   const charger = useCallback(async () => {
     setErreur("");
@@ -290,7 +304,7 @@ export default function PecheEtoiles() {
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
                   </button>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/peche/icones/${vue === "fusion" ? "collection" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
+                  <img src={`/peche/icones/${vue === "fusion" || vue === "union" ? "collection" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
                   <h2 className="flex-1 truncate font-display text-lg font-bold text-ink">{panneau}</h2>
                   <button type="button" onClick={fermerPanneau} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Fermer et revenir au Nébularium">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -298,6 +312,7 @@ export default function PecheEtoiles() {
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
                   {vue === "fusion" && <Collection {...jeu} debut="fusion" />}
+                  {vue === "union" && <Collection {...jeu} debut="union" />}
                   {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
                   {vue === "missions" && <Missions {...jeu} />}
                   {vue === "collection" && <Collection {...jeu} />}
@@ -414,6 +429,10 @@ export default function PecheEtoiles() {
         @keyframes pe-vortex{0%{transform:rotate(0) scale(.3);opacity:0}30%{opacity:1}100%{transform:rotate(900deg) scale(1.1);opacity:.9}}
         .pe-flash{animation:pe-flash .7s ease-out both;mix-blend-mode:screen}
         @keyframes pe-flash{0%{opacity:.95}100%{opacity:0}}
+        .pe-battement{animation:pe-battement 1.1s ease-in-out infinite}
+        @keyframes pe-battement{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.15)}}
+        .pe-oeuf-pret{filter:drop-shadow(0 0 12px #ffe7a3);animation:pe-oeuf-pret 1.6s ease-in-out infinite}
+        @keyframes pe-oeuf-pret{0%,100%{transform:rotate(0)}10%{transform:rotate(-9deg)}20%{transform:rotate(8deg)}30%{transform:rotate(-6deg)}40%{transform:rotate(4deg)}50%{transform:rotate(0)}}
         .pe-mue{transform:translate(-50%,-50%) scale(.3);animation:pe-mue 2.3s cubic-bezier(.3,1.2,.5,1) both}
         @keyframes pe-mue{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}12%{opacity:1}30%{transform:translate(-50%,-50%) scale(.55)}40%{transform:translate(-50%,-50%) scale(.5)}62%{transform:translate(-50%,-50%) scale(.8)}72%{transform:translate(-50%,-50%) scale(.76)}100%{transform:translate(-50%,-50%) scale(1)}}
         .pe-mue-lumiere{filter:brightness(0) invert(1) drop-shadow(0 0 14px #ffe7a3) drop-shadow(0 0 34px #c79bff);animation:pe-mue-lumiere 2.3s ease-in both}

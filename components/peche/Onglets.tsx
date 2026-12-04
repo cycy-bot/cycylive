@@ -6,8 +6,9 @@ import { useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
-import { Element, NomCreature } from "./NomCreature";
+import { Elements, NomCreature } from "./NomCreature";
 import Fusion from "./Fusion";
+import Union from "./Union";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
 
@@ -88,7 +89,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
           {etat.autel ? (
             <div className="flex flex-col items-center gap-1.5">
               <p className="text-sm text-[#8ff0b5]">Débloqué ✓</p>
-              <button type="button" data-tuto="aller-autel" onClick={() => aller("fusion")} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white">Fusionner</button>
+              <button type="button" data-tuto="aller-autel" onClick={() => aller("fusion")} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white">Faire évoluer</button>
             </div>
           ) : (
             <div className="flex flex-col items-center">
@@ -372,9 +373,9 @@ function MissionsJour({ etat, majEtat, toast, aller }: P) {
 
 // ── Collection ──────────────────────────────────────────────
 
-export function Collection(props: P & { debut?: "fusion" }) {
+export function Collection(props: P & { debut?: "fusion" | "union" }) {
   const { etat, cat, majEtat, toast, aller } = props;
-  const [onglet, setOnglet] = useState<"especes" | "miennes" | "fusion">(props.debut || "especes");
+  const [onglet, setOnglet] = useState<"especes" | "miennes" | "fusion" | "union">(props.debut || "especes");
   const [occupe, setOccupe] = useState(false);
   const especes = Object.entries(cat.especes);
   const total = especes.length * 3;
@@ -391,32 +392,14 @@ export function Collection(props: P & { debut?: "fusion" }) {
     setOccupe(false);
   };
   const STADES = ["Bébé", "Jeune", "Adulte"];
-  const miennes = [...etat.creatures].sort((a, b) => b.s - a.s || b.n - a.n);
-  return (
-    <div className="mx-auto max-w-6xl">
-      <div className="mx-auto mb-4 grid max-w-md grid-cols-3 gap-1 rounded-full bg-white/5 p-1">
-        {([["especes", "Encyclopédie"], ["miennes", `Mes créatures (${etat.creatures.length})`], ["fusion", "Fusion"]] as const).map(([k, nom]) => (
-          <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}</button>
-        ))}
-      </div>
-
-      {onglet === "fusion" ? (
-        <Fusion {...props} />
-      ) : onglet === "especes" ? (
-        <>
-          <p className="mb-5 text-center text-sm text-ink-soft">
-            <strong className="text-ink">{vus}</strong> / {total} découvertes · {etat.stats.prises} prise{etat.stats.prises > 1 ? "s" : ""} · {etat.stats.fusions} fusion{etat.stats.fusions > 1 ? "s" : ""}
-            <span className="block text-xs text-ink-soft/70">Obtiens la forme adulte d&apos;une espèce pour compléter sa collection et gagner une récompense.</span>
-          </p>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
-            {especes.map(([k, sp]) => {
+  const carteEspece = ([k, sp]: [string, Catalogue["especes"][string]]) => {
               const complete = (etat.vus[k] || 0) >= 3;
               const recue = etat.collections?.includes(k);
               const r = etat.recompCollection?.[sp.rarete];
               return (
                 <div key={k} className={`flex flex-col rounded-3xl border bg-card/75 p-3 ${complete && !recue ? "border-[#ffe7a3]/60 shadow-[0_0_24px_rgba(255,211,107,.25)]" : "border-white/10"}`}>
                   <p className="mb-2 flex items-center justify-between px-1 text-xs">
-                    <span className="flex items-center gap-1.5"><span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>{(etat.vus[k] || 0) > 0 && <Element cle={sp.element} nom={cat.elements?.[sp.element || ""]} />}</span>
+                    <span className="flex items-center gap-1.5"><span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>{(etat.vus[k] || 0) > 0 && <Elements e={k} cat={cat} />}</span>
                     <span className="text-ink-soft/70">{etat.vus[k] || 0} / 3</span>
                   </p>
                   <div className="grid grid-cols-3 gap-2">
@@ -446,7 +429,32 @@ export function Collection(props: P & { debut?: "fusion" }) {
                   </div>
                 </div>
               );
-            })}
+  };
+  const miennes = [...etat.creatures].sort((a, b) => b.s - a.s || b.n - a.n);
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="mx-auto mb-4 grid max-w-xl grid-cols-4 gap-1 rounded-full bg-white/5 p-1">
+        {([["especes", "Encyclopédie"], ["miennes", "Mes créatures"], ["fusion", "Évolution"], ["union", "Union"]] as const).map(([k, nom]) => (
+          <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-full px-1.5 py-1.5 text-[11px] font-semibold leading-tight whitespace-nowrap sm:px-3 sm:text-sm ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}</button>
+        ))}
+      </div>
+
+      {onglet === "union" ? (
+        <Union {...props} />
+      ) : onglet === "fusion" ? (
+        <Fusion {...props} />
+      ) : onglet === "especes" ? (
+        <>
+          <p className="mb-5 text-center text-sm text-ink-soft">
+            <strong className="text-ink">{vus}</strong> / {total} découvertes · {etat.stats.prises} prise{etat.stats.prises > 1 ? "s" : ""} · {etat.stats.fusions} fusion{etat.stats.fusions > 1 ? "s" : ""}
+            <span className="block text-xs text-ink-soft/70">Obtiens la forme adulte d&apos;une espèce pour compléter sa collection et gagner une récompense.</span>
+          </p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+            {especes.filter(([, sp]) => !sp.hybride).map(carteEspece)}
+          </div>
+          <p className="mb-3 mt-6 text-center font-display text-lg font-bold text-ink">Hybrides <span className="block text-xs font-normal text-ink-soft/70">Nés d&apos;une union à l&apos;Autel (onglet Union)</span></p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+            {especes.filter(([, sp]) => sp.hybride).map(carteEspece)}
           </div>
         </>
       ) : miennes.length === 0 ? (
@@ -463,7 +471,7 @@ export function Collection(props: P & { debut?: "fusion" }) {
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /></p>
                 <p className="text-[11px] text-ink-soft/80">{c.espece || cat.especes[c.e]?.noms[c.s - 1]} · {STADES[c.s - 1]} · <span style={{ color: COULEUR_RARETE[c.rarete] }}>{NOMS_RARETE[c.rarete]}</span></p>
-                <Element cle={cat.especes[c.e]?.element} nom={cat.elements?.[cat.especes[c.e]?.element || ""]} className="mt-0.5" />
+                <span className="mt-0.5 flex flex-wrap gap-1"><Elements e={c.e} cat={cat} /></span>
                 <div className="mt-1 flex items-center gap-2 text-[11px]">
                   <span className="font-semibold text-[#ffe7a3]">Niv. {c.n}{c.n >= cat.niveauMax ? " (max)" : ""}</span>
                   <span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></span>
