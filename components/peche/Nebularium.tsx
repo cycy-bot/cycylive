@@ -53,6 +53,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   const [choisie, setChoisie] = useState<number | null>(null);
   const [decorer, setDecorer] = useState(false);
   const [themes, setThemes] = useState(false);
+  // le menu du jeu sait si l'atelier « Aménager » est ouvert (pour allumer son bouton)
+  useEffect(() => { signaler("amenager-etat", { ouvert: decorer || themes }); }, [decorer, themes]);
   const [decoChoisie, setDecoChoisie] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   // filtre des décorations en mode Décorer
@@ -175,6 +177,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       setChoisie(null);
       if (d.quoi === "decorer") { setThemes(false); setDecorer(true); signaler("decorer"); }
       if (d.quoi === "themes") { setDecorer(false); setThemes(true); }
+      if (d.quoi === "fin") { setDecorer(false); setThemes(false); setDecoChoisie(null); }
     };
     window.addEventListener("pe-evenement", f);
     return () => window.removeEventListener("pe-evenement", f);
@@ -200,7 +203,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       const t = performance.now() / 1000;
       const dt = Math.min(0.05, t - prec);
       prec = t;
-      const k = ajuster(cv.current!);
+      if (!cv.current) return; // scène démontée entre deux images
+      const k = ajuster(cv.current);
       c.setTransform(k, 0, 0, k, 0, 0);
       c.clearRect(0, 0, W, H);
       const v = vue.current;
@@ -509,8 +513,9 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     }
     dessinerVivante(c, i, {
       x: a.x, y, w: a.w, h: a.h, mode: modeDe(a.e, a.s), t: a.anim, ph: a.ph, face: a.face, force: a.force * (a.bonheur > t ? 1.2 : 1),
-      echelle: a.ech * (1 + Math.sin(t * 2 + a.ph) * 0.012) * (1 + saut * 0.05), echelleX: a.echX, etirement: 1 + a.sombre * 0.12 - saut * 0.03,
+      echelle: a.ech * (1 + Math.sin(t * 2 + a.ph) * 0.012) * (1 + saut * 0.05), echelleX: a.echX, etirement: 1 + a.sombre * 0.05 - saut * 0.03,
       incl: a.incl, brume: crabe ? 0 : (1 - a.z) * 0.26, sombre: a.sombre, k, alpha: attenue ? 0.45 : 1,
+      tour: a.tourneP >= 0 ? (0.5 - 0.5 * Math.cos(a.tourneP * Math.PI)) * Math.PI : 0, sens: a.faceCible,
     });
   }
 
@@ -750,11 +755,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
         <span className="pe-verre hidden rounded-full px-3 py-1 text-xs text-ink-soft sm:inline">{etat.creatures.length} / {etat.maxCreatures} créatures</span>
         <span className="flex-1 sm:hidden" />
-        <div className="pointer-events-auto absolute left-1/2 top-2 flex -translate-x-1/2 gap-1.5 sm:top-3 sm:gap-2">
-          {decorer || themes ? (
-            <button type="button" data-tuto="decorer" onClick={() => { if (decorer) signaler("decorer-fin"); setDecorer(false); setThemes(false); setDecoChoisie(null); }} className="pe-bouton pe-or rounded-full px-4 py-1.5 text-xs font-bold sm:text-sm">Terminer</button>
-          ) : null}
-        </div>
+
       </div>
       {etat.creatures.length === 0 && !decorer && (
         <div className="absolute inset-0 flex items-center justify-center p-4">
@@ -768,10 +769,29 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     </>
   );
 
+  const terminer = () => { if (decorer) signaler("decorer-fin"); setDecorer(false); setThemes(false); setDecoChoisie(null); };
+  const enteteAmenager = (
+    <div className="flex items-center gap-2 px-1 pb-2">
+      <div className="flex gap-1 rounded-full bg-white/5 p-0.5" role="tablist" aria-label="Aménager">
+        {([["decorer", "Décorer"], ["themes", "Thèmes"]] as const).map(([k, nom]) => {
+          const on = k === "decorer" ? decorer : themes;
+          return (
+            <button key={k} type="button" role="tab" aria-selected={on} onClick={() => { if (k === "decorer") { setThemes(false); setDecorer(true); } else { setDecorer(false); setDecoChoisie(null); setThemes(true); } }} className={`rounded-full px-3.5 py-1 text-xs font-bold sm:text-sm ${on ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:text-ink"}`}>{nom}</button>
+          );
+        })}
+      </div>
+      <span className="flex-1" />
+      <button type="button" data-tuto="decorer" onClick={terminer} className="pe-bouton pe-or flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-bold sm:text-sm">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        Terminer
+      </button>
+    </div>
+  );
   let console_: React.ReactNode = null;
   if (decorer) {
     console_ = (
       <div className="pe-verre w-full max-w-3xl rounded-[20px] p-2">
+        {enteteAmenager}
         {etat.decos.possedees.length === 0 ? (
           <p className="p-2 text-center text-sm text-ink-soft">
             Pas encore de décoration. <button type="button" onClick={() => aller("boutique")} className="font-semibold text-lilac underline">Va voir la boutique</button>
@@ -810,6 +830,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   } else if (themes) {
     console_ = (
       <div className="pe-verre w-full max-w-3xl rounded-[20px] p-2">
+        {enteteAmenager}
         <p className="px-1 pb-1.5 text-[11px] text-ink-soft/80">Choisis le ciel de ton Nébularium. D&apos;autres thèmes t&apos;attendent à la boutique.</p>
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {etat.themes.map((k) => (
@@ -1072,14 +1093,14 @@ function bouger(a: Agent, dt: number, t: number, frein = 1) {
     if (voulu !== a.face && a.tourneP < 0) { a.tourneP = 0; a.faceCible = voulu; }
   }
   if (a.tourneP >= 0) {
-    a.tourneP += dt / 1.2;
+    a.tourneP += dt / 1.5;
     if (a.tourneP >= 0.5 && a.face !== a.faceCible) a.face = a.faceCible;
     if (a.tourneP >= 1) a.tourneP = -1;
   }
   const p = a.tourneP >= 0 ? a.tourneP : 1;
   const ease = 0.5 - 0.5 * Math.cos(p * Math.PI); // 0 → 1 en douceur
   a.echX = a.tourneP >= 0 ? Math.max(0.07, Math.abs(Math.cos(ease * Math.PI))) : 1;
-  a.sombre = a.tourneP >= 0 ? Math.sin(ease * Math.PI) * 0.3 : 0;
+  a.sombre = a.tourneP >= 0 ? Math.sin(ease * Math.PI) * 0.22 : 0;
 
   // inclinaison dans le sens de la nage
   const s = Math.max(20, vit);
@@ -1090,7 +1111,7 @@ function bouger(a: Agent, dt: number, t: number, frein = 1) {
   a.incl += (incl - a.incl) * Math.min(1, dt * 1.2);
 
   // taille selon la profondeur (le crabe : selon sa place sur l'îlot)
-  a.ech = crabe ? 0.85 + (a.y / H - 0.72) * 1.1 : 0.78 + 0.36 * a.z;
+  a.ech = crabe ? 0.85 + (a.y / H - 0.72) * 1.1 : (0.78 + 0.36 * a.z) * (1 + (a.tourneP >= 0 ? Math.sin(ease * Math.PI) * 0.07 : 0));
 }
 
 const mmss = (n: number) => (n >= 3600 ? `${Math.floor(n / 3600)} h ${String(Math.floor((n % 3600) / 60)).padStart(2, "0")}` : `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`);

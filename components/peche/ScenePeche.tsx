@@ -178,7 +178,8 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
       const t = performance.now() / 1000;
       const dt = Math.min(0.05, t - prec);
       prec = t;
-      const k = ajuster(cv.current!);
+      if (!cv.current) return; // scène démontée entre deux images
+      const k = ajuster(cv.current);
       c.setTransform(k, 0, 0, k, 0, 0);
       c.clearRect(0, 0, W, H);
       if (pret(fond)) c.drawImage(fond, 0, 0, W, H);

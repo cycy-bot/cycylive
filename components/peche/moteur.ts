@@ -8,7 +8,7 @@
 // demi-tour. Les espèces qui ont une version « yeux fermés »
 // clignent des yeux et ferment les yeux de bonheur quand on les caresse.
 
-import { IMG_CREATURES, IMG_DECOS } from "@/lib/pecheImages";
+import { IMG_CREATURES, IMG_DECOS, REMPLI_CREATURES } from "@/lib/pecheImages";
 
 export const W = 1536;
 export const H = 1024;
@@ -49,21 +49,19 @@ export const MODES: Record<string, Mode> = {
 const MODES_STADE: Record<string, Mode> = { "bulloto-1": "bulle" };
 export const modeDe = (e: string, s: number): Mode => MODES_STADE[`${e}-${s}`] || MODES[e] || "flotte";
 
-const FACTEUR_RARETE: Record<string, number> = { commune: 0.92, rare: 1, epique: 1.08, legendaire: 1.2 };
-
-/** Taille d'une créature dans la scène (1536 × 1024) : bébés petits, adultes grands, légendaires majestueux. */
-// Chaque espèce a sa carrure : la baleine et la tortue sont grandes, le petit crabe et Scintil menus
-const TAILLE_ESPECE: Record<string, number> = {
-  celestiale: 1.3, orbitorte: 1.2, draconis: 1.12, aurorae: 1.1, pieuvrastre: 1.05, lanterne: 1,
-  bulloto: 0.95, hippocosme: 0.95, meduzaline: 0.92, comete: 0.88, meteocrabe: 0.82, scintil: 0.8,
-  // hybrides (planches plus larges : on les ramène à une carrure cohérente)
-  vapeurine: 0.8, nenulotl: 0.78, volcrabe: 0.82, jardinorte: 0.95, pixidrake: 0.95, nyctopus: 1.05,
-  givrou: 0.95,
+/** Taille d'une créature dans la scène (1536 × 1024).
+ * On vise une taille VISIBLE (sans les bords transparents des images) : bébé ≈ 80, jeune ≈ 115, adulte ≈ 160,
+ * multipliée par la carrure de l'espèce : la baleine domine, la tortue est massive, le crabe et Scintil restent menus. */
+const STADE_TAILLE = [80, 115, 160];
+const CARRURE: Record<string, number> = {
+  celestiale: 1.6, draconis: 1.38, givrou: 1.3, nyctopus: 1.3, orbitorte: 1.22, pieuvrastre: 1.15, pixidrake: 1.15,
+  aurorae: 1.1, jardinorte: 1.1, lanterne: 1.05, vapeurine: 0.98, bulloto: 0.95, nenulotl: 0.92, hippocosme: 0.88,
+  meduzaline: 0.85, volcrabe: 0.85, comete: 0.8, meteocrabe: 0.72, scintil: 0.66,
 };
-export function tailleCreature(e: string, s: number, rarete: string): [number, number] {
+export function tailleCreature(e: string, s: number, _rarete?: string): [number, number] {
   const d = IMG_CREATURES[`${e}-${s}`] || [300, 300, 300];
-  // un peu plus petites qu'avant : bébé ≈ 120, jeune ≈ 165, adulte ≈ 210 (les décors gardent une échelle crédible)
-  const L = (70 + 0.2 * d[2]) * (FACTEUR_RARETE[rarete] || 1) * (TAILLE_ESPECE[e] || 1);
+  const vis = STADE_TAILLE[Math.max(0, Math.min(2, s - 1))] * (CARRURE[e] || 1);
+  const L = vis / (REMPLI_CREATURES[`${e}-${s}`] || 0.75);
   const r = d[0] / d[1];
   return [L * Math.sqrt(r), L / Math.sqrt(r)];
 }
@@ -118,13 +116,16 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
     }
   };
   if (mode === "queue") {
-    // poisson de profil (tête à gauche) : seule la nageoire caudale ondule, doucement
-    bandesV((u) => Math.sin(t * 2.1 - u * 3.2 + ph) * h * 0.045 * Math.pow(Math.max(0, (u - 0.55) / 0.45), 1.8));
+    // poisson de profil (tête à gauche) : une vague souple parcourt tout le corps et s'amplifie vers la nageoire
+    bandesV((u) => {
+      const q = Math.max(0, (u - 0.35) / 0.65);
+      return (Math.sin(t * 2.1 - u * 3.4 + ph) * 0.075 * Math.pow(q, 1.6) + Math.sin(t * 1.05 - u * 2 + ph) * 0.008) * h * f;
+    });
   } else if (mode === "ailes") {
-    // raie : les nageoires des côtés ondulent lentement de haut en bas, la vague part du corps vers le bout des ailes
+    // raie : les grandes nageoires battent comme des ailes, la vague part du corps vers le bout
     bandesV((u) => {
       const d = Math.abs(u - 0.5) * 2;
-      return Math.sin(t * 1.05 - d * 2.2 + ph) * h * 0.05 * f * Math.pow(d, 1.7);
+      return (Math.sin(t * 1.1 - d * 2.4 + ph) * 0.085 * Math.pow(d, 1.5) + Math.sin(t * 2.2 - d * 3 + ph) * 0.01 * d) * h * f;
     });
   } else if (mode === "meduse") {
     // méduse : l'ombrelle se contracte vite puis se relâche lentement (petit rebond),
@@ -137,7 +138,7 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
     bandesH(
       (v) => {
         const q = lisse(0.42, 1, v);
-        return (Math.sin(t * 1.3 - v * 4.2 + ph) * 0.02 + Math.sin(t * 0.7 - v * 2.5 + ph * 1.7) * 0.012) * w * f * Math.pow(q, 1.3);
+        return (Math.sin(t * 1.3 - v * 4.2 + ph) * 0.034 + Math.sin(t * 0.7 - v * 2.5 + ph * 1.7) * 0.02) * w * f * Math.pow(q, 1.2);
       },
       (v) => {
         const cloche = 1 - lisse(0.35, 0.5, v); // 1 sur l'ombrelle, 0 sur les tentacules
@@ -151,7 +152,7 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
     const ouvre = Math.max(0, -Math.sin(t * 1.3 + ph));
     c.scale(1 - pouss * 0.02 + ouvre * 0.015, 1 + pouss * 0.025 - ouvre * 0.015);
     bandesH(
-      (v) => Math.sin(t * 0.7 + ph - v * 2.2) * w * 0.012 * f * Math.max(0, (v - 0.5) / 0.5),
+      (v) => (Math.sin(t * 0.9 + ph - v * 3.2) * 0.03 + Math.sin(t * 1.7 + ph * 1.3 - v * 4.5) * 0.012) * w * f * Math.pow(Math.max(0, (v - 0.45) / 0.55), 1.2),
       (v) => { const q = Math.pow(Math.max(0, (v - 0.48) / 0.52), 1.2); return 1 - pouss * 0.08 * q + ouvre * 0.05 * q; },
     );
   } else if (mode === "serpent") {
@@ -160,10 +161,11 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
   } else if (mode === "vertical") {
     // hippocampe : le corps se balance, la queue enroulée suit à peine
     c.rotate(Math.sin(t * 0.7 + ph) * 0.04);
-    bandesH((v) => Math.sin(t * 0.9 - v * 2.4 + ph) * w * 0.03 * Math.pow(v, 1.8));
+    bandesH((v) => (Math.sin(t * 0.9 - v * 2.4 + ph) * 0.045 * Math.pow(v, 1.6) + Math.sin(t * 2.4 + ph) * 0.006 * (1 - v)) * w * f);
   } else if (mode === "axolotl") {
     // axolotl : branchies et queue ondulent doucement
-    bandesH((v) => Math.sin(t * 1.2 - v * 3 + ph) * w * 0.025 * Math.pow(Math.max(0, (v - 0.4) / 0.6), 1.4));
+    // axolotl : la queue ondule, les branchies frémissent en haut
+    bandesV((u) => (Math.sin(t * 1.5 - u * 3.6 + ph) * 0.06 * Math.pow(Math.max(0, (u - 0.4) / 0.6), 1.4) + Math.sin(t * 3.1 + ph) * 0.006 * Math.max(0, 1 - u * 3)) * h * f);
   } else if (mode === "bulle") {
     // dans sa bulle : la bulle se déforme à peine, comme une bulle de savon, et tourne un tout petit peu
     const a = Math.sin(t * 1.3 + ph), b = Math.sin(t * 0.85 + ph * 1.7);
@@ -172,26 +174,33 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
     c.scale(1 + a * 0.022, 1 - a * 0.02);
     c.drawImage(im, -w / 2, -h / 2, w, h);
   } else if (mode === "souple") {
-    // comète (queue repliée) : tout le corps se plie en douceur depuis la tête, sans frétiller
-    const pivot = -w * 0.28;
-    c.translate(pivot, 0);
-    c.transform(1, Math.sin(t * 1.25 + ph) * 0.07, 0, 1, 0, 0);
+    // comète, phoque de glace… : le corps se plie en vague depuis la tête, la queue fouette doucement
     c.rotate(Math.sin(t * 0.6 + ph) * 0.03);
-    c.translate(-pivot, 0);
-    c.drawImage(im, -w / 2, -h / 2, w, h);
+    bandesV((u) => {
+      const q = Math.max(0, (u - 0.25) / 0.75);
+      return (Math.sin(t * 1.6 - u * 3 + ph) * 0.07 * Math.pow(q, 1.5) - Math.sin(t * 0.8 + ph) * 0.01 * (1 - u)) * h * f;
+    });
   } else if (mode === "etoile") {
     // scintil : flotte et pivote lentement, en respirant
     const p = Math.sin(t * 1.1 + ph);
     c.rotate(Math.sin(t * 0.5 + ph) * 0.08);
     c.scale(1 + p * 0.03, 1 + p * 0.03);
     c.drawImage(im, -w / 2, -h / 2, w, h);
-  } else {
-    // flotte (tortue) et crabe
-    const a = mode === "crabe" ? Math.sin(t * 4.5 + ph) * 0.015 : Math.sin(t * 0.7 + ph) * 0.035;
-    const sq = mode === "crabe" ? 1 + Math.abs(Math.sin(t * 4.5 + ph)) * 0.015 : 1 + Math.sin(t * 1.1 + ph) * 0.012;
-    c.rotate(a);
+  } else if (mode === "crabe") {
+    // crabe : petit trottinement, les pattes (bas de l'image) s'agitent, la carapace tangue à peine
+    const sq = 1 + Math.abs(Math.sin(t * 4.5 + ph)) * 0.018;
+    c.rotate(Math.sin(t * 4.5 + ph) * 0.018);
     c.scale(1 / Math.sqrt(sq), sq);
-    c.drawImage(im, -w / 2, -h / 2, w, h);
+    bandesH((v) => Math.sin(t * 9 + ph + v * 2) * w * 0.014 * f * Math.pow(Math.max(0, (v - 0.55) / 0.45), 1.3));
+  } else {
+    // flotte (tortue, créatures ailées) : elle rame en douceur ; les bords battent lentement, le corps respire
+    const sq = 1 + Math.sin(t * 1.1 + ph) * 0.014;
+    c.rotate(Math.sin(t * 0.7 + ph) * 0.04);
+    c.scale(1 / Math.sqrt(sq), sq);
+    bandesV((u) => {
+      const d = Math.abs(u - 0.5) * 2;
+      return (Math.sin(t * 1.4 - d * 1.8 + ph) * 0.045 * Math.pow(d, 2) + Math.sin(t * 0.9 - u * 2 + ph) * 0.008) * h * f;
+    });
   }
   c.restore();
 }
@@ -332,7 +341,10 @@ let tampon: HTMLCanvasElement | null = null;
 export type Vivante = {
   x: number; y: number; w: number; h: number; mode: Mode; t: number; ph: number; face: number; force: number;
   echelle: number; echelleX: number; etirement: number; incl: number; brume: number; sombre: number; k: number; alpha?: number;
+  /** angle du demi-tour (0 → π) ; sens = côté vers lequel elle se tourne (1 droite, -1 gauche) */
+  tour?: number; sens?: number;
 };
+let tamponSombre: HTMLCanvasElement | null = null;
 export function dessinerVivante(c: CanvasRenderingContext2D, im: HTMLImageElement, o: Vivante) {
   const pad = 1.34;
   // résolution du tampon arrondie par paliers : sinon elle suit la respiration de la créature,
@@ -362,8 +374,52 @@ export function dessinerVivante(c: CanvasRenderingContext2D, im: HTMLImageElemen
   if (o.alpha != null) c.globalAlpha = o.alpha;
   c.translate(o.x, o.y);
   c.rotate(o.incl);
-  c.scale(o.echelle * o.echelleX, o.echelle * o.etirement);
-  c.drawImage(tampon, 0, 0, bw, bh, (-o.w * pad) / 2, (-o.h * pad) / 2, o.w * pad, o.h * pad);
+  const th = o.tour || 0;
+  if (th > 0.03 && th < Math.PI - 0.03) {
+    // ── vrai demi-tour en relief ──
+    // la créature pivote autour d'un axe vertical : le côté de la tête vient vers nous (plus grand, en perspective),
+    // la queue s'éloigne ; elle ne devient jamais une feuille plate : au milieu du virage elle garde du volume
+    // et l'ancienne et la nouvelle silhouette se fondent l'une dans l'autre
+    const W = o.w * pad, Hh = o.h * pad;
+    const ct = Math.abs(Math.cos(th)), st = Math.sin(th);
+    const largeur = 0.3 + 0.7 * ct; // jamais à plat
+    const fondu = Math.min(1, Math.max(0, (th / Math.PI - 0.4) / 0.2)); // 0 → 1 autour du milieu
+    const fondu2 = fondu * fondu * (3 - 2 * fondu);
+    const D = 0.38 * st;
+    c.scale(o.echelle, o.echelle * o.etirement);
+    const poser = (src: HTMLCanvasElement, tete: number, alpha: number) => {
+      if (alpha <= 0.01) return;
+      const a0 = c.globalAlpha;
+      c.globalAlpha = a0 * alpha;
+      const persp = (u: number) => 1 / (1 - u * tete * D);
+      const xE = (u: number) => u * W * largeur * persp(u);
+      const N = 22;
+      for (let j = 0; j < N; j++) {
+        const u0 = j / N - 0.5, u1 = (j + 1) / N - 0.5;
+        const x0 = xE(u0), x1 = xE(u1), k = persp((u0 + u1) / 2);
+        c.drawImage(src, (j / N) * bw, 0, bw / N + 0.6, bh, Math.min(x0, x1), (-Hh / 2) * k, Math.abs(x1 - x0) + 0.7, Hh * k);
+      }
+      c.globalAlpha = a0;
+    };
+    // la silhouette de l'autre côté, dans un second tampon
+    if (!tamponSombre) tamponSombre = document.createElement("canvas");
+    if (tamponSombre.width < bw || tamponSombre.height < bh) { tamponSombre.width = Math.max(tamponSombre.width, bw); tamponSombre.height = Math.max(tamponSombre.height, bh); }
+    const d2 = tamponSombre.getContext("2d")!;
+    d2.setTransform(1, 0, 0, 1, 0, 0);
+    d2.clearRect(0, 0, bw + 2, bh + 2);
+    d2.setTransform(-1, 0, 0, 1, bw, 0); // l'autre côté = le même tampon vu en miroir
+    d2.drawImage(tampon, 0, 0, bw, bh, 0, 0, bw, bh);
+    d2.setTransform(1, 0, 0, 1, 0, 0);
+    const avant = th < Math.PI / 2; // avant le milieu, le tampon montre encore l'ancien côté
+    const teteT = o.face < 0 ? -1 : 1;
+    // tampon = côté courant (o.face) ; miroir = l'autre côté
+    // le côté dominant reste opaque, l'autre apparaît (ou s'efface) par-dessus : pas d'effet « fantôme » transparent
+    poser(tampon, teteT, 1);
+    poser(tamponSombre, -teteT, avant ? fondu2 : 1 - fondu2);
+  } else {
+    c.scale(o.echelle * o.echelleX, o.echelle * o.etirement);
+    c.drawImage(tampon, 0, 0, bw, bh, (-o.w * pad) / 2, (-o.h * pad) / 2, o.w * pad, o.h * pad);
+  }
   c.restore();
 }
 

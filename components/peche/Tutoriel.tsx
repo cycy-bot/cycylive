@@ -11,7 +11,7 @@
 // page est voilé et ne réagit pas, pour ne pas se perdre.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appel, type Etat } from "./api";
+import { appel, signaler, type Etat } from "./api";
 import { BoutonSon, CielEtoile, Doigt } from "./Ornements";
 import { musique } from "./musique";
 
@@ -46,9 +46,9 @@ const ETAPES: Etape[] = [
   { id: "fusion-aller", cible: ["aller-autel"], pres: true, quand: (c) => c.vue === "fusion", texte: "Ton **Autel** est posé dans ton Nébularium : plus tard, il suffira de **le toucher** pour faire évoluer tes créatures ou en unir deux. Pour l'instant, touche **Faire évoluer**." },
   { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], bulle: "bas", evenement: "fusion", texte: "Tes **3 Cométins** sont prêts : touche **Fusionner**." },
   { id: "fusion-fin", onglet: "fusion", cible: ["fusion-voir", "fusion-continuer"], bulle: "haut", evenement: "fusion-fin", texte: "Bravo, une **Comète** ! Retournons au **Nébularium**." },
-  { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["outils-decorer", "outils", "dock-nebularium"], pres: true, evenement: "decorer", texte: "Cadeau : des **Cristaux** ! Touche le bouton **Aménager**, puis **Décorer**." },
+  { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["outils", "dock-nebularium"], pres: true, evenement: "decorer", texte: "Cadeau : des **Cristaux** ! Touche le bouton **Aménager** pour décorer ton Nébularium." },
   { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], bulle: "haut", evenement: "deco", texte: "Touche les **Cristaux** pour les poser sur l'îlot." },
-  { id: "deco-placer", onglet: "nebularium", cible: ["zone-neb"], bulle: "haut", main: ["decorer"], evenement: "decorer-fin", texte: "Fais **glisser les Cristaux** où tu veux sur le sol, puis touche **Terminer**." },
+  { id: "deco-placer", onglet: "nebularium", cible: ["zone-neb"], bulle: "haut", main: ["decorer"], evenement: "decorer-fin", texte: "Fais **glisser les Cristaux** où tu veux sur le sol, puis touche **Terminer**, en bas à droite." },
   { id: "collection", cible: ["dock-collection"], pres: true, quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
   { id: "gestion", onglet: "nebularium", cible: ["barre-gestion"], bulle: "haut", suivant: "Compris !", texte: "En bas, **Mon Nébularium** : ton niveau, ce que rapportent le **Cœur** et tes **créatures**, et tout ce que tu peux **améliorer**." },
   { id: "missions", cible: ["hud-missions"], pres: true, quand: (c) => c.vue === "missions", texte: "Tes **Missions** : l'**Histoire** te guide pas à pas, et les **Missions du jour** offrent un **cadeau sur Discord**." },
@@ -69,8 +69,20 @@ function reprise(id: string, etat: Etat): string {
   return ETAPES.some((e) => e.id === id) ? id : "peche-lancer";
 }
 
-export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: Etat; majEtat: (e: Etat) => void; vue: string; aller: (o: string) => void; onFin: () => void }) {
-  const [id, setId] = useState(() => reprise(etat.tuto.etape, etat));
+// Pour « revoir le tutoriel » : les mêmes étapes, sans cadeaux ni actions à faire
+function texteRevoir(e: Etape, c: Ctx): string {
+  const t = typeof e.texte === "function" ? e.texte(c) : e.texte;
+  if (e.id === "fin") return "Et voilà, tu sais tout ! Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche !";
+  if (e.id === "cadeau-cometes") return "Avec **3 créatures identiques**, tu peux les **fusionner** pour qu'elles évoluent.";
+  return t.replace(/^Cadeau : [^!]*! /, "").replace(/^Ton premier \*\*Cométin\*\* ! /, "").replace(/Tes \*\*3 Cométins\*\*/g, "Tes **3 créatures identiques**").replace(/ton \*\*Cométin\*\*/gi, "ta **créature**").replace(/il monte de niveau/, "elle monte de niveau");
+}
+
+/**
+ * revoir = la visite guidée à revoir depuis les réglages : la cinématique, puis chaque étape expliquée,
+ * avec un bouton « Suivant ». Rien n'est enregistré ni donné, et la partie n'est pas touchée.
+ */
+export default function Tutoriel({ etat, majEtat, vue, aller, onFin, revoir = false }: { etat: Etat; majEtat: (e: Etat) => void; vue: string; aller: (o: string) => void; onFin: () => void; revoir?: boolean }) {
+  const [id, setId] = useState(() => (revoir ? "intro" : reprise(etat.tuto.etape, etat)));
   const [cinema, setCinema] = useState(id === "intro");
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [place, setPlace] = useState<{ v: "haut" | "bas"; h: "centre" | "gauche" | "droite" } | React.CSSProperties>({ v: "haut", h: "centre" });
@@ -86,17 +98,18 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   const etape = i >= 0 ? ETAPES[i] : null;
 
   const enregistrer = useCallback(async (e: Etape) => {
+    if (revoir) return;
     try { majEtat(await appel("tuto", { etape: e.id, ...(e.don ? { don: e.don } : {}) })); } catch { /* on continue quand même */ }
   }, [majEtat]);
 
   const aller_a = useCallback((nid: string) => {
     let k = ETAPES.findIndex((e) => e.id === nid);
-    while (k >= 0 && k < ETAPES.length - 1 && ETAPES[k].sauter?.(ctx.current)) k++;
+    while (!revoir && k >= 0 && k < ETAPES.length - 1 && ETAPES[k].sauter?.(ctx.current)) k++;
     const e = ETAPES[k];
     if (!e) return;
     setId(e.id);
     enregistrer(e);
-  }, [enregistrer]);
+  }, [enregistrer, revoir]);
 
   const avancer = useCallback(() => {
     const k = ETAPES.findIndex((e) => e.id === id);
@@ -108,18 +121,19 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
   // Au démarrage (ou à la reprise) : le bon onglet, et l'étape enregistrée
   useEffect(() => {
     if (etape?.onglet && etape.onglet !== vue) aller(etape.onglet);
-    if (etape && etat.tuto.etape !== etape.id) enregistrer(etape);
+    if (etape && etat.tuto.etape !== etape.id && !revoir) enregistrer(etape);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Conditions remplies (prise faite, onglet ouvert, autel acheté…)
   useEffect(() => {
-    if (cinema || !etape?.quand) return;
+    if (revoir || cinema || !etape?.quand) return;
     if (etape.quand({ etat, vue })) avancer();
   }, [etat, vue, etape, cinema, avancer]);
 
   // Raté pendant le tutoriel : on revient à « lancer la ligne »
   useEffect(() => {
+    if (revoir) return;
     const ecoute = (ev: Event) => {
       const d = (ev as CustomEvent).detail as { type: string; phase?: string; action?: string };
       const e = ETAPES.find((x) => x.id === id);
@@ -150,7 +164,18 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
     };
     window.addEventListener("pe-evenement", ecoute);
     return () => window.removeEventListener("pe-evenement", ecoute);
-  }, [id, avancer]);
+  }, [id, avancer, revoir]);
+
+  // Visite guidée : on montre chaque endroit (le bon onglet, la fiche d'une créature, l'atelier Aménager…)
+  useEffect(() => {
+    if (!revoir || cinema || !etape) return;
+    if (etape.onglet && etape.onglet !== ctx.current.vue) aller(etape.onglet);
+    const premiere = ctx.current.etat.creatures[0];
+    if ((etape.id === "neb-nourrir" || etape.id === "neb-ameliorer") && premiere) setTimeout(() => signaler("voir-creature", { id: premiere.id }), 80);
+    if (etape.id === "deco-poser") setTimeout(() => signaler("amenager", { quoi: "decorer" }), 80);
+    if (etape.id === "collection" || etape.id === "cadeau-cometes" || etape.id === "neb-coeur") setTimeout(() => signaler("amenager", { quoi: "fin" }), 10);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, cinema]);
 
   // Pendant le tutoriel, la page ne bouge plus (sur tablette, le moindre glissé la faisait défiler)
   useEffect(() => {
@@ -178,7 +203,7 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
       const b = el?.getBoundingClientRect() || null;
       setRect((r) => (!b ? null : r && Math.abs(r.x - b.x) < 1 && Math.abs(r.y - b.y) < 1 && Math.abs(r.width - b.width) < 1 && Math.abs(r.height - b.height) < 1 ? r : b));
       // la main tapote l'endroit à toucher
-      const cibles = etape.suivant ? [] : typeof etape.main === "function" ? etape.main(ctx.current) : etape.main || etape.cible || [];
+      const cibles = etape.suivant || revoir ? [] : typeof etape.main === "function" ? etape.main(ctx.current) : etape.main || etape.cible || [];
       const m = cibles.length ? trouver(cibles) : null;
       const mb = m?.getBoundingClientRect();
       if (main.current) {
@@ -217,22 +242,23 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
     };
     raf = requestAnimationFrame(suivre);
     return () => cancelAnimationFrame(raf);
-  }, [etape, cinema]);
+  }, [etape, cinema, revoir]);
 
   const passer = async () => {
     setId("termine");
+    if (revoir) return;
     try { majEtat(await appel("tuto", { passer: true })); } catch { /* rien */ }
   };
 
-  useEffect(() => { if (id === "termine") onFin(); }, [id, onFin]);
+  useEffect(() => { if (id === "termine") { if (revoir) { signaler("amenager", { quoi: "fin" }); aller("nebularium"); } onFin(); } }, [id, onFin, revoir, aller]);
 
   if (cinema) return <Cinematique fin={() => { setCinema(false); aller("peche"); aller_a("peche-lancer"); }} />;
-  if (!etape || etat.tuto.fini && id !== "fin") return null;
+  if (!etape || (etat.tuto.fini && id !== "fin" && !revoir)) return null;
 
-  let texte = typeof etape.texte === "function" ? etape.texte({ etat, vue }) : etape.texte;
-  if (etape.id === "neb-calins" && nbCalins > 0) texte += ` (${Math.min(5, nbCalins)}/5)`;
-  if (etape.id === "neb-coeur") texte += ` (${Math.min(8, nbCoeurs)}/8)`;
-  const explication = !!etape.suivant;
+  let texte = revoir ? texteRevoir(etape, { etat, vue }) : typeof etape.texte === "function" ? etape.texte({ etat, vue }) : etape.texte;
+  if (!revoir && etape.id === "neb-calins" && nbCalins > 0) texte += ` (${Math.min(5, nbCalins)}/5)`;
+  if (!revoir && etape.id === "neb-coeur") texte += ` (${Math.min(8, nbCoeurs)}/8)`;
+  const explication = revoir || !!etape.suivant;
   const m = 8;
   const trou = rect ? { x: rect.x - m, y: rect.y - m, w: rect.width + m * 2, h: rect.height + m * 2 } : null;
   const cadre = typeof document !== "undefined" ? document.querySelector(".pe-cadre")?.getBoundingClientRect() : null;
@@ -276,8 +302,13 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin }: { etat: E
           </div>
           <p className="mt-1 text-[13px] leading-snug text-ink/90 sm:text-sm">{riche(texte)}</p>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <button type="button" onClick={passer} className="text-[11px] text-ink-soft/55 underline hover:text-ink-soft">Passer le tutoriel</button>
-            {etape.suivant ? (
+            <button type="button" onClick={passer} className="text-[11px] text-ink-soft/55 underline hover:text-ink-soft">{revoir ? "Quitter" : "Passer le tutoriel"}</button>
+            {revoir ? (
+              <span className="flex items-center gap-1.5">
+                {i > 0 && <button type="button" onClick={() => setId(ETAPES[i - 1].id)} className="rounded-full bg-white/10 px-3 py-1.5 text-sm text-ink hover:bg-white/20">Précédent</button>}
+                <button type="button" onClick={() => { if (i >= ETAPES.length - 1) setId("termine"); else setId(ETAPES[i + 1].id); }} className="pe-bouton pe-or rounded-full px-4 py-1.5 text-sm font-bold">{i >= ETAPES.length - 1 ? "Terminer" : "Suivant"}</button>
+              </span>
+            ) : etape.suivant ? (
               <button type="button" onClick={() => { if (etape.id === "fin") setId("termine"); else avancer(); }} className="pe-bouton pe-or rounded-full px-4 py-1.5 text-sm font-bold">
                 {etape.suivant}
               </button>
