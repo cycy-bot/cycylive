@@ -88,11 +88,13 @@ export const hautIlot = (x: number) => 0.675 + 0.16 * Math.pow((x - 0.5) / 0.5, 
 export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageElement, x: number, y: number, w: number, h: number, mode: Mode, t: number, ph: number, dir = -1, force = 1) {
   // Tout est lent et souple : de petites amplitudes, des rythmes de respiration plutôt que des frétillements.
   const iw = im.naturalWidth, ih = im.naturalHeight;
-  const f = Math.min(1.6, Math.max(0.6, force));
+  // la « force » (créature heureuse, qui nage vite) n'agit que sur l'amplitude, jamais sur la vitesse du rythme :
+  // multiplier le temps par un facteur variable ferait sauter la phase, d'où des frétillements brusques
+  const f = 0.85 + 0.15 * Math.min(1.6, Math.max(0.6, force));
   c.save();
   c.translate(x, y);
   if (dir > 0) c.scale(-1, 1);
-  const N = 20;
+  const N = mode === "meduse" || mode === "ailes" ? 32 : 22;
   const bandesV = (decal: (u: number) => number) => {
     for (let i = 0; i < N; i++) {
       const u = i / N, u2 = (i + 1) / N;
@@ -108,37 +110,50 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
   };
   if (mode === "queue") {
     // poisson de profil (tête à gauche) : seule la nageoire caudale ondule, doucement
-    bandesV((u) => Math.sin(t * 2.1 * f - u * 3.2 + ph) * h * 0.045 * Math.pow(Math.max(0, (u - 0.55) / 0.45), 1.8));
+    bandesV((u) => Math.sin(t * 2.1 - u * 3.2 + ph) * h * 0.045 * Math.pow(Math.max(0, (u - 0.55) / 0.45), 1.8));
   } else if (mode === "ailes") {
-    // raie : les ailes se soulèvent et retombent lentement, comme un vol sous l'eau
-    const bat = Math.sin(t * 1.15 * f + ph);
-    bandesV((u) => -bat * h * 0.075 * Math.pow(Math.abs(u - 0.5) * 2, 1.7));
+    // raie : les nageoires des côtés ondulent lentement de haut en bas, la vague part du corps vers le bout des ailes
+    bandesV((u) => {
+      const d = Math.abs(u - 0.5) * 2;
+      return Math.sin(t * 1.05 - d * 2.2 + ph) * h * 0.05 * f * Math.pow(d, 1.7);
+    });
   } else if (mode === "meduse") {
-    // méduse : l'ombrelle se contracte puis se relâche ; les tentacules suivent avec un temps de retard
-    const p = Math.sin(t * 0.95 * f + ph);
-    c.scale(1 - p * 0.03, 1 + p * 0.035);
+    // méduse : l'ombrelle se contracte vite puis se relâche lentement (petit rebond),
+    // le corps remonte un peu à chaque poussée, les tentacules ondulent derrière en douceur
+    const x = ((t * 0.55 + ph * 0.3) % 1 + 1) % 1;
+    const k = x < 0.28 ? Math.sin((x / 0.28) * Math.PI / 2) : Math.cos(((x - 0.28) / 0.72) * Math.PI / 2) ** 2; // 0 → 1 (contracté) → 0
+    const lisse = (a: number, b: number, v: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
+    c.translate(0, -k * h * 0.025 * f);
+    c.scale(1, 1 - k * 0.025);
     bandesH(
-      (v) => Math.sin(t * 0.95 * f + ph - v * 2.6) * w * 0.03 * Math.pow(Math.max(0, (v - 0.45) / 0.55), 1.4),
-      (v) => 1 - Math.sin(t * 0.95 * f + ph - 1.2) * 0.05 * Math.max(0, (v - 0.45) / 0.55),
+      (v) => {
+        const q = lisse(0.42, 1, v);
+        return (Math.sin(t * 1.3 - v * 4.2 + ph) * 0.02 + Math.sin(t * 0.7 - v * 2.5 + ph * 1.7) * 0.012) * w * f * Math.pow(q, 1.3);
+      },
+      (v) => {
+        const cloche = 1 - lisse(0.35, 0.5, v); // 1 sur l'ombrelle, 0 sur les tentacules
+        const q = lisse(0.45, 1, v);
+        return 1 + cloche * k * 0.04 - (1 - cloche) * k * 0.05 * q;
+      },
     );
   } else if (mode === "pieuvre") {
     // pieuvre : la tête respire, les bras s'ouvrent et se referment ensemble, avec un léger balancement
-    const p = Math.sin(t * 0.8 * f + ph);
+    const p = Math.sin(t * 0.8 + ph);
     c.scale(1 + p * 0.015, 1 - p * 0.02);
     bandesH(
       (v) => Math.sin(t * 0.6 + ph - v * 2) * w * 0.012 * Math.max(0, (v - 0.5) / 0.5),
-      (v) => 1 + Math.sin(t * 0.8 * f + ph - v * 1.6) * 0.06 * Math.pow(Math.max(0, (v - 0.48) / 0.52), 1.2),
+      (v) => 1 + Math.sin(t * 0.8 + ph - v * 1.6) * 0.06 * Math.pow(Math.max(0, (v - 0.48) / 0.52), 1.2),
     );
   } else if (mode === "serpent") {
     // dragon : une longue ondulation lente qui parcourt le corps
-    bandesH((v) => Math.sin(t * 1.05 * f - v * 4.2 + ph) * w * 0.045 * (0.2 + 0.8 * v));
+    bandesH((v) => Math.sin(t * 1.05 - v * 4.2 + ph) * w * 0.045 * (0.2 + 0.8 * v));
   } else if (mode === "vertical") {
     // hippocampe : le corps se balance, la queue enroulée suit à peine
     c.rotate(Math.sin(t * 0.7 + ph) * 0.04);
-    bandesH((v) => Math.sin(t * 0.9 * f - v * 2.4 + ph) * w * 0.03 * Math.pow(v, 1.8));
+    bandesH((v) => Math.sin(t * 0.9 - v * 2.4 + ph) * w * 0.03 * Math.pow(v, 1.8));
   } else if (mode === "axolotl") {
     // axolotl : branchies et queue ondulent doucement
-    bandesH((v) => Math.sin(t * 1.2 * f - v * 3 + ph) * w * 0.025 * Math.pow(Math.max(0, (v - 0.4) / 0.6), 1.4));
+    bandesH((v) => Math.sin(t * 1.2 - v * 3 + ph) * w * 0.025 * Math.pow(Math.max(0, (v - 0.4) / 0.6), 1.4));
   } else if (mode === "bulle") {
     // dans sa bulle : la bulle se déforme à peine, comme une bulle de savon, et tourne un tout petit peu
     const a = Math.sin(t * 1.3 + ph), b = Math.sin(t * 0.85 + ph * 1.7);
@@ -150,7 +165,7 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
     // comète (queue repliée) : tout le corps se plie en douceur depuis la tête, sans frétiller
     const pivot = -w * 0.28;
     c.translate(pivot, 0);
-    c.transform(1, Math.sin(t * 1.25 * f + ph) * 0.07, 0, 1, 0, 0);
+    c.transform(1, Math.sin(t * 1.25 + ph) * 0.07, 0, 1, 0, 0);
     c.rotate(Math.sin(t * 0.6 + ph) * 0.03);
     c.translate(-pivot, 0);
     c.drawImage(im, -w / 2, -h / 2, w, h);

@@ -613,24 +613,28 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       <div ref={guide} data-tuto="creature-guide" className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2" aria-hidden />
       <div ref={outilsDeco} className="absolute z-[5] -translate-x-1/2 gap-1.5" style={{ display: "none" }}>
         {decoChoisie && cat.decosAir?.includes(decoChoisie) && (
-          <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) { const r = (p.r || 0) + 15; placerDeco(decoChoisie, { r: r > 45 ? -45 : r }); } }} className="pe-verre flex h-9 w-9 items-center justify-center rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15" aria-label="Pivoter" title="Pivoter (jusqu'à 45° de chaque côté)">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4v5h-5" /></svg>
+          <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) { const r = (p.r || 0) + 15; placerDeco(decoChoisie, { r: r > 45 ? -45 : r }); } }} className="pe-verre flex h-10 w-10 items-center justify-center rounded-full shadow-lg hover:bg-white/15" aria-label="Pivoter" title="Pivoter (jusqu'à 45° de chaque côté)">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/peche/icones/pivoter.webp" alt="" className="h-6 w-6 object-contain" />
           </button>
         )}
         {decoChoisie && (
-          <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) placerDeco(decoChoisie, { f: p.f ? 0 : 1 }); }} className="pe-verre flex h-9 w-9 items-center justify-center rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15" aria-label="Retourner" title="Retourner">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h14l-3.5-3.5" /><path d="M20 16H6l3.5 3.5" /></svg>
+          <button type="button" onClick={() => { const p = places.current.find((q) => q.cle === decoChoisie); if (p) placerDeco(decoChoisie, { f: p.f ? 0 : 1 }); }} className="pe-verre flex h-10 w-10 items-center justify-center rounded-full shadow-lg hover:bg-white/15" aria-label="Retourner" title="Retourner">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/peche/icones/retourner.webp" alt="" className="h-6 w-6 object-contain" />
           </button>
         )}
         {decoChoisie && decoChoisie !== "autel-fusion" && (
-          <button type="button" onClick={() => rangerDeco(decoChoisie)} className="pe-verre flex h-9 w-9 items-center justify-center rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15" aria-label="Ranger" title="Ranger dans ta collection (tu pourras la reposer)">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3.5 8.5h17v3h-17z" /><path d="M5 11.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5" /><path d="M10 15h4" /><path d="M8 8.5 9.5 5h5L16 8.5" /></svg>
+          <button type="button" onClick={() => rangerDeco(decoChoisie)} className="pe-verre flex h-10 w-10 items-center justify-center rounded-full shadow-lg hover:bg-white/15" aria-label="Ranger" title="Ranger dans ta collection (tu pourras la reposer)">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/peche/icones/ranger.webp" alt="" className="h-6 w-6 object-contain" />
           </button>
         )}
         {decoChoisie && decoChoisie !== "autel-fusion" && etat.prix.decos[decoChoisie] && (
-          <button type="button" onClick={() => vendreDeco(decoChoisie)} className={`pe-verre flex h-9 items-center justify-center gap-1 rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15 ${aVendre === decoChoisie ? "px-3 !bg-[#ffe7a3]/20 ring-1 ring-[#ffe7a3]" : "w-9"}`} aria-label="Vendre" title={`Vendre pour ${nombre(Math.round(etat.prix.decos[decoChoisie].prix / 2))} Poussière d'étoile`}>
+          <button type="button" onClick={() => vendreDeco(decoChoisie)} className={`pe-verre flex h-10 items-center justify-center gap-1 rounded-full text-[#ffe7a3] shadow-lg hover:bg-white/15 ${aVendre === decoChoisie ? "px-3 !bg-[#ffe7a3]/20 ring-1 ring-[#ffe7a3]" : "w-10"}`} aria-label="Vendre" title={`Vendre pour ${nombre(Math.round(etat.prix.decos[decoChoisie].prix / 2))} Poussière d'étoile`}>
             {aVendre === decoChoisie ? <span className="whitespace-nowrap text-xs font-bold">Vendre +{nombre(Math.round(etat.prix.decos[decoChoisie].prix / 2))} ?</span> : (
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M12 7.2l1.3 3.3 3.3 1.5-3.3 1.5L12 16.8l-1.3-3.3L7.4 12l3.3-1.5z" /></svg>
+              <>{/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/peche/icones/vendre.webp" alt="" className="h-6 w-6 object-contain" /></>
             )}
           </button>
         )}

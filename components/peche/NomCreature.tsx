@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { appel, type Etat } from "./api";
 
-export function NomCreature({ id, nom, majEtat, toast, className = "", taille = "h-3.5 w-3.5" }: { id: number; nom: string; majEtat: (e: Etat) => void; toast: (t: string, type?: "ok" | "erreur") => void; className?: string; taille?: string }) {
+export function NomCreature({ id, nom, majEtat, toast, className = "", taille = "h-4 w-4" }: { id: number; nom: string; majEtat: (e: Etat) => void; toast: (t: string, type?: "ok" | "erreur") => void; className?: string; taille?: string }) {
   const [edition, setEdition] = useState(false);
   const [val, setVal] = useState(nom);
   const champ = useRef<HTMLInputElement>(null);
@@ -36,7 +36,8 @@ export function NomCreature({ id, nom, majEtat, toast, className = "", taille = 
     <span className={`inline-flex min-w-0 items-center gap-1 ${className}`}>
       <span className="truncate">{nom}</span>
       <button type="button" onClick={(e) => { e.stopPropagation(); setEdition(true); }} className="shrink-0 rounded p-0.5 text-ink-soft/70 hover:bg-white/10 hover:text-[#ffe7a3]" aria-label="Renommer" title="Lui donner un nom">
-        <svg viewBox="0 0 24 24" className={taille} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/peche/icones/crayon2.webp" alt="" className={`${taille} object-contain`} />
       </button>
     </span>
   );

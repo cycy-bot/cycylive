@@ -481,7 +481,7 @@ function CartePrise({ carte, cat, reste, onFermer, aller, etat, majEtat, toast }
           <p className="text-sm text-ink-soft">Tu as pêché</p>
           <h3 className="flex justify-center font-display text-xl font-bold text-ink sm:text-2xl">
             {etat.creatures.some((c) => c.id === carte.id)
-              ? <NomCreature id={carte.id} nom={etat.creatures.find((c) => c.id === carte.id)!.nom} majEtat={majEtat} toast={toast} taille="h-4 w-4" />
+              ? <NomCreature id={carte.id} nom={etat.creatures.find((c) => c.id === carte.id)!.nom} majEtat={majEtat} toast={toast} taille="h-5 w-5" />
               : carte.nom}
           </h3>
           <p className="mt-1 text-sm font-semibold" style={{ color: couleur }}>{NOMS_RARETE[carte.rarete]}{carte.parfait ? " · Ferrage parfait : niveau 2 !" : ""}</p>
