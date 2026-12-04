@@ -6,7 +6,7 @@
 // Un cadre de jeu qui tient toujours à l'écran (comme un jeu mobile) :
 //  • en haut, la barre du joueur : Poussière d'étoile, câlins, missions, menu ;
 //  • au centre, la scène (pêche ou Nébularium) ou un panneau (boutique…) ;
-//  • en bas, le dock : Collection, Pêche, Nébularium (la maison), Fusion, Boutique.
+//  • en bas, le dock : Pêche, Collection (et la fusion), Nébularium (la maison), Boutique, Missions.
 // La partie est gardée par CycyBot sur le compte Discord du joueur.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +14,6 @@ import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/ar
 import { appel, ConnexionRequise, nombre, petit, POUSSIERE, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
-import Fusion from "./Fusion";
 import { Boutique, Collection, Missions } from "./Onglets";
 import { precharger } from "./moteur";
 import Tutoriel, { Cinematique } from "./Tutoriel";
@@ -23,13 +22,14 @@ import { musique } from "./musique";
 
 type Vue = "peche" | "nebularium" | "fusion" | "boutique" | "missions" | "collection";
 const DOCK: { cle: Vue; nom: string }[] = [
-  { cle: "collection", nom: "Collection" },
   { cle: "peche", nom: "Pêche" },
+  { cle: "collection", nom: "Collection" },
   { cle: "nebularium", nom: "Nébularium" },
-  { cle: "fusion", nom: "Fusion" },
   { cle: "boutique", nom: "Boutique" },
+  { cle: "missions", nom: "Missions" },
 ];
-const PANNEAUX: Partial<Record<Vue, string>> = { fusion: "Autel de fusion", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
+// la fusion se trouve dans la Collection (et en touchant l'autel posé dans le Nébularium)
+const PANNEAUX: Partial<Record<Vue, string>> = { fusion: "Collection", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
 type Toast = { id: number; texte: string; type: "erreur" | "ok" };
 
 export type Jeu = {
@@ -248,15 +248,6 @@ export default function PecheEtoiles() {
               <IconeJeu nom="crayon" className="hidden h-4 w-4 shrink-0 opacity-80 md:block" />
             </button>
             <span className="flex-1" />
-            <button type="button" data-tuto="hud-missions" onClick={() => aller("missions")} className={`pe-rond relative ${vue === "missions" ? "pe-rond-on" : ""}`} aria-label="Missions du jour">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
-              {(jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
-                <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
-                  {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-3 w-3" />}
-                </span>
-              )}
-            </button>
             <BoutonSon />
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className={`pe-rond ${menu ? "pe-rond-on" : ""}`} aria-label="Réglages" aria-expanded={menu}><IconeJeu nom="reglages" className="h-6 w-6" /></button>
@@ -289,14 +280,14 @@ export default function PecheEtoiles() {
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
                   </button>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/peche/icones/${vue}.webp`} alt="" className="h-8 w-8 object-contain" />
+                  <img src={`/peche/icones/${vue === "fusion" ? "collection" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
                   <h2 className="flex-1 truncate font-display text-lg font-bold text-ink">{panneau}</h2>
                   <button type="button" onClick={fermerPanneau} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Fermer et revenir au Nébularium">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
                   </button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-                  {vue === "fusion" && <Fusion {...jeu} />}
+                  {vue === "fusion" && <Collection {...jeu} debut="fusion" />}
                   {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
                   {vue === "missions" && <Missions {...jeu} />}
                   {vue === "collection" && <Collection {...jeu} />}
@@ -313,12 +304,18 @@ export default function PecheEtoiles() {
                 const on = vue === d.cle;
                 const maison = d.cle === "nebularium";
                 const badge = d.cle === "peche" ? jeu.etat.lancers.max - jeu.etat.lancers.faits : 0;
+                const alerteMissions = d.cle === "missions" && (jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris);
                 return (
                   <button key={d.cle} type="button" data-tuto={`dock-${d.cle}`} onClick={() => aller(d.cle)} aria-current={on ? "page" : undefined} className={`pe-dock relative flex flex-col items-center gap-0.5 rounded-2xl py-1 text-[11px] font-semibold ${on ? "text-ink" : "text-ink-soft/70 hover:text-ink"}`}>
                     <span className={`relative flex items-center justify-center rounded-full transition ${maison ? "-mt-6 h-14 w-14 border-2 bg-gradient-to-b from-[#3a1f7a] to-[#1c0f40] shadow-[0_6px_20px_rgba(123,56,255,.45)] " + (on ? "border-[#ffe7a3]" : "border-white/20") : "h-9 w-9"} ${on && !maison ? "bg-white/10" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/peche/icones/${d.cle}.webp`} alt="" className={`${maison ? "h-10 w-10" : "h-8 w-8"} object-contain`} />
                       {badge > 0 && <span className="absolute -right-1.5 -top-1 rounded-full bg-[#ff7ec0] px-1.5 text-[10px] font-bold text-white">{badge}</span>}
+                      {alerteMissions && (
+                        <span className={`absolute -right-1.5 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
+                          {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-3 w-3" />}
+                        </span>
+                      )}
                     </span>
                     {d.nom}
                     {on && <span className="absolute -bottom-1 h-1 w-6 rounded-full bg-[#ffe7a3] shadow-[0_0_8px_#ffe7a3]" />}

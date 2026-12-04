@@ -73,6 +73,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   machines.current.pulsar = etat.auto?.machines.pulsar?.n || 0;
   machines.current.recolteur = etat.auto?.machines.recolteur?.n || 0;
   machines.current.parTap = etat.coeur.parTap;
+  const montrer = useRef<Record<string, number>>({});
   const boosts = useRef({ etat: {} as Record<string, { fin: number; pret: number }>, recu: Date.now() });
   useEffect(() => { boosts.current = { etat: etat.boosts || {}, recu: Date.now() }; }, [etat.boosts]);
   const actifRef = useRef(actif);
@@ -198,17 +199,18 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         const ci = img(COFFRE_IMG);
         if (pret(ci)) {
           if (!kf.arrivee) { kf.arrivee = t; musique.scintillement(); }
-          const ARR = 3.4;
+          const ARR = 9;
           const ua = Math.min(1, (t - kf.arrivee) / ARR);
           const lx = kf.x * W, ly = kf.y * H;
           let x = lx, y = ly, rot = Math.sin(t * 1.7) * 0.03, alpha = 1;
           if (ua < 1) {
             // dérive dans l'espace : une courbe douce, un léger roulis, puis il se pose
-            const e = ua < 0.5 ? 2 * ua * ua : 1 - Math.pow(-2 * ua + 2, 2) / 2;
+            // départ doux, puis une longue approche qui ralentit : on sent qu'il flotte, sans pesanteur
+            const e = 1 - Math.pow(1 - ua, 2.6) * (1 - 0.35 * ua);
             const cx = (kf.dx + lx) / 2, cy = Math.min(kf.dy, ly) - 140;
-            x = (1 - e) * (1 - e) * kf.dx + 2 * (1 - e) * e * cx + e * e * lx + Math.sin(t * 2.3) * 14 * (1 - ua);
-            y = (1 - e) * (1 - e) * kf.dy + 2 * (1 - e) * e * cy + e * e * ly;
-            rot = Math.sin(t * 1.8) * 0.2 * (1 - ua);
+            x = (1 - e) * (1 - e) * kf.dx + 2 * (1 - e) * e * cx + e * e * lx + Math.sin(t * 0.9) * 22 * (1 - ua);
+            y = (1 - e) * (1 - e) * kf.dy + 2 * (1 - e) * e * cy + e * e * ly + Math.sin(t * 1.3 + 1) * 10 * (1 - ua);
+            rot = Math.sin(t * 0.8) * 0.22 * (1 - ua) + (1 - ua) * 0.15;
             alpha = Math.min(1, ua / 0.12);
             if (Math.random() < dt * 14) ps.current.push({ x: x + (Math.random() - 0.5) * 50, y: y - 40 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 10, vy: -8, vie: 0.9, age: 0, taille: 3 + Math.random() * 3, couleur: Math.random() < 0.5 ? "#ffe7a3" : "#f3c8ff", forme: "etoile" });
           } else if (!kf.pose) {
@@ -216,7 +218,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             musique.pose();
             gerbe(ps.current, lx, ly - 6, 10, ["#e8d6ff", "#f3c8ff", "#ffffff"], { vitesse: 90, taille: 5, haut: 25, vie: 0.7, forme: "rond" });
           }
-          const rebond = kf.pose && t - kf.pose < 0.4 ? -Math.sin(((t - kf.pose) / 0.4) * Math.PI) * 12 : 0;
+          const rebond = kf.pose && t - kf.pose < 0.7 ? -Math.sin(((t - kf.pose) / 0.7) * Math.PI) * 6 : 0;
           const u = kf.ouvre ? (t - kf.ouvre) / 0.5 : 0;
           const ech = kf.ouvre ? 1 + u * 0.35 : 1;
           const cw = 118 * ech, ch = cw * (ci.naturalHeight / ci.naturalWidth);
@@ -301,7 +303,9 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
               c.restore();
             }
             // pastille du pouvoir : minuteur quand il agit, recharge ensuite, petite étoile quand il est prêt
-            if (bo && !v.decorer) {
+            // en recharge, le temps restant ne s'affiche que quelques secondes (fin du pouvoir, ou quand on la touche)
+            const montrerRecharge = recharge > 0 && (fin > -4 || (montrer.current[p.cle] || 0) > Date.now());
+            if (bo && !v.decorer && (fin > 0 || recharge <= 0 || montrerRecharge)) {
               const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
               const txt = fin > 0 ? mmss(fin) : recharge > 0 ? `${Math.ceil(recharge / 60)} min` : "✦";
               const by = y - dh - 14 + (recharge <= 0 ? Math.sin(t * 3) * 3 : 0);
@@ -543,7 +547,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     const ecoule = (Date.now() - boosts.current.recu) / 1000;
     const nom = cat.decos[cle]?.nom || "Elle";
     if (bo && bo.fin - ecoule > 0) { toast(`${nom} agit encore ${Math.ceil((bo.fin - ecoule) / 60)} min : ${cat.boosts?.[cle]?.texte}`, "ok"); return; }
-    if (bo && bo.pret - ecoule > 0) { toast(`${nom} se recharge : prête dans ${Math.ceil((bo.pret - ecoule) / 60)} min.`, "ok"); return; }
+    if (bo && bo.pret - ecoule > 0) { montrer.current[cle] = Date.now() + 4000; musique.bloup(); return; }
     try {
       const n = await appel("activer", { cle });
       majEtat(n);

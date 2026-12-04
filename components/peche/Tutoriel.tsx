@@ -43,14 +43,14 @@ const ETAPES: Etape[] = [
   { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", bulle: "haut", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
   { id: "boutique-aller", cible: ["dock-boutique"], bulle: "haut", quand: (c) => c.vue === "boutique", texte: "Pour fusionner, il faut l'**Autel de fusion**. Ouvre la **Boutique**." },
   { id: "boutique-autel", onglet: "boutique", cible: ["autel"], bulle: "bas", quand: (c) => c.etat.autel, texte: "Achète l'**Autel de fusion**." },
-  { id: "fusion-aller", cible: ["dock-fusion"], bulle: "haut", quand: (c) => c.vue === "fusion", texte: "Ton **Autel** est posé dans ton Nébularium (tu pourras le toucher pour fusionner). Pour l'instant, ouvre la **Fusion**." },
+  { id: "fusion-aller", cible: ["aller-autel"], pres: true, quand: (c) => c.vue === "fusion", texte: "Ton **Autel** est posé dans ton Nébularium : plus tard, il suffira de **le toucher** pour fusionner. Pour l'instant, touche **Fusionner**." },
   { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], bulle: "bas", evenement: "fusion", texte: "Tes **3 Cométins** sont prêts : touche **Fusionner**." },
   { id: "fusion-fin", onglet: "fusion", cible: ["fusion-voir", "fusion-continuer"], bulle: "haut", evenement: "fusion-fin", texte: "Bravo, une **Comète** ! Retournons au **Nébularium**." },
   { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["outils-decorer", "outils", "dock-nebularium"], pres: true, evenement: "decorer", texte: "Cadeau : des **Cristaux** ! Touche le bouton **Aménager**, puis **Décorer**." },
   { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], bulle: "haut", evenement: "deco", texte: "Touche les **Cristaux** pour les poser sur l'îlot." },
   { id: "deco-placer", onglet: "nebularium", cible: ["zone-neb"], bulle: "haut", main: ["decorer"], evenement: "decorer-fin", texte: "Fais **glisser les Cristaux** où tu veux sur le sol, puis touche **Terminer**." },
   { id: "collection", cible: ["dock-collection"], bulle: "haut", quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
-  { id: "missions", cible: ["hud-missions"], pres: true, quand: (c) => c.vue === "missions", texte: "Tes **Missions** : l'**Histoire** te guide pas à pas, et les **Missions du jour** offrent un **cadeau sur Discord**." },
+  { id: "missions", cible: ["dock-missions"], bulle: "haut", quand: (c) => c.vue === "missions", texte: "Tes **Missions** : l'**Histoire** te guide pas à pas, et les **Missions du jour** offrent un **cadeau sur Discord**." },
   { id: "fin", don: "fin", bulle: "haut", suivant: "À moi de jouer !", texte: "Tu sais tout ! **+100 Poussière** pour bien commencer. Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche !" },
 ];
 

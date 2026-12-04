@@ -7,6 +7,7 @@ import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, P
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { NomCreature } from "./NomCreature";
+import Fusion from "./Fusion";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
 
@@ -27,7 +28,7 @@ function Verrouille({ src, className }: { src: string; className: string }) {
     <span className={`relative flex items-center justify-center ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ filter: "brightness(0) opacity(.32)" }} />
-      <span className="relative scale-75"><svg viewBox="0 0 24 24" className="h-12 w-12 text-[#ffe7a3]/80 drop-shadow-[0_0_10px_rgba(255,211,107,.35)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Verrouillé"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fillOpacity=".15" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.3" r="1.3" fill="currentColor" /></svg></span>
+      <span className="relative"><img src="/peche/icones/cadenas.webp" alt="Verrouillé" className="h-12 w-12 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,.45)]" /></span>
     </span>
   );
 }
@@ -37,7 +38,7 @@ function Bloque({ niv }: { niv: number }) {
 
 // ── Boutique ────────────────────────────────────────────────
 
-export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: string }) {
+export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focus?: string }) {
   const [rayon, setRayon] = useState<"objets" | "decos" | "themes" | "cannes" | "machines">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : focus === "machines" ? "machines" : "objets");
   const acheterMachine = async (cle: string) => {
     if (occupe) return;
@@ -84,7 +85,12 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
             <p className="font-display text-lg font-bold text-ink">{cat.autel.nom}</p>
             <p className="text-sm text-ink-soft">{cat.autel.texte}</p>
           </div>
-          {etat.autel ? <p className="text-sm text-[#8ff0b5]">Débloqué ✓</p> : (
+          {etat.autel ? (
+            <div className="flex flex-col items-center gap-1.5">
+              <p className="text-sm text-[#8ff0b5]">Débloqué ✓</p>
+              <button type="button" data-tuto="aller-autel" onClick={() => aller("fusion")} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white">Fusionner</button>
+            </div>
+          ) : (
             <div className="flex flex-col items-center">
               <Prix n={etat.prix.autel} />
               <button type="button" data-tuto="autel" className={bouton} disabled={occupe || etat.poussiere < etat.prix.autel} onClick={() => acheter("autel", "autel")}>Acheter</button>
@@ -135,7 +141,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
                 {!a && ((s && !s.dispo) || etat.prix.themes[k]?.bloque) ? (
                   // édition limitée hors saison : on garde la surprise, un cadenas à la place de l'aperçu
                   <div className="flex aspect-[3/2] w-full items-center justify-center rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_center,#2a1856_0%,#0d0720_75%)]">
-                    <svg viewBox="0 0 24 24" className="h-12 w-12 text-[#ffe7a3]/80 drop-shadow-[0_0_10px_rgba(255,211,107,.35)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Verrouillé"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fillOpacity=".15" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.3" r="1.3" fill="currentColor" /></svg>
+                    <img src="/peche/icones/cadenas.webp" alt="Verrouillé" className="h-12 w-12 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,.45)]" />
                   </div>
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -366,8 +372,9 @@ function MissionsJour({ etat, majEtat, toast, aller }: P) {
 
 // ── Collection ──────────────────────────────────────────────
 
-export function Collection({ etat, cat, majEtat, toast, aller }: P) {
-  const [onglet, setOnglet] = useState<"especes" | "miennes">("especes");
+export function Collection(props: P & { debut?: "fusion" }) {
+  const { etat, cat, majEtat, toast, aller } = props;
+  const [onglet, setOnglet] = useState<"especes" | "miennes" | "fusion">(props.debut || "especes");
   const [occupe, setOccupe] = useState(false);
   const especes = Object.entries(cat.especes);
   const total = especes.length * 3;
@@ -387,13 +394,15 @@ export function Collection({ etat, cat, majEtat, toast, aller }: P) {
   const miennes = [...etat.creatures].sort((a, b) => b.s - a.s || b.n - a.n);
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mx-auto mb-4 grid max-w-sm grid-cols-2 gap-1 rounded-full bg-white/5 p-1">
-        {([["especes", "Encyclopédie"], ["miennes", `Mes créatures (${etat.creatures.length})`]] as const).map(([k, nom]) => (
+      <div className="mx-auto mb-4 grid max-w-md grid-cols-3 gap-1 rounded-full bg-white/5 p-1">
+        {([["especes", "Encyclopédie"], ["miennes", `Mes créatures (${etat.creatures.length})`], ["fusion", "Fusion"]] as const).map(([k, nom]) => (
           <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}</button>
         ))}
       </div>
 
-      {onglet === "especes" ? (
+      {onglet === "fusion" ? (
+        <Fusion {...props} />
+      ) : onglet === "especes" ? (
         <>
           <p className="mb-5 text-center text-sm text-ink-soft">
             <strong className="text-ink">{vus}</strong> / {total} découvertes · {etat.stats.prises} prise{etat.stats.prises > 1 ? "s" : ""} · {etat.stats.fusions} fusion{etat.stats.fusions > 1 ? "s" : ""}
