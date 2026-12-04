@@ -20,11 +20,14 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
     for (const c of etat.creatures) if (c.s < 3) { const k = `${c.e}:${c.s}`; g.set(k, [...(g.get(k) || []), c]); }
     return [...g.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [etat.creatures]);
+  // niveau minimum pour fusionner (1 pendant le tutoriel)
+  const niv = etat.fusionNiv ?? 1;
+  const prete = (c: Creature) => c.n >= niv;
   const membres = groupe ? groupes.find(([k]) => k === groupe)?.[1] || [] : [];
   // un groupe prêt à fusionner est choisi d'office : le bouton « Fusionner » est tout de suite là
   useEffect(() => {
-    if (groupe && membres.length >= 3) return;
-    const pret = groupes.find(([, l]) => l.length >= 3);
+    if (groupe && membres.filter(prete).length >= 3) return;
+    const pret = groupes.find(([, l]) => l.filter(prete).length >= 3);
     if (pret) choisir(pret[0], pret[1]); else { setGroupe(null); setChoix([]); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupes]);
@@ -32,9 +35,9 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
   const choisir = (k: string, liste: Creature[]) => {
     setGroupe(k);
     // les 3 de plus haut niveau, par défaut
-    setChoix([...liste].sort((a, b) => b.n - a.n).slice(0, 3).map((c) => c.id));
+    setChoix([...liste].filter(prete).sort((a, b) => b.n - a.n).slice(0, 3).map((c) => c.id));
   };
-  const basculer = (id: number) => setChoix((ch) => (ch.includes(id) ? ch.filter((x) => x !== id) : ch.length < 3 ? [...ch, id] : [...ch.slice(1), id]));
+  const basculer = (id: number) => { const c = etat.creatures.find((x) => x.id === id); if (c && !prete(c)) return; setChoix((ch) => (ch.includes(id) ? ch.filter((x) => x !== id) : ch.length < 3 ? [...ch, id] : [...ch.slice(1), id])); };
 
   const fusionner = async () => {
     const avant = etat.creatures.filter((c) => choix.includes(c.id));
@@ -104,19 +107,20 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
         <img src="/peche/decos/autel-fusion.webp" alt="" className="h-24 w-24 object-contain" />
         <p className="text-sm text-ink-soft">
           Réunis <strong className="text-ink">3 créatures identiques au même stade</strong> : elles fusionnent en une seule, qui passe au stade suivant et change d&apos;apparence.
-          {etat.decos.placees.some((p) => p.cle === "mini-trou-noir") ? " Ton mini trou noir la fait commencer au niveau 3." : ""}
+          {niv > 1 && <> Chacune doit avoir atteint le <strong className="text-ink">niveau {niv}</strong> (améliore-les depuis le Nébularium). La créature évoluée garde une partie de leurs niveaux.</>}
         </p>
       </div>
 
-      {etat.autel && groupe && membres.length >= 3 && (
+      {etat.autel && groupe && membres.filter(prete).length >= 3 && (
         <div className="mb-5 rounded-3xl border border-white/10 bg-card/80 p-4 text-center">
           <p className="mb-3 text-sm text-ink-soft">Les 3 créatures qui vont fusionner :</p>
           <div className="flex flex-wrap justify-center gap-2">
             {membres.map((c) => (
-              <button key={c.id} type="button" onClick={() => basculer(c.id)} className={`flex w-24 flex-col items-center rounded-2xl border-2 p-2 text-xs ${choix.includes(c.id) ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5"}`}>
+              <button key={c.id} type="button" disabled={!prete(c)} onClick={() => basculer(c.id)} className={`flex w-24 flex-col items-center rounded-2xl border-2 p-2 text-xs disabled:opacity-45 ${choix.includes(c.id) ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5"}`} title={prete(c) ? c.nom : `Niveau ${niv} requis`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={srcCreature(c.e, c.s)} alt="" className="h-14 w-14 object-contain" />
-                <span className="mt-1 text-ink">Niv. {c.n}</span>
+                <span className="mt-1 max-w-full truncate text-ink">{c.nom}</span>
+                <span className={prete(c) ? "text-ink-soft" : "text-[#ffb3c7]"}>Niv. {c.n}{prete(c) ? "" : ` / ${niv}`}</span>
               </button>
             ))}
           </div>
@@ -139,16 +143,17 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
         <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
           {groupes.map(([k, liste]) => {
             const c = liste[0];
-            const pret = liste.length >= 3;
+            const nbPretes = liste.filter(prete).length;
+            const pret = nbPretes >= 3;
             const suivant = cat.especes[c.e]?.noms[c.s];
             return (
               <button key={k} type="button" data-tuto={pret ? "fusion-groupe" : undefined} disabled={!pret} onClick={() => choisir(k, liste)} className={`flex items-center gap-3 rounded-3xl border p-3 text-left transition ${groupe === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-card/70 hover:bg-white/5"} disabled:cursor-default disabled:opacity-60`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={srcCreature(c.e, c.s)} alt="" className="h-16 w-16 object-contain" />
                 <span className="flex-1">
-                  <span className="block font-semibold text-ink">{c.nom}</span>
+                  <span className="block font-semibold text-ink">{cat.especes[c.e]?.noms[c.s - 1] || c.nom}</span>
                   <span className="block text-xs" style={{ color: COULEUR_RARETE[c.rarete] }}>{NOMS_RARETE[c.rarete]} · {STADES[c.s - 1]}</span>
-                  <span className="mt-1 block text-xs text-ink-soft">{pret ? `Prête à évoluer en ${suivant}` : `${liste.length} / 3`}</span>
+                  <span className="mt-1 block text-xs text-ink-soft">{pret ? `Prête à évoluer en ${suivant}` : liste.length >= 3 ? `${nbPretes} / 3 au niveau ${niv}` : `${liste.length} / 3`}</span>
                 </span>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${pret ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-white/10 text-ink-soft"}`}>{liste.length}</span>
               </button>

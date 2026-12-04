@@ -254,6 +254,34 @@ class Musique {
     });
   }
 
+  /** Petit scintillement magique, très discret (un coffre qui arrive en dérivant). */
+  scintillement() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [2093, 2637, 2349, 3136, 2794].forEach((f, k) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      const d = t + k * 0.09;
+      g.gain.setValueAtTime(0.0001, d);
+      g.gain.exponentialRampToValueAtTime(0.045, d + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, d + 0.7);
+      o.connect(g).connect(this.bruitages!);
+      o.start(d); o.stop(d + 0.75);
+    });
+  }
+  /** Bruit sourd et doux d'un objet qui se pose sur l'îlot. */
+  pose() {
+    const ctx = this.pretPourEffet();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g).connect(this.bruitages!);
+    o.start(t); o.stop(t + 0.25);
+  }
+
   regler(r: Partial<Reglages>) {
     this.reglages = { ...this.reglages, ...r };
     if (this.ctx) this.appliquer();

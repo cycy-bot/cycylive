@@ -30,6 +30,8 @@ export type Etat = {
   creatures: Creature[]; maxCreatures: number;
   coeur: { parTap: number; mult: number };
   coffre: { dans: number };
+  fusionNiv?: number; collections?: string[];
+  recompCollection?: Record<string, { poussiere: number; objets: string[] }>;
   boosts?: Record<string, { fin: number; pret: number }>;
   auto?: { parSec: number; absenceMax: number; machines: Record<string, { n: number; max: number; niv: number; bloque: boolean; prix: number }> };
   prix: {

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
+import { NomCreature } from "./NomCreature";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
 
@@ -20,6 +21,16 @@ function Prix({ n }: { n: number }) {
 }
 
 /** Pastille « niveau X » d'un objet encore bloqué. */
+/** Article pas encore débloqué : juste son ombre, et un cadenas par-dessus. */
+function Verrouille({ src, className }: { src: string; className: string }) {
+  return (
+    <span className={`relative flex items-center justify-center ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ filter: "brightness(0) opacity(.32)" }} />
+      <span className="relative scale-75"><svg viewBox="0 0 24 24" className="h-12 w-12 text-[#ffe7a3]/80 drop-shadow-[0_0_10px_rgba(255,211,107,.35)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Verrouillé"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fillOpacity=".15" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.3" r="1.3" fill="currentColor" /></svg></span>
+    </span>
+  );
+}
 function Bloque({ niv }: { niv: number }) {
   return <p className="mt-3 rounded-full bg-white/5 px-3 py-1 text-[11px] font-semibold text-ink-soft">Nébularium niveau {niv}</p>;
 }
@@ -121,7 +132,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
             const s = etat.saisons[k];
             return (
               <div key={k} className={carte}>
-                {!a && s && !s.dispo ? (
+                {!a && ((s && !s.dispo) || etat.prix.themes[k]?.bloque) ? (
                   // édition limitée hors saison : on garde la surprise, un cadenas à la place de l'aperçu
                   <div className="flex aspect-[3/2] w-full items-center justify-center rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_center,#2a1856_0%,#0d0720_75%)]">
                     <svg viewBox="0 0 24 24" className="h-12 w-12 text-[#ffe7a3]/80 drop-shadow-[0_0_10px_rgba(255,211,107,.35)]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Verrouillé"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fillOpacity=".15" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.3" r="1.3" fill="currentColor" /></svg>
@@ -130,7 +141,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`/peche/themes/${k}-mini.webp`} alt="" className="aspect-[3/2] w-full rounded-2xl object-cover" />
                 )}
-                <p className="mt-2 font-semibold text-ink">{th.nom}</p>
+                <p className="mt-2 font-semibold text-ink">{!a && etat.prix.themes[k]?.bloque && !th.saison ? "???" : th.nom}</p>
                 {th.edition && <p className="text-[11px] font-semibold text-[#ffb3e6]">{th.edition}{s?.dispo ? ` · ${s.quand}` : ""}</p>}
                 {a ? (
                   etat.theme === k ? <p className="mt-3 text-sm text-[#8ff0b5]">Thème actuel</p> : (
@@ -158,11 +169,13 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
               const e = etat.auto?.machines[k];
               const n = e?.n || 0;
               return (
-                <div key={k} className={`${carte} ${e?.bloque ? "opacity-60" : n ? "border-[#ffe7a3]/30" : ""}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/peche/objets/${k}.webp`} alt="" className={`h-28 w-28 object-contain ${n ? "pe-flotte" : ""}`} />
-                  <p className="mt-2 font-display text-lg font-bold text-ink">{m.nom}</p>
-                  <p className="mt-1 flex-1 text-xs text-ink-soft/80">{m.texte}</p>
+                <div key={k} className={`${carte} ${n ? "border-[#ffe7a3]/30" : ""}`}>
+                  {e?.bloque ? <Verrouille src={`/peche/objets/${k}.webp`} className="h-28 w-28" /> : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/peche/objets/${k}.webp`} alt="" className={`h-28 w-28 object-contain ${n ? "pe-flotte" : ""}`} />
+                  )}
+                  <p className="mt-2 font-display text-lg font-bold text-ink">{e?.bloque ? "???" : m.nom}</p>
+                  <p className="mt-1 flex-1 text-xs text-ink-soft/80">{e?.bloque ? "Une machine mystérieuse…" : m.texte}</p>
                   <p className="mt-2 text-xs font-semibold text-[#ffe7a3]">{n ? `Niveau ${n} / ${m.max}` : "Pas encore installée"}</p>
                   <p className="text-[11px] text-ink-soft/70">{k === "pulsar" ? `${n ? `${n} battement${n > 1 ? "s" : ""}` : "1 battement"} par seconde${n ? "" : " au niveau 1"} · +1 par niveau` : `Chaque créature : ${n ? `${(0.2 * n).toFixed(1).replace(".", ",")} câlin/s` : "0,2 câlin/s au niveau 1"} · +0,2 par niveau`}</p>
                   {e?.bloque ? <Bloque niv={e.niv} /> : n >= m.max ? <p className="mt-3 text-sm text-[#8ff0b5]">Niveau maximum ✓</p> : (
@@ -185,9 +198,9 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
             return (
               <div key={k} className={carte}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ICONE_CANNE[k]} alt="" className="h-28 w-28 object-contain" />
-                <p className="mt-2 font-semibold text-ink">Canne {cn.nom}</p>
-                <p className="mt-1 flex-1 text-xs text-ink-soft/80">{cn.texte}</p>
+                {!a && etat.prix.cannes[k]?.bloque ? <Verrouille src={ICONE_CANNE[k]} className="h-28 w-28" /> : <img src={ICONE_CANNE[k]} alt="" className="h-28 w-28 object-contain" />}
+                <p className="mt-2 font-semibold text-ink">{!a && etat.prix.cannes[k]?.bloque ? "Canne ???" : `Canne ${cn.nom}`}</p>
+                <p className="mt-1 flex-1 text-xs text-ink-soft/80">{!a && etat.prix.cannes[k]?.bloque ? "Une canne mystérieuse…" : cn.texte}</p>
                 {a ? <p className="mt-3 text-sm text-[#8ff0b5]">{etat.canne === k ? "Dans ta barque" : "Achetée"}</p> : etat.prix.cannes[k]?.bloque ? <Bloque niv={etat.prix.cannes[k].niv} /> : (
                   <>
                     <div className="mt-2"><Prix n={etat.prix.cannes[k]?.prix ?? cn.prix} /></div>
@@ -207,11 +220,11 @@ export function Boutique({ etat, cat, majEtat, toast, focus }: P & { focus?: str
     const a = etat.decos.possedees.includes(k);
     const px = etat.prix.decos[k];
     return (
-      <div key={k} className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""} ${px?.bloque && !a ? "opacity-60" : ""}`}>
+      <div key={k} className={`${carte} ${d.bonus ? "border-[#ffe7a3]/25" : ""} `}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={srcDeco(k)} alt="" className="h-20 w-20 object-contain" />
-        <p className="mt-2 text-sm font-semibold text-ink">{d.nom}</p>
-        {d.bonus && <p className="mt-1 flex-1 text-[11px] leading-snug text-[#ffe7a3]/90">{d.bonus}</p>}
+        {px?.bloque && !a ? <Verrouille src={srcDeco(k)} className="h-20 w-20" /> : <img src={srcDeco(k)} alt="" className="h-20 w-20 object-contain" />}
+        <p className="mt-2 text-sm font-semibold text-ink">{px?.bloque && !a ? "???" : d.nom}</p>
+        {d.bonus && <p className="mt-1 flex-1 text-[11px] leading-snug text-[#ffe7a3]/90">{px?.bloque && !a ? "Un pouvoir mystérieux…" : d.bonus}</p>}
         {a ? <p className="mt-3 text-xs text-[#8ff0b5]">Dans ta collection</p> : px?.bloque ? <Bloque niv={px.niv} /> : (
           <>
             <div className="mt-2"><Prix n={px?.prix ?? d.prix} /></div>
@@ -353,39 +366,104 @@ function MissionsJour({ etat, majEtat, toast, aller }: P) {
 
 // ── Collection ──────────────────────────────────────────────
 
-export function Collection({ etat, cat }: P) {
+export function Collection({ etat, cat, majEtat, toast, aller }: P) {
+  const [onglet, setOnglet] = useState<"especes" | "miennes">("especes");
+  const [occupe, setOccupe] = useState(false);
   const especes = Object.entries(cat.especes);
   const total = especes.length * 3;
   const vus = especes.reduce((t, [k]) => t + (etat.vus[k] || 0), 0);
+  const recuperer = async (e: string) => {
+    if (occupe) return;
+    setOccupe(true);
+    try {
+      const n = await appel("collection", { e });
+      majEtat(n); musique.tinte();
+      const r = n.resultat || {};
+      toast(`Collection ${String(r.nom)} complétée : +${nombre(Number(r.gain) || 0)} Poussière d'étoile${Array.isArray(r.objets) && r.objets.length ? ` et ${(r.objets as string[]).join(", ")}` : ""} !`, "ok");
+    } catch (er) { toast((er as Error).message, "erreur"); }
+    setOccupe(false);
+  };
+  const STADES = ["Bébé", "Jeune", "Adulte"];
+  const miennes = [...etat.creatures].sort((a, b) => b.s - a.s || b.n - a.n);
   return (
     <div className="mx-auto max-w-6xl">
-      <p className="mb-5 text-center text-sm text-ink-soft">
-        <strong className="text-ink">{vus}</strong> / {total} découvertes · {etat.stats.prises} prise{etat.stats.prises > 1 ? "s" : ""} · {etat.stats.fusions} fusion{etat.stats.fusions > 1 ? "s" : ""}
-      </p>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
-        {especes.map(([k, sp]) => (
-          <div key={k} className="rounded-3xl border border-white/10 bg-card/75 p-3">
-            <p className="mb-2 flex items-center justify-between px-1 text-xs">
-              <span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>
-              <span className="text-ink-soft/70">{etat.vus[k] || 0} / 3</span>
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {[1, 2, 3].map((s) => {
-                const vu = (etat.vus[k] || 0) >= s;
-                return (
-                  <div key={s} className="flex flex-col items-center text-center">
-                    <div className="flex h-20 w-full items-center justify-center rounded-2xl bg-white/5">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={srcCreature(k, s)} alt={vu ? sp.noms[s - 1] : "Créature inconnue"} className="max-h-16 max-w-[80%] object-contain" style={vu ? undefined : { filter: "brightness(0) opacity(.35)" }} />
-                    </div>
-                    <p className="mt-1 text-[11px] leading-tight text-ink-soft">{vu ? sp.noms[s - 1] : "???"}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+      <div className="mx-auto mb-4 grid max-w-sm grid-cols-2 gap-1 rounded-full bg-white/5 p-1">
+        {([["especes", "Encyclopédie"], ["miennes", `Mes créatures (${etat.creatures.length})`]] as const).map(([k, nom]) => (
+          <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}</button>
         ))}
       </div>
+
+      {onglet === "especes" ? (
+        <>
+          <p className="mb-5 text-center text-sm text-ink-soft">
+            <strong className="text-ink">{vus}</strong> / {total} découvertes · {etat.stats.prises} prise{etat.stats.prises > 1 ? "s" : ""} · {etat.stats.fusions} fusion{etat.stats.fusions > 1 ? "s" : ""}
+            <span className="block text-xs text-ink-soft/70">Obtiens la forme adulte d&apos;une espèce pour compléter sa collection et gagner une récompense.</span>
+          </p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+            {especes.map(([k, sp]) => {
+              const complete = (etat.vus[k] || 0) >= 3;
+              const recue = etat.collections?.includes(k);
+              const r = etat.recompCollection?.[sp.rarete];
+              return (
+                <div key={k} className={`flex flex-col rounded-3xl border bg-card/75 p-3 ${complete && !recue ? "border-[#ffe7a3]/60 shadow-[0_0_24px_rgba(255,211,107,.25)]" : "border-white/10"}`}>
+                  <p className="mb-2 flex items-center justify-between px-1 text-xs">
+                    <span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>
+                    <span className="text-ink-soft/70">{etat.vus[k] || 0} / 3</span>
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[1, 2, 3].map((st) => {
+                      const vu = (etat.vus[k] || 0) >= st;
+                      return (
+                        <div key={st} className="flex flex-col items-center text-center">
+                          <div className="flex h-20 w-full items-center justify-center rounded-2xl bg-white/5">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={srcCreature(k, st)} alt={vu ? sp.noms[st - 1] : "Créature inconnue"} className="max-h-16 max-w-[80%] object-contain" style={vu ? undefined : { filter: "brightness(0) opacity(.35)" }} />
+                          </div>
+                          <p className="mt-1 text-[11px] leading-tight text-ink-soft">{vu ? sp.noms[st - 1] : "???"}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 border-t border-white/10 pt-2 text-center text-[11px]">
+                    {recue ? <p className="font-semibold text-[#8ff0b5]">Collection complétée ✓</p>
+                      : complete ? (
+                        <button type="button" disabled={occupe} onClick={() => recuperer(k)} className="pe-bouton pe-or w-full rounded-full px-3 py-1.5 text-xs font-bold">Récupérer la récompense</button>
+                      ) : r ? (
+                        <p className="flex flex-wrap items-center justify-center gap-1 text-ink-soft/80">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          Forme adulte : <img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(r.poussiere)} + {r.objets.join(", ")}
+                        </p>
+                      ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ) : miennes.length === 0 ? (
+        <p className="rounded-3xl border border-white/10 bg-card/70 p-6 text-center text-ink-soft">Pas encore de créature. <button type="button" onClick={() => aller("peche")} className="font-semibold text-lilac underline">Va pêcher</button> !</p>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
+          {miennes.map((c) => (
+            <div key={c.id} className="flex items-center gap-3 rounded-3xl border border-white/10 bg-card/75 p-3">
+              <div className="relative h-16 w-16 shrink-0">
+                <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${COULEUR_RARETE[c.rarete]}55, transparent 70%)` }} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={srcCreature(c.e, c.s)} alt="" className="relative h-full w-full object-contain" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="flex min-w-0 items-center text-sm font-bold text-ink"><NomCreature id={c.id} nom={c.nom} majEtat={majEtat} toast={toast} /></p>
+                <p className="text-[11px] text-ink-soft/80">{c.espece || cat.especes[c.e]?.noms[c.s - 1]} · {STADES[c.s - 1]} · <span style={{ color: COULEUR_RARETE[c.rarete] }}>{NOMS_RARETE[c.rarete]}</span></p>
+                <div className="mt-1 flex items-center gap-2 text-[11px]">
+                  <span className="font-semibold text-[#ffe7a3]">Niv. {c.n}{c.n >= cat.niveauMax ? " (max)" : ""}</span>
+                  <span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full" style={{ width: `${c.bon}%`, background: c.bon >= 50 ? "linear-gradient(90deg,#ff9fd2,#ff5fae)" : "linear-gradient(90deg,#9b8bb8,#c9a0c0)" }} /></span>
+                </div>
+              </div>
+              <button type="button" onClick={() => { aller("nebularium"); setTimeout(() => signaler("voir-creature", { id: c.id }), 60); }} className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-white/20">Voir</button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

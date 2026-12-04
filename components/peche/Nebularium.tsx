@@ -67,7 +67,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   const coeurGuide = useRef<HTMLDivElement>(null);
   const battement = useRef(0);
   const fusionPrete = useRef(false);
-  fusionPrete.current = etat.autel && Object.values(etat.creatures.reduce<Record<string, number>>((g, c) => { if (c.s < 3) g[`${c.e}:${c.s}`] = (g[`${c.e}:${c.s}`] || 0) + 1; return g; }, {})).some((n) => n >= 3);
+  fusionPrete.current = etat.autel && Object.values(etat.creatures.reduce<Record<string, number>>((g, c) => { if (c.s < 3 && c.n >= (etat.fusionNiv ?? 1)) g[`${c.e}:${c.s}`] = (g[`${c.e}:${c.s}`] || 0) + 1; return g; }, {})).some((n) => n >= 3);
   // machines : le Cœur bat tout seul (Pulsar), les créatures scintillent en récoltant (Récolteur)
   const machines = useRef({ pulsar: 0, recolteur: 0, parTap: 0, prochain: 0 });
   machines.current.pulsar = etat.auto?.machines.pulsar?.n || 0;
@@ -102,7 +102,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   useEffect(() => { for (const c of etat.creatures) if (AVEC_DODO.has(c.e)) img(srcCreature(c.e, c.s, true)); img(COEUR_IMG); img(BULLE_IMG); img(COFFRE_IMG); img("/peche/objets/coeur-nebularium.webp"); }, [etat.creatures]);
 
   // ── Coffre surprise : le serveur dit dans combien de temps il apparaît ; un seul à la fois ──
-  const coffre = useRef<{ des: number; x: number; y: number; ouvre: number; ouvert: boolean } | null>(null);
+  const coffre = useRef<{ des: number; x: number; y: number; ouvre: number; ouvert: boolean; arrivee: number; pose: number; dx: number; dy: number } | null>(null);
   const coffreOuvre = useRef(false);
   useEffect(() => {
     if (!etat.coffre) return;
@@ -115,7 +115,10 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       x = Math.random() < 0.5 ? 0.24 + Math.random() * 0.17 : 0.59 + Math.random() * 0.17;
       if (!autel || Math.abs(autel.x - x) > 0.12) break;
     }
-    coffre.current = { des, x, y: hautIlot(x) + 0.07 + Math.random() * 0.05, ouvre: 0, ouvert: false };
+    // il arrive en dérivant depuis un côté ou depuis le haut de la bulle
+    const cote = Math.random();
+    const [dx, dy] = cote < 0.35 ? [-90, H * (0.15 + Math.random() * 0.3)] : cote < 0.7 ? [W + 90, H * (0.15 + Math.random() * 0.3)] : [W * (0.2 + Math.random() * 0.6), -110];
+    coffre.current = { des, x, y: hautIlot(x) + 0.07 + Math.random() * 0.05, ouvre: 0, ouvert: false, arrivee: 0, pose: 0, dx, dy };
   }, [etat.coffre, etat.decos.placees]);
   const coffreVisible = () => { const k = coffre.current; return !!k && !k.ouvert && etat.tuto.fini && Date.now() >= k.des; };
   const coffreVisibleRef = useRef(coffreVisible);
@@ -146,6 +149,12 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     coffreOuvre.current = false;
   };
 
+  // « Voir » depuis la collection : la créature est choisie et sa fiche s'ouvre
+  useEffect(() => {
+    const f = (ev: Event) => { const d = (ev as CustomEvent).detail; if (d?.type === "voir-creature") { setChoisie(Number(d.id)); setDecorer(false); setThemes(false); } };
+    window.addEventListener("pe-evenement", f);
+    return () => window.removeEventListener("pe-evenement", f);
+  }, []);
   const creature = etat.creatures.find((c) => c.id === choisie) || null;
 
   // ── Boucle de dessin ──
@@ -188,26 +197,45 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       if (kf && !v.decorer && (coffreVisibleRef.current() || (kf.ouvre && t - kf.ouvre < 0.5))) {
         const ci = img(COFFRE_IMG);
         if (pret(ci)) {
-          const x = kf.x * W, y = kf.y * H;
-          const apparu = Math.min(1, (Date.now() - kf.des) / 600);
+          if (!kf.arrivee) { kf.arrivee = t; musique.scintillement(); }
+          const ARR = 3.4;
+          const ua = Math.min(1, (t - kf.arrivee) / ARR);
+          const lx = kf.x * W, ly = kf.y * H;
+          let x = lx, y = ly, rot = Math.sin(t * 1.7) * 0.03, alpha = 1;
+          if (ua < 1) {
+            // dérive dans l'espace : une courbe douce, un léger roulis, puis il se pose
+            const e = ua < 0.5 ? 2 * ua * ua : 1 - Math.pow(-2 * ua + 2, 2) / 2;
+            const cx = (kf.dx + lx) / 2, cy = Math.min(kf.dy, ly) - 140;
+            x = (1 - e) * (1 - e) * kf.dx + 2 * (1 - e) * e * cx + e * e * lx + Math.sin(t * 2.3) * 14 * (1 - ua);
+            y = (1 - e) * (1 - e) * kf.dy + 2 * (1 - e) * e * cy + e * e * ly;
+            rot = Math.sin(t * 1.8) * 0.2 * (1 - ua);
+            alpha = Math.min(1, ua / 0.12);
+            if (Math.random() < dt * 14) ps.current.push({ x: x + (Math.random() - 0.5) * 50, y: y - 40 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 10, vy: -8, vie: 0.9, age: 0, taille: 3 + Math.random() * 3, couleur: Math.random() < 0.5 ? "#ffe7a3" : "#f3c8ff", forme: "etoile" });
+          } else if (!kf.pose) {
+            kf.pose = t;
+            musique.pose();
+            gerbe(ps.current, lx, ly - 6, 10, ["#e8d6ff", "#f3c8ff", "#ffffff"], { vitesse: 90, taille: 5, haut: 25, vie: 0.7, forme: "rond" });
+          }
+          const rebond = kf.pose && t - kf.pose < 0.4 ? -Math.sin(((t - kf.pose) / 0.4) * Math.PI) * 12 : 0;
           const u = kf.ouvre ? (t - kf.ouvre) / 0.5 : 0;
-          const ech = (0.6 + 0.4 * apparu) * (kf.ouvre ? 1 + u * 0.35 : 1);
+          const ech = kf.ouvre ? 1 + u * 0.35 : 1;
           const cw = 118 * ech, ch = cw * (ci.naturalHeight / ci.naturalWidth);
-          const flotte = kf.ouvre ? -u * 30 : Math.sin(t * 2.2) * 3;
+          const flotte = kf.ouvre ? -u * 30 : ua < 1 ? 0 : Math.sin(t * 2.2) * 3 + rebond;
+          const sol = Math.max(0, (ua - 0.55) / 0.45); // l'ombre apparaît quand il approche du sol
           c.save();
-          c.globalAlpha = 0.3 * apparu * (1 - u);
-          c.fillStyle = "#1a0b33"; c.beginPath(); c.ellipse(x, y, cw * 0.42, cw * 0.09, 0, 0, Math.PI * 2); c.fill();
+          c.globalAlpha = 0.3 * sol * (1 - u);
+          c.fillStyle = "#1a0b33"; c.beginPath(); c.ellipse(lx, ly, cw * 0.42 * (0.5 + 0.5 * sol), cw * 0.09 * (0.5 + 0.5 * sol), 0, 0, Math.PI * 2); c.fill();
           c.globalCompositeOperation = "lighter";
-          c.globalAlpha = (0.35 + Math.sin(t * 3) * 0.12) * apparu * (1 - u);
+          c.globalAlpha = (0.35 + Math.sin(t * 3) * 0.12) * alpha * (1 - u);
           const lg = c.createRadialGradient(x, y - ch * 0.5, 4, x, y - ch * 0.5, cw * 0.85);
           lg.addColorStop(0, "rgba(255,220,150,1)"); lg.addColorStop(1, "rgba(255,220,150,0)");
           c.fillStyle = lg; c.fillRect(x - cw, y - ch * 1.4, cw * 2, ch * 1.8);
           c.globalCompositeOperation = "source-over";
-          c.globalAlpha = apparu * (1 - u);
-          c.translate(x, y + flotte); c.rotate(Math.sin(t * 1.7) * 0.03);
+          c.globalAlpha = alpha * (1 - u);
+          c.translate(x, y + flotte); c.rotate(rot);
           c.drawImage(ci, -cw / 2, -ch, cw, ch);
           c.restore();
-          if (!kf.ouvre && Math.random() < dt * 2.5) ps.current.push({ x: x + (Math.random() - 0.5) * cw * 0.8, y: y - ch * (0.3 + Math.random() * 0.7), vx: 0, vy: -18, vie: 1, age: 0, taille: 4 + Math.random() * 3, couleur: "#ffe7a3", forme: "etoile" });
+          if (ua >= 1 && !kf.ouvre && Math.random() < dt * 2.5) ps.current.push({ x: x + (Math.random() - 0.5) * cw * 0.8, y: y - ch * (0.3 + Math.random() * 0.7), vx: 0, vy: -18, vie: 1, age: 0, taille: 4 + Math.random() * 3, couleur: "#ffe7a3", forme: "etoile" });
         }
       }
 
@@ -473,7 +501,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       return;
     }
     const kc = coffre.current;
-    if (kc && coffreVisible() && !kc.ouvre && Math.abs(x - kc.x * W) < 75 && y > kc.y * H - 110 && y < kc.y * H + 15) { ouvrirCoffre(); return; }
+    if (kc && coffreVisible() && kc.pose && !kc.ouvre && Math.abs(x - kc.x * W) < 75 && y > kc.y * H - 110 && y < kc.y * H + 15) { ouvrirCoffre(); return; }
     const liste = [...agents.current.values()].sort((p, q) => q.z - p.z);
     for (const a of liste) {
       if (Math.abs(x - a.x) < a.w * a.ech * 0.45 && Math.abs(y - a.y) < a.h * a.ech * 0.45) {
