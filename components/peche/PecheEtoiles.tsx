@@ -14,7 +14,7 @@ import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/ar
 import { appel, ConnexionRequise, nombre, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
-import { Boutique, Collection, Missions } from "./Onglets";
+import { Boutique, BoutonMissions, Collection, Missions } from "./Onglets";
 import Gestion from "./Gestion";
 import { precharger } from "./moteur";
 import Tutoriel from "./Tutoriel";
@@ -206,7 +206,6 @@ export default function PecheEtoiles() {
   const finTuto = useCallback(() => setTuto((t) => ({ ...t, actif: false })), []);
 
   const jeu: Jeu | null = etat && cat ? { etat, cat, majEtat, toast, aller, taper, taperCoeur } : null;
-  const missionsFaites = etat ? etat.missions.filter((m) => m.faite).length : 0;
   const [renommer, setRenommer] = useState(false);
   const [inviter, setInviter] = useState(false);
   const [amenager, setAmenager] = useState(false);
@@ -317,15 +316,7 @@ export default function PecheEtoiles() {
               </button>
             </div>
             <span className="flex-1" />
-            <button type="button" data-tuto="hud-missions" onClick={() => aller("missions")} className={`pe-rond relative ${vue === "missions" ? "pe-rond-on" : ""}`} aria-label="Missions du jour">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
-              {(jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
-                <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : missionsFaites < jeu.etat.missions.length ? "bg-[#ff7ec0]" : "bg-[#3b1a6e] ring-1 ring-[#ffe7a3]/60"}`}>
-                  {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-4 w-4 -m-0.5" />}
-                </span>
-              )}
-            </button>
+            <BoutonMissions {...jeu} actif={vue === "missions"} />
             {jeu.etat.noel?.actif && jeu.etat.tuto.fini && <BoutonNoel {...jeu} />}
             <BoutonSon />
             <div className="relative">
@@ -370,7 +361,7 @@ export default function PecheEtoiles() {
                 // Pêche : de quoi pêcher (lancers du jour qui restent + tickets de pêche) ; rien du tout = pas de pastille
                 const badge = d.cle === "peche" ? Math.max(0, jeu.etat.lancers.max - jeu.etat.lancers.faits) + (jeu.etat.objets.ticket || 0) : d.cle === "collection" ? nouveautes.length : 0;
                 return (
-                  <button key={d.cle} type="button" data-tuto={d.cle === "amenager" ? "outils" : `dock-${d.cle}`} onClick={() => { if (d.cle === "amenager") { setAmenager(true); aller("nebularium"); setTimeout(() => signaler("amenager", { quoi: "decorer" }), 60); return; } if (amenager) signaler("amenager", { quoi: "fin" }); aller(d.cle); }} aria-current={on ? "page" : undefined} className={`pe-dock relative flex w-12 flex-col items-center rounded-2xl py-1 text-[9px] font-semibold leading-tight sm:w-14 sm:text-[10px] ${on ? "bg-white/10 text-ink" : "text-ink-soft/75 hover:bg-white/5 hover:text-ink"}`}>
+                  <button key={d.cle} type="button" data-tuto={d.cle === "amenager" ? "outils" : `dock-${d.cle}`} onClick={() => { if (d.cle === "amenager") { setAmenager(true); aller("nebularium"); if (window.innerWidth < 640 && jeu.etat.tuto.fini) setNav(false); /* téléphone : le menu se replie pour laisser voir tout l'îlot */ setTimeout(() => signaler("amenager", { quoi: "decorer" }), 60); return; } if (amenager) signaler("amenager", { quoi: "fin" }); aller(d.cle); }} aria-current={on ? "page" : undefined} className={`pe-dock relative flex w-12 flex-col items-center rounded-2xl py-1 text-[9px] font-semibold leading-tight sm:w-14 sm:text-[10px] ${on ? "bg-white/10 text-ink" : "text-ink-soft/75 hover:bg-white/5 hover:text-ink"}`}>
                     <span className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/peche/icones/${d.cle}.webp`} alt="" className="h-7 w-7 object-contain sm:h-8 sm:w-8" />
@@ -399,12 +390,8 @@ export default function PecheEtoiles() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/peche/icones/${vue === "fusion" || vue === "union" ? "collection" : vue === "gestion" ? "nebularium" : vue}.webp`} alt="" className="h-8 w-8 object-contain" />
                   <h2 className="flex-1 truncate font-display text-lg font-bold text-ink">{panneau}</h2>
-                  {/* fermer = revenir au Nébularium, toujours au même endroit (en haut à droite de la fenêtre) */}
-                  <button type="button" onClick={fermerPanneau} className="pe-bouton flex shrink-0 items-center gap-1.5 rounded-full border border-[#ffe7a3]/35 bg-[#ffe7a3]/10 py-1 pl-1 pr-2.5 text-xs font-bold text-[#ffe7a3] hover:bg-[#ffe7a3]/20" aria-label="Fermer et revenir au Nébularium">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/peche/icones/nebularium.webp" alt="" className="h-7 w-7 object-contain" />
-                    <span className="hidden sm:inline">Nébularium</span>
-                    <svg viewBox="0 0 24 24" className="h-4 w-4 opacity-80" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  <button type="button" onClick={fermerPanneau} className="pe-rond shrink-0 text-ink-soft hover:text-ink" aria-label="Fermer et revenir au Nébularium">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
                   </button>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">

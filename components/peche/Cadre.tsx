@@ -23,12 +23,14 @@ export function useTaille<T extends HTMLElement>() {
   return [ref, taille] as const;
 }
 
-export function DispositionScene({ scene, dansScene, console: cons, tuto, zone, surcouche, apart = 0, cadrable = false }: { scene: ReactNode; dansScene?: ReactNode; console?: ReactNode; tuto?: string; zone?: string; surcouche?: ReactNode; apart?: number; cadrable?: boolean }) {
+export function DispositionScene({ scene, dansScene, console: cons, tuto, zone, surcouche, apart = 0, cadrable = false, dehors = false }: { scene: ReactNode; dansScene?: ReactNode; console?: ReactNode; tuto?: string; zone?: string; surcouche?: ReactNode; apart?: number; cadrable?: boolean; dehors?: boolean }) {
   const [ref, { w, h }] = useTaille<HTMLDivElement>();
   // écran en hauteur (téléphone, tablette en portrait) : la console se range sous la scène
   const portrait = h > w * 0.95;
   // place gardée sous la scène pour la console (fiche, rangée des créatures, décorations)
-  const reserve = portrait ? Math.max(apart, 150) : apart && h - Math.min(w, h * 1.5) / 1.5 < apart ? apart : 0;
+  // dehors = la console ne doit rien cacher de la scène (décoration : on veut voir tout l'îlot) : elle passe dessous
+  const dessous = portrait || dehors;
+  const reserve = portrait ? Math.max(apart, 150) : dehors ? apart : apart && h - Math.min(w, h * 1.5) / 1.5 < apart ? apart : 0;
   let sw = Math.max(0, Math.min(w, (h - reserve) * 1.5));
   let sh = sw / 1.5;
   // téléphone : le Nébularium serait minuscule en 3:2. On le montre plus haut et on recadre les côtés
@@ -45,9 +47,9 @@ export function DispositionScene({ scene, dansScene, console: cons, tuto, zone, 
       <div data-tuto={tuto} className="relative shrink-0 overflow-hidden rounded-[22px] shadow-[0_10px_40px_rgba(0,0,0,.45)] ring-1 ring-white/10" style={{ width: sw, height: sh }}>
         <div className="absolute top-0" style={{ left: decal, width: cw, height: sh }}>{scene}</div>
         {dansScene}
-        {!portrait && cons && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-2 sm:p-3 [&>*]:pointer-events-auto">{cons}</div>}
+        {!dessous && cons && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-2 sm:p-3 [&>*]:pointer-events-auto">{cons}</div>}
       </div>
-      {portrait && cons && <div className="pe-console mt-2 flex w-full min-h-0 shrink flex-col items-center overflow-y-auto" style={{ maxWidth: sw, maxHeight: Math.max(reserve, h - sh - 8) }}>{cons}</div>}
+      {dessous && cons && <div className="pe-console mt-2 flex w-full min-h-0 shrink flex-col items-center overflow-y-auto" style={{ maxWidth: sw, maxHeight: Math.max(reserve, h - sh - 8) }}>{cons}</div>}
       {surcouche && <div className="absolute inset-0 z-10 flex items-center justify-center p-2">{surcouche}</div>}
     </div>
   );

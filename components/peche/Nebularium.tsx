@@ -880,7 +880,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     );
   }
 
-  return <DispositionScene cadrable scene={sceneNeb} dansScene={surScene} console={console_} tuto="scene-neb" zone="zone-neb" apart={decorer || themes ? 112 : 0} />;
+  return <DispositionScene cadrable scene={sceneNeb} dansScene={surScene} console={console_} tuto="scene-neb" zone="zone-neb" apart={decorer ? 168 : themes ? 128 : 0} dehors={decorer || themes} />;
 }
 
 function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEtat, toast, evoluer, enUnion }: { c: Creature; cat: Catalogue; objets: Record<string, number>; poussiere: number; occupe: boolean; agir: (a: string, corps?: Record<string, unknown>) => void; fermer: () => void; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; evoluer?: () => void; enUnion?: boolean }) {

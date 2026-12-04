@@ -188,3 +188,15 @@ export function CielEtoile({ className = "", densite = 1, filantes = true }: { c
   }, [densite, filantes]);
   return <canvas ref={cv} className={`pointer-events-none absolute inset-0 h-full w-full ${className}`} aria-hidden />;
 }
+
+/**
+ * Petit panneau qui se déroule sous une icône du haut de l'écran : toujours entièrement visible
+ * (sur téléphone, il se recentre dans l'écran), avec sa petite pointe sous l'icône.
+ */
+export function placerSous(el: HTMLElement | null, largeur: number): { panneau: React.CSSProperties; pointe: number } | null {
+  if (!el || typeof window === "undefined") return null;
+  const r = el.getBoundingClientRect();
+  const L = Math.min(largeur, window.innerWidth - 16);
+  const left = Math.max(8, Math.min(window.innerWidth - L - 8, r.right + 8 - L));
+  return { panneau: { position: "fixed", top: r.bottom + 10, left, width: L }, pointe: r.left + r.width / 2 - left - 6 };
+}

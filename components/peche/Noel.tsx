@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appel, ICONE_OBJET, nombre, POUSSIERE, type Catalogue, type Etat, type Noel } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
+import { placerSous } from "./Ornements";
 import { musique } from "./musique";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
@@ -245,6 +246,14 @@ export function BoutonNoel({ etat, majEtat, toast, aller }: P) {
   const [jeu, setJeu] = useState(false);
   const [annonce, setAnnonce] = useState<{ texte: string; pct: number; k: number } | null>(null);
   const boite = useRef<HTMLDivElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<ReturnType<typeof placerSous>>(null);
+  useEffect(() => {
+    const maj = () => setPlace(placerSous(bouton.current, 352));
+    maj();
+    window.addEventListener("resize", maj);
+    return () => window.removeEventListener("resize", maj);
+  }, [ouvert, annonce]);
   const [maintenant, setMaintenant] = useState(() => Date.now());
   useEffect(() => { if (!ouvert) return; setMaintenant(Date.now()); const i = setInterval(() => setMaintenant(Date.now()), 30000); return () => clearInterval(i); }, [ouvert]);
 
@@ -282,7 +291,7 @@ export function BoutonNoel({ etat, majEtat, toast, aller }: P) {
   const pastille = !N.ouvert ? "" : reclamable(N) ? "!" : N.restantes > 0 ? String(N.restantes) : "";
   return (
     <div ref={boite} className="relative">
-      <button type="button" data-tuto="hud-noel" onClick={() => { setAnnonce(null); setOuvert((o) => !o); }} className={`pe-rond relative ${ouvert ? "pe-rond-on" : ""}`} aria-label="Événement de Noël" aria-expanded={ouvert}>
+      <button ref={bouton} type="button" data-tuto="hud-noel" onClick={() => { setAnnonce(null); setOuvert((o) => !o); }} className={`pe-rond relative ${ouvert ? "pe-rond-on" : ""}`} aria-label="Événement de Noël" aria-expanded={ouvert}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={ECLAT} alt="" className={`h-7 w-auto object-contain drop-shadow-[0_0_6px_rgba(160,215,255,.8)] ${N.ouvert ? "" : "opacity-60 grayscale-[.5]"}`} />
         {!N.ouvert && <img src="/peche/icones/cadenas.webp" alt="" className="absolute -bottom-0.5 -right-0.5 h-4 w-4 object-contain" />}
@@ -291,8 +300,8 @@ export function BoutonNoel({ etat, majEtat, toast, aller }: P) {
 
       {/* « Mission accomplie » : glisse depuis l'icône */}
       {annonce && !ouvert && (
-        <button type="button" key={annonce.k} onClick={() => { setAnnonce(null); setOuvert(true); }} className="pe-annonce-noel absolute right-0 top-12 z-40 w-64 overflow-hidden rounded-2xl border border-[#bfe6ff]/45 bg-[#0e1a36]/95 p-2.5 text-left shadow-[0_10px_30px_rgba(0,0,0,.5),0_0_24px_rgba(140,200,255,.25)] backdrop-blur">
-          <span className="absolute -top-1.5 right-4 h-3 w-3 rotate-45 border-l border-t border-[#bfe6ff]/45 bg-[#0e1a36]" />
+        <button type="button" key={annonce.k} onClick={() => { setAnnonce(null); setOuvert(true); }} style={place ? { ...place.panneau, width: 256, left: Math.max(8, (place.panneau.left as number) + (place.panneau.width as number) - 256) } : undefined} className="pe-annonce-noel z-[80] overflow-hidden rounded-2xl border border-[#bfe6ff]/45 bg-[#0e1a36]/95 p-2.5 text-left shadow-[0_10px_30px_rgba(0,0,0,.5),0_0_24px_rgba(140,200,255,.25)] backdrop-blur">
+          <span className="absolute -top-1.5 h-3 w-3 rotate-45 border-l border-t border-[#bfe6ff]/45 bg-[#0e1a36]" style={{ left: place ? place.pointe + (place.panneau.left as number) - Math.max(8, (place.panneau.left as number) + (place.panneau.width as number) - 256) : 200 }} />
           <span className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ECLAT} alt="" className="h-7 w-auto" />
@@ -310,8 +319,8 @@ export function BoutonNoel({ etat, majEtat, toast, aller }: P) {
 
       {/* petit panneau sous l'icône */}
       {ouvert && (
-        <div className="pe-pop absolute right-0 top-12 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-[#bfe6ff]/30 bg-[#0e1a36]/[.97] p-3 text-left shadow-2xl backdrop-blur">
-          <span className="absolute -top-1.5 right-4 h-3 w-3 rotate-45 border-l border-t border-[#bfe6ff]/30 bg-[#0e1a36]" />
+        <div style={place?.panneau} className="pe-pop z-[80] rounded-2xl border border-[#bfe6ff]/30 bg-[#0e1a36]/[.97] p-3 text-left shadow-2xl backdrop-blur">
+          <span className="absolute -top-1.5 h-3 w-3 rotate-45 border-l border-t border-[#bfe6ff]/30 bg-[#0e1a36]" style={{ left: place?.pointe ?? 0 }} />
           <div className="mb-2 flex items-center gap-2">
             <p className="flex-1 font-display text-base font-bold text-white">Noël au Nébularium</p>
             <Eclats n={N.eclats} />

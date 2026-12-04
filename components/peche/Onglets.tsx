@@ -2,11 +2,12 @@
 
 // Boutique, missions du jour et collection de la Pêche aux étoiles.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
+import { placerSous } from "./Ornements";
 import Fusion from "./Fusion";
 import Union from "./Union";
 import { EvenementNoel } from "./Noel";
@@ -562,4 +563,160 @@ function defilerVers(el: HTMLElement) {
   if (!boite) return;
   const b = boite.getBoundingClientRect(), e = el.getBoundingClientRect();
   boite.scrollTo({ top: boite.scrollTop + e.top - b.top - (b.height - e.height) / 2, behavior: "smooth" });
+}
+
+// ── Missions : petit panneau sous l'icône du haut de l'écran ──
+// Deux onglets (Principale = l'Histoire, Quotidienne = les missions du jour), se replie dès qu'on touche ailleurs.
+
+export function BoutonMissions(p: P & { actif?: boolean }) {
+  const { etat, majEtat, toast, aller } = p;
+  const h = etat.histoire;
+  const restantes = etat.missions.filter((m) => !m.faite).length;
+  const toutes = restantes === 0;
+  const [ouvert, setOuvert] = useState(false);
+  const [onglet, setOnglet] = useState<"principale" | "quotidienne">("quotidienne");
+  const [occupe, setOccupe] = useState(false);
+  const boite = useRef<HTMLDivElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
+  const [place, setPlace] = useState<ReturnType<typeof placerSous>>(null);
+  useEffect(() => {
+    const maj = () => setPlace(placerSous(bouton.current, 336));
+    maj();
+    window.addEventListener("resize", maj);
+    return () => window.removeEventListener("resize", maj);
+  }, [ouvert]);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    const ailleurs = (e: PointerEvent) => { if (boite.current && !boite.current.contains(e.target as Node)) setOuvert(false); };
+    const echap = (e: KeyboardEvent) => { if (e.key === "Escape") setOuvert(false); };
+    document.addEventListener("pointerdown", ailleurs, true);
+    document.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("pointerdown", ailleurs, true); document.removeEventListener("keydown", echap); };
+  }, [ouvert]);
+
+  const ouvrir = () => {
+    if (ouvert) { setOuvert(false); return; }
+    setOnglet(h.pret || (toutes && !h.fini) ? "principale" : "quotidienne");
+    setOuvert(true);
+    signaler("missions");
+  };
+  const faire = async (action: string, ok: (n: Etat) => string) => {
+    if (occupe) return;
+    setOccupe(true);
+    try { const n = await appel(action); majEtat(n); musique.tinte(); toast(ok(n), "ok"); } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe(false);
+  };
+  const ou: Record<string, string> = { peche: "peche", nebularium: "nebularium", fusion: "fusion", boutique: "nebularium" };
+  const pastille = h.pret ? "!" : restantes ? String(restantes) : !etat.discord.pris ? "cadeau" : "";
+
+  return (
+    <div ref={boite} className="relative">
+      <button ref={bouton} type="button" data-tuto="hud-missions" onClick={ouvrir} className={`pe-rond relative ${ouvert || p.actif ? "pe-rond-on" : ""}`} aria-label="Missions" aria-expanded={ouvert}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
+        {pastille && (
+          <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${pastille === "!" ? "bg-[#f4a93b]" : pastille === "cadeau" ? "bg-[#3b1a6e] ring-1 ring-[#ffe7a3]/60" : "bg-[#ff7ec0]"}`}>
+            {pastille === "cadeau" ? <img src="/peche/icones/cadeau.webp" alt="" className="-m-0.5 h-4 w-4 object-contain" /> : pastille}
+          </span>
+        )}
+      </button>
+
+      {ouvert && (
+        <div style={place?.panneau} className="pe-pop z-[80] rounded-2xl border border-[#ffe7a3]/25 bg-[#1a0f38]/[.97] p-3 text-left shadow-[0_18px_50px_rgba(0,0,0,.55)] backdrop-blur">
+          <span className="absolute -top-1.5 h-3 w-3 rotate-45 border-l border-t border-[#ffe7a3]/25 bg-[#1a0f38]" style={{ left: place?.pointe ?? 0 }} />
+          {/* onglets */}
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-white/5 p-0.5" role="tablist">
+            {([["principale", "Principale", h.pret ? "!" : ""], ["quotidienne", "Quotidienne", restantes ? String(restantes) : ""]] as const).map(([k, nom, b]) => (
+              <button key={k} type="button" role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)} className={`flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e] shadow" : "text-ink-soft hover:text-ink"}`}>
+                {nom}
+                {b && <span className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] text-white ${k === "principale" ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>{b}</span>}
+              </button>
+            ))}
+          </div>
+
+          {onglet === "principale" ? (
+            h.fini ? (
+              <p className="py-4 text-center text-sm text-ink">Tu as terminé toute l&apos;histoire. Bravo !</p>
+            ) : (
+              <div>
+                <div className="flex items-center gap-2 text-[11px] text-ink-soft">
+                  <span className="font-semibold text-[#ffe7a3]">Chapitre {h.i + 1}</span>
+                  <div className="flex flex-1 gap-0.5">{Array.from({ length: h.total }, (_, k) => <span key={k} className={`h-1 flex-1 rounded-full ${k < h.i ? "bg-[#ffe7a3]/60" : k === h.i ? "bg-[#ffe7a3]" : "bg-white/10"}`} />)}</div>
+                  <span className="tabular-nums">{h.i + 1}/{h.total}</span>
+                </div>
+                <div className="mt-2.5 flex gap-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/peche/creatures/scintil-2.webp" alt="" className="h-10 w-10 shrink-0 object-contain" />
+                  <div className="min-w-0">
+                    <p className="text-base font-semibold italic leading-tight text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif" }}>{h.titre}</p>
+                    <p className="mt-0.5 text-[11px] italic leading-snug text-ink-soft/80">« {h.texte} »</p>
+                  </div>
+                </div>
+                <div className="mt-2.5 rounded-xl bg-white/5 px-2.5 py-2">
+                  <p className="text-xs font-semibold text-ink">{h.objectif}</p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#ffd36b] to-[#ffb3e6]" style={{ width: `${Math.min(100, ((h.n || 0) / (h.but || 1)) * 100)}%` }} /></div>
+                    <span className="text-[11px] tabular-nums text-ink-soft">{h.n} / {h.but}</span>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
+                  {h.gain?.poussiere ? <Prix n={h.gain.poussiere} /> : null}
+                  {Object.entries(h.gain?.objets || {}).map(([k, n]) => (
+                    <span key={k} className="inline-flex items-center gap-1 rounded-full bg-white/5 px-1.5 py-0.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={ICONE_OBJET[k]} alt="" className="h-3.5 w-3.5 object-contain" />{n} {NOMS_OBJETS[k] || k}
+                    </span>
+                  ))}
+                  <span className="rounded-full bg-white/5 px-1.5 py-0.5">+ niveau</span>
+                </div>
+                <button type="button" onClick={() => faire("histoire", (n) => `Chapitre terminé : ${String(n.resultat?.chapitre || "")}`)} disabled={!h.pret || occupe} className="pe-bouton pe-or mt-2.5 w-full rounded-full py-1.5 text-sm font-bold disabled:opacity-40">
+                  {h.pret ? "Terminer le chapitre" : "En cours…"}
+                </button>
+              </div>
+            )
+          ) : (
+            <div>
+              <ul className="space-y-1.5">
+                {etat.missions.map((m) => (
+                  <li key={m.cle} className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 ${m.faite ? "bg-[#8ff0b5]/[.07]" : "bg-white/[.04]"}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/peche/icones/${m.icone}.webp`} alt="" className={`h-8 w-8 shrink-0 object-contain ${m.faite ? "opacity-60" : ""}`} />
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-xs font-semibold leading-tight ${m.faite ? "text-[#8ff0b5]" : "text-ink"}`}>{m.texte}</p>
+                      {!m.faite ? (
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#c79bff] to-[#ffb3e6]" style={{ width: `${(m.n / m.but) * 100}%` }} /></div>
+                          <span className="text-[10px] tabular-nums text-ink-soft">{m.n}/{m.but}</span>
+                        </div>
+                      ) : <p className="text-[10px] text-[#8ff0b5]/80">Faite ✓</p>}
+                    </div>
+                    {m.faite ? <span className="text-[11px] text-[#8ff0b5]">+{nombre(m.gain)}</span> : (
+                      <button type="button" onClick={() => { setOuvert(false); aller(ou[m.icone] || "nebularium"); }} className="shrink-0 rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold text-ink hover:bg-white/20" title={`Gain : ${nombre(m.gain)} Poussière d'étoile`}>
+                        <Prix n={m.gain} />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className={`mt-2.5 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 ${toutes && !etat.discord.pris ? "border-[#ffe7a3]/50 bg-[#ffe7a3]/10" : "border-white/10 bg-white/[.03]"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/peche/objets/sac-poussiere.webp" alt="" className={`h-9 w-9 shrink-0 object-contain ${toutes && !etat.discord.pris ? "pe-flotte" : "opacity-70"}`} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-ink">Cadeau du jour sur Discord</p>
+                  <p className="truncate text-[10px] text-ink-soft">{etat.discord.label}</p>
+                </div>
+                {etat.discord.pris ? <span className="text-[11px] font-semibold text-[#8ff0b5]">Reçu ✓</span> : (
+                  <button type="button" disabled={!toutes || occupe} onClick={() => faire("cadeau", (n) => `Cadeau envoyé sur ton compte Discord : ${(n.resultat?.given || []).join(", ").replace(/\*\*/g, "").replace(/\p{Extended_Pictographic}|️/gu, "").replace(/\s+/g, " ").trim() || n.discord.label}`)} className="pe-bouton shrink-0 rounded-full bg-gradient-to-b from-[#ffe08a] to-[#f4a93b] px-3 py-1 text-[11px] font-bold text-[#3b1a6e] disabled:opacity-40">
+                    {toutes ? "Récupérer" : `${etat.missions.length - restantes}/${etat.missions.length}`}
+                  </button>
+                )}
+              </div>
+              <p className="mt-2 text-center text-[10px] text-ink-soft/60">Nouvelles missions chaque jour à minuit</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
