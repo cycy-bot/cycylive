@@ -33,7 +33,7 @@ export function precharger(srcs: string[]) {
 export const srcCreature = (e: string, s: number, dodo = false) => `/peche/creatures/${e}${dodo ? "-dodo" : ""}-${s}.webp`;
 export const srcDeco = (cle: string) => `/peche/decos/${cle}.webp`;
 // toutes les espèces ont maintenant leur version « yeux fermés » (bonheur, clignement)
-export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis", "vapeurine", "nenulotl", "volcrabe", "jardinorte", "pixidrake", "nyctopus", "givrou"]);
+export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis", "vapeurine", "nenulotl", "volcrabe", "jardinorte", "pixidrake", "nyctopus", "givrou", "flammeche", "ondea", "nautilith", "lucioline", "geodelle", "petaline", "moussiron"]);
 
 export type Mode = "queue" | "meduse" | "pieuvre" | "ailes" | "serpent" | "vertical" | "flotte" | "crabe" | "axolotl" | "bulle" | "souple" | "etoile";
 export const MODES: Record<string, Mode> = {
@@ -44,6 +44,7 @@ export const MODES: Record<string, Mode> = {
   vapeurine: "souple", nenulotl: "axolotl", volcrabe: "crabe", jardinorte: "flotte", pixidrake: "flotte", nyctopus: "pieuvre",
   // événement de Noël
   givrou: "souple",
+  flammeche: "axolotl", ondea: "queue", nautilith: "flotte", lucioline: "flotte", geodelle: "crabe", petaline: "queue", moussiron: "queue",
 };
 // Un stade peut bouger autrement que les autres (le bébé Bulloto vit dans une bulle)
 const MODES_STADE: Record<string, Mode> = { "bulloto-1": "bulle" };
@@ -57,6 +58,7 @@ const CARRURE: Record<string, number> = {
   celestiale: 1.6, draconis: 1.38, givrou: 1.3, nyctopus: 1.3, orbitorte: 1.22, pieuvrastre: 1.15, pixidrake: 1.15,
   aurorae: 1.1, jardinorte: 1.1, lanterne: 1.05, vapeurine: 0.98, bulloto: 0.95, nenulotl: 0.92, hippocosme: 0.88,
   meduzaline: 0.85, volcrabe: 0.85, comete: 0.8, meteocrabe: 0.72, scintil: 0.66,
+  flammeche: 1.0, ondea: 0.9, nautilith: 0.95, lucioline: 0.78, geodelle: 0.85, petaline: 0.92, moussiron: 0.9,
 };
 export function tailleCreature(e: string, s: number, _rarete?: string): [number, number] {
   const d = IMG_CREATURES[`${e}-${s}`] || [300, 300, 300];
