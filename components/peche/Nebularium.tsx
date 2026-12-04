@@ -20,7 +20,7 @@ import {
 type Agent = {
   id: number; e: string; s: number; rarete: string; x: number; y: number; z: number; tx: number; ty: number; tz: number; vx: number; vy: number;
   face: number; faceCible: number; tourneP: number; incl: number; ph: number; w: number; h: number; attente: number; dodo: number; cligne: number; saut: number; bonheur: number;
-  ech: number; echX: number; sombre: number; force: number;
+  ech: number; echX: number; sombre: number; force: number; anim: number;
 };
 type Effet = { type: "objet" | "jouet" | "brosse" | "texte"; id?: number; src?: string; texte?: string; couleur?: string; x?: number; y?: number; t0: number; duree: number; petit?: boolean };
 
@@ -82,6 +82,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   machines.current.recolteur = etat.auto?.machines.recolteur?.n || 0;
   machines.current.parTap = etat.coeur.parTap;
   const montrer = useRef<Record<string, number>>({});
+  const tutoFini = useRef(etat.tuto.fini);
+  tutoFini.current = etat.tuto.fini;
   const boosts = useRef({ etat: {} as Record<string, { fin: number; pret: number }>, recu: Date.now() });
   useEffect(() => { boosts.current = { etat: etat.boosts || {}, recu: Date.now() }; }, [etat.boosts]);
   const actifRef = useRef(actif);
@@ -101,9 +103,9 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       const [w, h] = tailleCreature(c.e, c.s, c.rarete);
       const a = m.get(c.id);
       if (a) { if (a.s !== c.s) { a.s = c.s; a.w = w; a.h = h; } continue; }
-      const p = cible(c.e);
+      const p = cible(c.e, c.s);
       const face = DE_FACE.has(c.e) ? -1 : Math.random() < 0.5 ? -1 : 1;
-      m.set(c.id, { id: c.id, e: c.e, s: c.s, rarete: c.rarete, x: p[0], y: p[1], z: p[2], tx: p[0], ty: p[1], tz: p[2], vx: 0, vy: 0, face, faceCible: face, tourneP: -1, incl: 0, ph: Math.random() * 10, w, h, attente: Math.random() * 2, dodo: 0, cligne: 2 + Math.random() * 4, saut: 0, bonheur: 0, ech: 1, echX: 1, sombre: 0, force: 1 });
+      m.set(c.id, { id: c.id, e: c.e, s: c.s, rarete: c.rarete, x: p[0], y: p[1], z: p[2], tx: p[0], ty: p[1], tz: p[2], vx: 0, vy: 0, face, faceCible: face, tourneP: -1, incl: 0, ph: Math.random() * 10, w, h, attente: Math.random() * 2, dodo: 0, cligne: 2 + Math.random() * 4, saut: 0, bonheur: 0, ech: 1, echX: 1, sombre: 0, force: 1, anim: Math.random() * 20 });
     }
   }, [etat.creatures]);
 
@@ -354,7 +356,8 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
 
       const actifs = [...agents.current.values()];
       for (const a of actifs) {
-        bouger(a, dt, t);
+        // la créature dont la fiche est ouverte ralentit ; pendant le tutoriel tout le monde nage calmement
+        bouger(a, dt, t, (v.choisie === a.id ? 0.35 : 1) * (tutoFini.current ? 1 : 0.4));
         const dessin = () => dessinerAgent(c, a, t, v.choisie === a.id, v.decorer, k);
         // chaque créature se range selon sa profondeur dans la bulle : devant ou derrière les décorations
         items.push({ y: MODES[a.e] === "crabe" ? a.y + (a.h * a.ech) / 2 : (hautIlot(a.x / W) + 0.03 + a.z * 0.17) * H + 1, dessin });
@@ -484,7 +487,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       c.restore();
     }
     dessinerVivante(c, i, {
-      x: a.x, y, w: a.w, h: a.h, mode: modeDe(a.e, a.s), t, ph: a.ph, face: a.face, force: a.force * (a.bonheur > t ? 1.2 : 1),
+      x: a.x, y, w: a.w, h: a.h, mode: modeDe(a.e, a.s), t: a.anim, ph: a.ph, face: a.face, force: a.force * (a.bonheur > t ? 1.2 : 1),
       echelle: a.ech * (1 + Math.sin(t * 2 + a.ph) * 0.012) * (1 + saut * 0.05), echelleX: a.echX, etirement: 1 + a.sombre * 0.12 - saut * 0.03,
       incl: a.incl, brume: crabe ? 0 : (1 - a.z) * 0.26, sombre: a.sombre, k, alpha: attenue ? 0.45 : 1,
     });
@@ -885,57 +888,85 @@ export function Barre({ v, max, couleur, fine }: { v: number; max: number; coule
 // peut pas tourner sur place), avance et recule en profondeur (plus petite et brumeuse
 // au loin), s'incline dans le sens de la nage et fait de vrais demi-tours.
 
-function cible(e: string, depuis?: [number, number]): [number, number, number] {
-  if (MODES[e] === "crabe") {
+// Comment chaque créature se déplace :
+//  • « nage » : elle traverse le Nébularium de gauche à droite, pique parfois vers le haut ou le bas ;
+//  • « vertical » : la méduse et l'hippocampe montent et descendent surtout ;
+//  • « bulle » : le bébé axolotl dans sa bulle dérive tout doucement ;
+//  • « crabe » : il trottine sur l'îlot.
+type Style = "nage" | "vertical" | "bulle" | "crabe";
+const styleDe = (e: string, s: number): Style => {
+  const m = modeDe(e, s);
+  return m === "crabe" ? "crabe" : m === "bulle" ? "bulle" : m === "meduse" || m === "vertical" ? "vertical" : "nage";
+};
+// vitesse de croisière (pixels de scène par seconde) et nervosité (accélération)
+const ALLURE: Record<string, [number, number]> = {
+  comete: [105, 1.3], aurorae: [95, 1], draconis: [85, 1], lanterne: [80, 1.1], bulloto: [70, 1.1],
+  pieuvrastre: [62, 1.6], celestiale: [52, 0.6], orbitorte: [42, 0.7], scintil: [40, 0.9],
+  hippocosme: [38, 0.9], meduzaline: [34, 0.8], meteocrabe: [26, 2],
+};
+const bornes = (x: number, y: number): [number, number] => [Math.min(BULLE.x1 + 60, Math.max(BULLE.x0 - 60, x)), Math.min(BULLE.y1, Math.max(BULLE.y0, y))];
+
+function cible(e: string, s: number, depuis?: [number, number]): [number, number, number] {
+  const st = styleDe(e, s);
+  if (st === "crabe") {
     const x = 0.24 + Math.random() * 0.52;
     const y = hautIlot(x) + 0.06 + Math.random() * 0.12;
     return [x * W, y * H, 1];
   }
+  const [x0, y0] = depuis || [BULLE.x0 + Math.random() * (BULLE.x1 - BULLE.x0), BULLE.y0 + Math.random() * (BULLE.y1 - BULLE.y0)];
   for (let i = 0; i < 30; i++) {
-    const x = BULLE.x0 + Math.random() * (BULLE.x1 - BULLE.x0), y = BULLE.y0 + Math.random() * (BULLE.y1 - BULLE.y0);
-    // de petites promenades : la prochaine destination n'est jamais très loin
-    if (depuis && Math.hypot(x - depuis[0], y - depuis[1]) > 340) continue;
-    if (Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r + 90) continue; // pas sur le Cœur
-    if (y < 610 && y > 150) return [x, y, 0.15 + Math.random() * 0.85];
+    let x: number, y: number;
+    if (!depuis) { x = x0; y = y0; }
+    else if (st === "bulle") { x = x0 + (Math.random() - 0.5) * 260; y = y0 + (Math.random() - 0.5) * 160; }
+    else if (st === "vertical") {
+      // surtout vers le haut ou vers le bas, un peu de côté
+      const monte = y0 > (BULLE.y0 + BULLE.y1) / 2 ? Math.random() < 0.8 : Math.random() < 0.2;
+      x = x0 + (Math.random() - 0.5) * 220;
+      y = y0 + (monte ? -1 : 1) * (150 + Math.random() * 230);
+    } else {
+      // une vraie traversée : vers l'autre côté de la bulle, souvent en restant à la même hauteur, parfois en piquant
+      const autreCote = Math.random() < 0.75;
+      x = autreCote ? (x0 < 768 ? 880 + Math.random() * 520 : 140 + Math.random() * 520) : x0 + (Math.random() - 0.5) * 700;
+      const pique = Math.random() < 0.3;
+      y = y0 + (Math.random() - 0.5) * (pique ? 600 : 220);
+    }
+    [x, y] = bornes(x, y);
+    if (Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r + 60) continue; // pas de pause sur le Cœur
+    return [x, y, 0.15 + Math.random() * 0.85];
   }
-  return [depuis?.[0] ?? 768, depuis?.[1] ?? 400, 0.6];
+  return [x0, y0, 0.6];
 }
 
-// Allure de chaque espèce : [vitesse, nervosité (accélération), ampleur des ondulations]
-// méduse lente qui pousse, baleine lente et ample, pieuvre par à-coups, raie et poissons fluides et plus vifs
-const ALLURE: Record<string, [number, number, number]> = {
-  meduzaline: [0.5, 0.8, 0.6], celestiale: [0.75, 0.55, 1.2], orbitorte: [0.65, 0.7, 0.6], hippocosme: [0.8, 0.9, 0.5],
-  pieuvrastre: [0.95, 1.6, 0.6], scintil: [0.85, 0.9, 1], bulloto: [1, 1, 1.1], lanterne: [1.15, 1.1, 1],
-  draconis: [1.2, 1, 1.6], comete: [1.3, 1.2, 1.2], aurorae: [1.35, 1.1, 1.5], meteocrabe: [1, 1, 0],
-};
-function bouger(a: Agent, dt: number, t: number) {
-  const [allure, nerf, ampleur] = ALLURE[a.e] || [1, 1, 1];
+function bouger(a: Agent, dt: number, t: number, frein = 1) {
   const mode = MODES[a.e];
-  const crabe = mode === "crabe";
-  // des déplacements lents et posés : avec beaucoup de créatures, l'aquarium reste calme
-  const vMax = (crabe ? 26 : (16 + 12 / a.s) * allure) * (a.bonheur > t ? 1.3 : 1);
+  const st = styleDe(a.e, a.s);
+  const crabe = st === "crabe";
+  const [croisiere, nerf] = st === "bulle" ? [13, 0.5] : ALLURE[a.e] || [60, 1];
+  const vMax = croisiere * (a.s === 1 ? 0.85 : 1) * (a.bonheur > t ? 1.25 : 1) * frein;
   let vise = 0;
   if (a.attente > 0) {
     a.attente -= dt;
-    // sur place : elle flotte doucement au lieu de s'arrêter net
-    a.vx += (Math.sin(t * 0.4 + a.ph) * 3 - a.vx) * Math.min(1, dt * 1.2);
-    a.vy += (Math.cos(t * 0.35 + a.ph) * 2 - a.vy) * Math.min(1, dt * 1.2);
-    if (a.attente <= 0) { const [x, y, z] = cible(a.e, [a.x, a.y]); a.tx = x; a.ty = y; a.tz = z; }
+    // petite pause : elle glisse sur son élan puis flotte doucement
+    const amort = Math.min(1, dt * (st === "nage" ? 0.9 : 1.4));
+    a.vx += (Math.sin(t * 0.4 + a.ph) * 3 - a.vx) * amort;
+    a.vy += (Math.cos(t * 0.35 + a.ph) * 2 - a.vy) * amort;
+    if (a.attente <= 0) { const [x, y, z] = cible(a.e, a.s, [a.x, a.y]); a.tx = x; a.ty = y; a.tz = z; }
   } else {
     const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 16) a.attente = crabe ? 2 + Math.random() * 4 : 3 + Math.random() * 6;
-    let v = vMax * Math.min(1, d / 180);
-    // la méduse et la pieuvre avancent par poussées, au rythme de leur ombrelle
-    // (au même rythme que l'animation de l'ombrelle : la poussée suit chaque contraction)
-    if (mode === "meduse") { const x = ((t * 0.55 + a.ph * 0.3) % 1 + 1) % 1; v *= 0.3 + 1.5 * (x < 0.55 ? Math.sin((x / 0.55) * Math.PI) : 0); }
-    // la pieuvre : de petits à-coups, une détente puis une glissade
-    if (mode === "pieuvre") v *= 0.35 + 1.4 * Math.pow(Math.max(0, Math.sin(t * 1.3 + a.ph)), 2);
+    if (d < 24) a.attente = crabe ? 2 + Math.random() * 4 : st === "bulle" ? 2 + Math.random() * 4 : st === "vertical" ? 0.8 + Math.random() * 2.2 : 0.4 + Math.random() * 2;
+    // elle ralentit en approchant, sans s'arrêter net
+    let v = vMax * Math.max(0.3, Math.min(1, d / 220));
+    // méduse : poussées au rythme de l'ombrelle (même horloge que l'animation)
+    if (mode === "meduse") { const x = ((a.anim * 0.55 + a.ph * 0.3) % 1 + 1) % 1; v *= 0.25 + 1.6 * (x < 0.55 ? Math.sin((x / 0.55) * Math.PI) : 0); }
+    // pieuvre : à-coups (les bras se referment, elle file, puis glisse)
+    if (mode === "pieuvre") v *= 0.3 + 1.5 * Math.pow(Math.max(0, Math.sin(a.anim * 1.3 + a.ph)), 2);
     // le crabe trottine par petits pas
     if (crabe) v *= 0.55 + 0.45 * Math.abs(Math.sin(t * 4.5 + a.ph));
-    // petite ondulation de trajectoire
-    const ox = (-dy / d) * Math.sin(t * 0.5 + a.ph) * 0.2 * ampleur, oy = (dx / d) * Math.sin(t * 0.5 + a.ph) * 0.2 * ampleur;
-    const vx = (dx / d + ox) * v, vy = (dy / d + oy) * v * (crabe ? 0.5 : 0.85);
-    const acc = (crabe ? 60 : 18 * nerf) * dt;
+    // légère ondulation de trajectoire (plus marquée pour la raie et le dragon)
+    const ond = mode === "ailes" || mode === "serpent" ? 0.28 : 0.15;
+    const ox = (-dy / d) * Math.sin(t * 0.7 + a.ph) * ond, oy = (dx / d) * Math.sin(t * 0.7 + a.ph) * ond;
+    const vx = (dx / d + ox) * v, vy = (dy / d + oy) * v * (crabe ? 0.5 : 1);
+    const acc = (crabe ? 60 : vMax * 0.9 * nerf) * dt;
     const ax = vx - a.vx, ay = vy - a.vy, am = Math.hypot(ax, ay);
     const f = am > acc ? acc / am : 1;
     a.vx += ax * f; a.vy += ay * f;
@@ -946,7 +977,10 @@ function bouger(a: Agent, dt: number, t: number) {
   a.x += a.vx * dt; a.y += a.vy * dt;
   a.z += (a.tz - a.z) * Math.min(1, dt * 0.15);
   const vit = Math.hypot(a.vx, a.vy);
-  a.force = crabe ? 1 : 0.85 + Math.min(1, vit / Math.max(1, vMax)) * 0.3;
+  const effort = Math.min(1.2, vit / Math.max(1, vMax));
+  a.force = crabe ? 1 : 0.6 + Math.min(1, effort) * 0.7;
+  // nageoires, queue et tentacules battent plus vite quand elle avance vite (sans à-coup : on intègre le temps)
+  a.anim += dt * (mode === "meduse" || mode === "pieuvre" || st === "bulle" ? 1 : 0.55 + 1.15 * effort);
 
   // demi-tour (espèces de profil) : la créature s'aplatit, passe de profil, puis repart de l'autre côté
   if (!DE_FACE.has(a.e)) {
@@ -968,7 +1002,7 @@ function bouger(a: Agent, dt: number, t: number) {
   let incl = 0;
   if (crabe) incl = 0;
   else if (DE_FACE.has(a.e) || mode === "vertical") incl = (a.vx / s) * 0.14;
-  else incl = (-a.vy / s) * 0.22 * (a.face < 0 ? 1 : -1);
+  else incl = Math.max(-0.45, Math.min(0.45, (-a.vy / s) * 0.4)) * (a.face < 0 ? 1 : -1);
   a.incl += (incl - a.incl) * Math.min(1, dt * 1.2);
 
   // taille selon la profondeur (le crabe : selon sa place sur l'îlot)

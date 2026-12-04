@@ -90,7 +90,7 @@ export function dessinerCreature(c: CanvasRenderingContext2D, im: HTMLImageEleme
   const iw = im.naturalWidth, ih = im.naturalHeight;
   // la « force » (créature heureuse, qui nage vite) n'agit que sur l'amplitude, jamais sur la vitesse du rythme :
   // multiplier le temps par un facteur variable ferait sauter la phase, d'où des frétillements brusques
-  const f = 0.85 + 0.15 * Math.min(1.6, Math.max(0.6, force));
+  const f = 0.55 + 0.45 * Math.min(1.6, Math.max(0.6, force)); // nage lente : petits mouvements ; nage rapide : grands battements
   c.save();
   c.translate(x, y);
   if (dir > 0) c.scale(-1, 1);
