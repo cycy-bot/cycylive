@@ -10,7 +10,7 @@ import { DispositionScene } from "./Cadre";
 import { NomCreature } from "./NomCreature";
 import { avantDeco, effetsDeco } from "./effetsDecos";
 import { dessinerCiel, fondProfond } from "./ciel";
-import { Icone, IconeJeu } from "./Ornements";
+import { Icone } from "./Ornements";
 import { musique } from "./musique";
 import type { Jeu } from "./PecheEtoiles";
 import {
@@ -25,6 +25,7 @@ type Agent = {
 type Effet = { type: "objet" | "jouet" | "brosse" | "texte"; id?: number; src?: string; texte?: string; couleur?: string; x?: number; y?: number; t0: number; duree: number; petit?: boolean };
 
 const STADES = ["Bébé", "Jeune", "Adulte"];
+const FILTRES_DECO = [["tout", "Tout"], ["pouvoir", "À pouvoir"], ["sol", "Au sol"], ["air", "Flottantes"], ["posees", "Posées"], ["rangees", "Rangées"]] as const;
 const COEUR_IMG = "/peche/objets/coeur.webp";
 const BULLE_IMG = "/peche/objets/bulle.webp";
 const COFFRE_IMG = "/peche/objets/coffre.webp";
@@ -52,9 +53,16 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   const [choisie, setChoisie] = useState<number | null>(null);
   const [decorer, setDecorer] = useState(false);
   const [themes, setThemes] = useState(false);
-  const [outils, setOutils] = useState(false);
   const [decoChoisie, setDecoChoisie] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
+  // filtre des décorations en mode Décorer
+  const [filtre, setFiltre] = useState<(typeof FILTRES_DECO)[number][0]>("tout");
+  const garderDeco = (k: string) => {
+    const air = cat.decosAir?.includes(k);
+    const pouvoir = !!cat.boosts?.[k];
+    const posee = etat.decos.placees.some((p) => p.cle === k);
+    return filtre === "tout" || (filtre === "pouvoir" && pouvoir) || (filtre === "sol" && !air) || (filtre === "air" && air) || (filtre === "posees" && posee) || (filtre === "rangees" && !posee);
+  };
   // la rangée des créatures peut se replier pour laisser voir tout le Nébularium
   const [replie, setReplie] = useState(false);
   useEffect(() => { try { setReplie(localStorage.getItem("pe-replie") === "1"); } catch { /* rien */ } }, []);
@@ -150,6 +158,18 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     coffreOuvre.current = false;
   };
 
+  // menu « Aménager » du bas de l'écran : décorer ou changer de thème
+  useEffect(() => {
+    const f = (ev: Event) => {
+      const d = (ev as CustomEvent).detail;
+      if (d?.type !== "amenager") return;
+      setChoisie(null);
+      if (d.quoi === "decorer") { setThemes(false); setDecorer(true); signaler("decorer"); }
+      if (d.quoi === "themes") { setDecorer(false); setThemes(true); }
+    };
+    window.addEventListener("pe-evenement", f);
+    return () => window.removeEventListener("pe-evenement", f);
+  }, []);
   // « Voir » depuis la collection : la créature est choisie et sa fiche s'ouvre
   useEffect(() => {
     const f = (ev: Event) => { const d = (ev as CustomEvent).detail; if (d?.type === "voir-creature") { setChoisie(Number(d.id)); setDecorer(false); setThemes(false); } };
@@ -540,7 +560,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       if (x > autel.x * W - dw / 2 && x < autel.x * W + dw / 2 && y > autel.y * H - dh && y < autel.y * H) { musique.bloup(); aller("fusion"); return; }
     }
     setChoisie(null);
-    setOutils(false);
   };
   const activerBoost = async (cle: string) => {
     const bo = boosts.current.etat[cle];
@@ -677,27 +696,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
         <div className="pointer-events-auto flex gap-1.5 sm:gap-2">
           {decorer || themes ? (
             <button type="button" data-tuto="decorer" onClick={() => { if (decorer) signaler("decorer-fin"); setDecorer(false); setThemes(false); setDecoChoisie(null); }} className="pe-bouton pe-or rounded-full px-4 py-1.5 text-xs font-bold sm:text-sm">Terminer</button>
-          ) : (
-            <div className="relative">
-              <button type="button" data-tuto="outils" onClick={() => setOutils((o) => !o)} className={`pe-rond ${outils ? "pe-rond-on" : ""}`} aria-label="Aménager le Nébularium" aria-expanded={outils} title="Aménager">
-                <IconeJeu nom="amenager" className="h-7 w-7" />
-              </button>
-              {outils && (
-                <div className="pe-pop absolute right-0 top-12 z-10 grid w-[15rem] grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 shadow-2xl">
-                  {([
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ["outils-decorer", <img key="a" src="/peche/decos/cristaux.webp" alt="" className="h-7 w-7 object-contain" />, "Décorer", () => { setDecorer(true); setChoisie(null); signaler("decorer"); }],
-                    ["outils-themes", <Icone key="b" nom="theme" className="h-7 w-7 text-[#ffe7a3]" />, "Thèmes", () => { setThemes(true); setChoisie(null); }],
-                    ["outils-nommer", <IconeJeu key="c" nom="crayon" className="h-7 w-7" />, "Nommer", () => signaler("renommer")],
-                  ] as const).map(([t, ic, nom, f]) => (
-                    <button key={t} type="button" data-tuto={t} onClick={() => { setOutils(false); f(); }} className="flex flex-col items-center gap-1 rounded-xl bg-white/5 px-2 py-2 text-[11px] font-semibold text-ink hover:bg-white/10">
-                      {ic}{nom}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
       {etat.creatures.length === 0 && !decorer && (
@@ -729,8 +728,13 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
                 </>
               )}
             </div>
+            <div className="flex gap-1 overflow-x-auto px-1 pb-1.5">
+              {FILTRES_DECO.map(([f, nom]) => (
+                <button key={f} type="button" onClick={() => setFiltre(f)} className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${filtre === f ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-white/5 text-ink-soft hover:bg-white/10"}`}>{nom}</button>
+              ))}
+            </div>
             <div className="flex gap-1.5 overflow-x-auto pb-1">
-              {etat.decos.possedees.map((k) => {
+              {etat.decos.possedees.filter((k) => garderDeco(k)).map((k) => {
                 const posee = etat.decos.placees.some((p) => p.cle === k);
                 return (
                   <button key={k} type="button" data-tuto={`deco-${k}`} onClick={() => (posee ? setDecoChoisie(k) : placerDeco(k))} className={`relative flex w-16 shrink-0 flex-col items-center rounded-2xl border p-1 text-[10px] leading-tight ${decoChoisie === k ? "border-[#ffe7a3] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`} title={cat.decos[k]?.nom}>

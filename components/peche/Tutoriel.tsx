@@ -50,7 +50,7 @@ const ETAPES: Etape[] = [
   { id: "deco-poser", onglet: "nebularium", cible: ["deco-cristaux"], bulle: "haut", evenement: "deco", texte: "Touche les **Cristaux** pour les poser sur l'îlot." },
   { id: "deco-placer", onglet: "nebularium", cible: ["zone-neb"], bulle: "haut", main: ["decorer"], evenement: "decorer-fin", texte: "Fais **glisser les Cristaux** où tu veux sur le sol, puis touche **Terminer**." },
   { id: "collection", cible: ["dock-collection"], bulle: "haut", quand: (c) => c.vue === "collection", texte: "Ta **Collection** garde toutes tes découvertes. Jette un œil !" },
-  { id: "missions", cible: ["dock-missions"], bulle: "haut", quand: (c) => c.vue === "missions", texte: "Tes **Missions** : l'**Histoire** te guide pas à pas, et les **Missions du jour** offrent un **cadeau sur Discord**." },
+  { id: "missions", cible: ["hud-missions"], pres: true, quand: (c) => c.vue === "missions", texte: "Tes **Missions** : l'**Histoire** te guide pas à pas, et les **Missions du jour** offrent un **cadeau sur Discord**." },
   { id: "fin", don: "fin", bulle: "haut", suivant: "À moi de jouer !", texte: "Tu sais tout ! **+100 Poussière** pour bien commencer. Tu as **3 lancers par jour**, et des **Tickets de pêche** à la boutique pour pêcher plus. Bonne pêche !" },
 ];
 

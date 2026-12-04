@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
-import { appel, ConnexionRequise, nombre, petit, POUSSIERE, type Catalogue, type Etat } from "./api";
+import { appel, ConnexionRequise, nombre, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
 import { Boutique, Collection, Missions } from "./Onglets";
@@ -21,12 +21,12 @@ import { BoutonSon, Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
 
 type Vue = "peche" | "nebularium" | "fusion" | "boutique" | "missions" | "collection";
-const DOCK: { cle: Vue; nom: string }[] = [
+const DOCK: { cle: Vue | "amenager"; nom: string }[] = [
   { cle: "peche", nom: "Pêche" },
   { cle: "collection", nom: "Collection" },
   { cle: "nebularium", nom: "Nébularium" },
   { cle: "boutique", nom: "Boutique" },
-  { cle: "missions", nom: "Missions" },
+  { cle: "amenager", nom: "Aménager" },
 ];
 // la fusion se trouve dans la Collection (et en touchant l'autel posé dans le Nébularium)
 const PANNEAUX: Partial<Record<Vue, string>> = { fusion: "Collection", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
@@ -186,6 +186,7 @@ export default function PecheEtoiles() {
   const missionsFaites = etat ? etat.missions.filter((m) => m.faite).length : 0;
   const [renommer, setRenommer] = useState(false);
   const [inviter, setInviter] = useState(false);
+  const [amenager, setAmenager] = useState(false);
   useEffect(() => {
     const f = (ev: Event) => { if ((ev as CustomEvent).detail?.type === "renommer") setRenommer(true); };
     window.addEventListener("pe-evenement", f);
@@ -248,6 +249,15 @@ export default function PecheEtoiles() {
               <IconeJeu nom="crayon" className="hidden h-4 w-4 shrink-0 opacity-80 md:block" />
             </button>
             <span className="flex-1" />
+            <button type="button" data-tuto="hud-missions" onClick={() => aller("missions")} className={`pe-rond relative ${vue === "missions" ? "pe-rond-on" : ""}`} aria-label="Missions du jour">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/peche/icones/missions.webp" alt="" className="h-7 w-7 object-contain" />
+              {(jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris) && (
+                <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${jeu.etat.histoire.pret ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>
+                  {jeu.etat.histoire.pret ? "!" : missionsFaites < jeu.etat.missions.length ? jeu.etat.missions.length - missionsFaites : <Icone nom="cadeau" className="h-3 w-3" />}
+                </span>
+              )}
+            </button>
             <BoutonSon />
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className={`pe-rond ${menu ? "pe-rond-on" : ""}`} aria-label="Réglages" aria-expanded={menu}><IconeJeu nom="reglages" className="h-6 w-6" /></button>
@@ -266,7 +276,7 @@ export default function PecheEtoiles() {
           </header>
 
           {/* ── Scène ou panneau ── */}
-          <div className="relative min-h-0 flex-1 px-2 sm:px-3" onPointerDown={() => menu && setMenu(false)}>
+          <div className="relative min-h-0 flex-1 px-2 sm:px-3" onPointerDown={() => { if (menu) setMenu(false); if (amenager) setAmenager(false); }}>
             <div className="h-full">
               {scene === "peche" ? <ScenePeche {...jeu} /> : <Nebularium {...jeu} actif={!panneau} />}
             </div>
@@ -301,12 +311,12 @@ export default function PecheEtoiles() {
           <nav className="relative z-20 shrink-0 px-2 pb-2 pt-1 sm:px-4" aria-label="Pêche aux étoiles">
             <div className="mx-auto grid max-w-xl grid-cols-5 items-end rounded-[22px] border border-white/10 bg-[#0f0824]/85 px-1 pb-1.5 pt-1 backdrop-blur">
               {DOCK.map((d) => {
-                const on = vue === d.cle;
+                const on = d.cle === "amenager" ? amenager : vue === d.cle && !amenager;
                 const maison = d.cle === "nebularium";
                 const badge = d.cle === "peche" ? jeu.etat.lancers.max - jeu.etat.lancers.faits : 0;
                 const alerteMissions = d.cle === "missions" && (jeu.etat.histoire.pret || missionsFaites < jeu.etat.missions.length || !jeu.etat.discord.pris);
                 return (
-                  <button key={d.cle} type="button" data-tuto={`dock-${d.cle}`} onClick={() => aller(d.cle)} aria-current={on ? "page" : undefined} className={`pe-dock relative flex flex-col items-center gap-0.5 rounded-2xl py-1 text-[11px] font-semibold ${on ? "text-ink" : "text-ink-soft/70 hover:text-ink"}`}>
+                  <button key={d.cle} type="button" data-tuto={d.cle === "amenager" ? "outils" : `dock-${d.cle}`} onClick={() => { if (d.cle === "amenager") { setAmenager((m) => !m); return; } setAmenager(false); aller(d.cle); }} aria-current={on ? "page" : undefined} aria-expanded={d.cle === "amenager" ? amenager : undefined} className={`pe-dock relative flex flex-col items-center gap-0.5 rounded-2xl py-1 text-[11px] font-semibold ${on ? "text-ink" : "text-ink-soft/70 hover:text-ink"}`}>
                     <span className={`relative flex items-center justify-center rounded-full transition ${maison ? "-mt-6 h-14 w-14 border-2 bg-gradient-to-b from-[#3a1f7a] to-[#1c0f40] shadow-[0_6px_20px_rgba(123,56,255,.45)] " + (on ? "border-[#ffe7a3]" : "border-white/20") : "h-9 w-9"} ${on && !maison ? "bg-white/10" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/peche/icones/${d.cle}.webp`} alt="" className={`${maison ? "h-10 w-10" : "h-8 w-8"} object-contain`} />
@@ -323,6 +333,29 @@ export default function PecheEtoiles() {
                 );
               })}
             </div>
+            {amenager && (
+              <div className="pe-pop absolute bottom-full right-2 z-30 mb-2 w-[16.5rem] rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-2 shadow-2xl backdrop-blur sm:right-[max(.5rem,calc(50%-18rem))]">
+                <button type="button" onClick={() => { setAmenager(false); setRenommer(true); }} className="mb-2 flex w-full items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-left hover:bg-white/10" title="Renommer ton Nébularium">
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate text-sm font-semibold text-ink" style={{ fontFamily: "var(--font-peche), Georgia, serif", fontStyle: "italic" }}>{jeu.etat.nom}</span>
+                    <span className="block text-[10px] text-ink-soft/70">Nébularium niv. {jeu.etat.niveau.n}</span>
+                  </span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/peche/icones/crayon2.webp" alt="Renommer" className="h-5 w-5 object-contain" />
+                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {([
+                    ["outils-decorer", "/peche/decos/cristaux.webp", "Décorer", "decorer"],
+                    ["outils-themes", "/peche/themes/aurore-mini.webp", "Thèmes", "themes"],
+                  ] as const).map(([t, src, nom, quoi]) => (
+                    <button key={t} type="button" data-tuto={t} onClick={() => { setAmenager(false); aller("nebularium"); setTimeout(() => signaler("amenager", { quoi }), 60); }} className="flex flex-col items-center gap-1 rounded-xl bg-white/5 px-2 py-2 text-[11px] font-semibold text-ink hover:bg-white/10">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt="" className={quoi === "themes" ? "h-7 w-10 rounded-md object-cover" : "h-7 w-7 object-contain"} />{nom}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </nav>
 
           {inviter && <Inviter fermer={() => setInviter(false)} />}
