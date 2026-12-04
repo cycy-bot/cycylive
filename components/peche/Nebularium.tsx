@@ -1007,6 +1007,7 @@ const ALLURE: Record<string, [number, number]> = {
   vapeurine: [95, 1.1], nenulotl: [62, 1], volcrabe: [24, 2], jardinorte: [38, 0.7], pixidrake: [78, 1], nyctopus: [58, 1.6],
   givrou: [55, 0.8],
   flammeche: [68, 1], ondea: [55, 0.9], nautilith: [34, 0.8], lucioline: [80, 1.2], geodelle: [24, 2], petaline: [75, 1], moussiron: [38, 0.8],
+  hydracier: [62, 0.9], spectrale: [48, 0.8], abyssine: [58, 1], psychondine: [85, 1], lamantine: [32, 0.7], leviathine: [70, 0.9], fornaxe: [26, 1.6], folletine: [72, 1.1], braisombre: [85, 1.1], mirafox: [30, 1.5], magmorte: [18, 1.8], pyrodrake: [80, 1], horlofee: [90, 1.3], phalene: [60, 1], nocturnelle: [75, 1.2], songelune: [28, 1.4], fongelle: [18, 1.8], ferrolin: [22, 1.7], lithodrake: [22, 1.6], obsidienne: [26, 1.7],
 };
 // à droite, on garde de la marge : le menu du jeu est posé en haut à droite de la scène
 const gauche = () => Math.max(BULLE.x0 - 60, VUE.x0 + 70), droite = () => Math.min(BULLE.x1 - 20, VUE.x1 - VUE.marge - 70);

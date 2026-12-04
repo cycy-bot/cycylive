@@ -33,7 +33,7 @@ export function precharger(srcs: string[]) {
 export const srcCreature = (e: string, s: number, dodo = false) => `/peche/creatures/${e}${dodo ? "-dodo" : ""}-${s}.webp`;
 export const srcDeco = (cle: string) => `/peche/decos/${cle}.webp`;
 // toutes les espèces ont maintenant leur version « yeux fermés » (bonheur, clignement)
-export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis", "vapeurine", "nenulotl", "volcrabe", "jardinorte", "pixidrake", "nyctopus", "givrou", "flammeche", "ondea", "nautilith", "lucioline", "geodelle", "petaline", "moussiron"]);
+export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis", "vapeurine", "nenulotl", "volcrabe", "jardinorte", "pixidrake", "nyctopus", "givrou", "flammeche", "ondea", "nautilith", "lucioline", "geodelle", "petaline", "moussiron", "hydracier", "spectrale", "abyssine", "psychondine", "lamantine", "leviathine", "fornaxe", "folletine", "braisombre", "mirafox", "magmorte", "pyrodrake", "horlofee", "phalene", "nocturnelle", "songelune", "fongelle", "ferrolin", "lithodrake", "obsidienne"]);
 
 export type Mode = "queue" | "meduse" | "pieuvre" | "ailes" | "serpent" | "vertical" | "flotte" | "crabe" | "axolotl" | "bulle" | "souple" | "etoile";
 export const MODES: Record<string, Mode> = {
@@ -45,6 +45,7 @@ export const MODES: Record<string, Mode> = {
   // événement de Noël
   givrou: "souple",
   flammeche: "axolotl", ondea: "queue", nautilith: "flotte", lucioline: "flotte", geodelle: "crabe", petaline: "queue", moussiron: "queue",
+  hydracier: "queue", spectrale: "queue", abyssine: "queue", psychondine: "queue", lamantine: "flotte", leviathine: "souple", fornaxe: "crabe", folletine: "queue", braisombre: "flotte", mirafox: "crabe", magmorte: "crabe", pyrodrake: "flotte", horlofee: "flotte", phalene: "flotte", nocturnelle: "ailes", songelune: "crabe", fongelle: "crabe", ferrolin: "crabe", lithodrake: "crabe", obsidienne: "crabe",
 };
 // Un stade peut bouger autrement que les autres (le bébé Bulloto vit dans une bulle)
 const MODES_STADE: Record<string, Mode> = { "bulloto-1": "bulle" };
@@ -59,6 +60,7 @@ const CARRURE: Record<string, number> = {
   aurorae: 1.1, jardinorte: 1.1, lanterne: 1.05, vapeurine: 0.98, bulloto: 0.95, nenulotl: 0.92, hippocosme: 0.88,
   meduzaline: 0.85, volcrabe: 0.85, comete: 0.8, meteocrabe: 0.72, scintil: 0.66,
   flammeche: 1.0, ondea: 0.9, nautilith: 0.95, lucioline: 0.78, geodelle: 0.85, petaline: 0.92, moussiron: 0.9,
+  hydracier: 1.15, spectrale: 1.0, abyssine: 1.1, psychondine: 1.12, lamantine: 1.15, leviathine: 1.3, fornaxe: 1.0, folletine: 0.92, braisombre: 1.0, mirafox: 1.0, magmorte: 1.1, pyrodrake: 1.25, horlofee: 0.85, phalene: 0.95, nocturnelle: 0.9, songelune: 1.1, fongelle: 0.95, ferrolin: 1.0, lithodrake: 1.2, obsidienne: 1.05,
 };
 export function tailleCreature(e: string, s: number, _rarete?: string): [number, number] {
   const d = IMG_CREATURES[`${e}-${s}`] || [300, 300, 300];
