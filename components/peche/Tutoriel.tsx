@@ -41,9 +41,7 @@ const ETAPES: Etape[] = [
   { id: "neb-nourrir", onglet: "nebularium", cible: ["nourrir", "vignettes"], main: ["nourrir", "vignette-1"], bulle: "haut", texte: "Touche ton **Cométin**, puis donne-lui un **Biscuit** : une créature **heureuse** rapporte plus." },
   { id: "neb-ameliorer", onglet: "nebularium", cible: ["ameliorer", "vignettes"], main: ["ameliorer", "vignette-1"], bulle: "haut", texte: "Touche **Améliorer** : il monte de niveau et chaque câlin rapporte plus." },
   { id: "cadeau-cometes", onglet: "nebularium", don: "cometes", bulle: "haut", suivant: "Merci !", texte: "Cadeau : **2 Cométins** de plus ! Avec **3 créatures identiques**, tu peux les **fusionner**." },
-  { id: "boutique-aller", cible: ["dock-boutique"], pres: true, quand: (c) => c.vue === "boutique", texte: "Pour faire évoluer tes créatures, il faut l'**Autel de l'Union**. Ouvre la **Boutique**." },
-  { id: "boutique-autel", onglet: "boutique", cible: ["autel"], bulle: "bas", quand: (c) => c.etat.autel, texte: "Achète l'**Autel de l'Union**." },
-  { id: "fusion-aller", cible: ["aller-autel"], pres: true, quand: (c) => c.vue === "fusion", texte: "Ton **Autel** est posé dans ton Nébularium : plus tard, il suffira de **le toucher** pour faire évoluer tes créatures ou en unir deux. Pour l'instant, touche **Faire évoluer**." },
+  { id: "fusion-aller", onglet: "nebularium", cible: ["evoluer-fiche", "vignettes"], main: ["evoluer-fiche", "vignette-1"], bulle: "haut", quand: (c) => c.vue === "fusion", texte: "Avec **3 créatures identiques**, tu peux les faire **évoluer** ! Touche ton **Cométin**, puis **Faire évoluer**." },
   { id: "fusion-faire", onglet: "fusion", cible: ["fusionner", "fusion-groupe"], bulle: "bas", evenement: "fusion", texte: "Tes **3 Cométins** sont prêts : touche **Fusionner**." },
   { id: "fusion-fin", onglet: "fusion", cible: ["fusion-voir", "fusion-continuer"], bulle: "haut", evenement: "fusion-fin", texte: "Bravo, une **Comète** ! Retournons au **Nébularium**." },
   { id: "deco-mode", don: "cristaux", onglet: "nebularium", cible: ["outils", "dock-nebularium"], pres: true, evenement: "decorer", texte: "Cadeau : des **Cristaux** ! Touche le bouton **Aménager** pour décorer ton Nébularium." },
@@ -65,7 +63,7 @@ function reprise(id: string, etat: Etat): string {
   if (id === "deco-fin") return "deco-placer";
   if (id === "collection-info") return "missions";
   if (id === "missions-info") return "fin";
-  if (id === "fusion-faire" || id === "fusion-fin") return etat.stats.fusions >= 1 ? "deco-don" : etat.autel ? "fusion-aller" : "boutique-aller";
+  if (id === "fusion-faire" || id === "fusion-fin") return etat.stats.fusions >= 1 ? "deco-don" : "fusion-aller";
   return ETAPES.some((e) => e.id === id) ? id : "peche-lancer";
 }
 
@@ -171,7 +169,7 @@ export default function Tutoriel({ etat, majEtat, vue, aller, onFin, revoir = fa
     if (!revoir || cinema || !etape) return;
     if (etape.onglet && etape.onglet !== ctx.current.vue) aller(etape.onglet);
     const premiere = ctx.current.etat.creatures[0];
-    if ((etape.id === "neb-nourrir" || etape.id === "neb-ameliorer") && premiere) setTimeout(() => signaler("voir-creature", { id: premiere.id }), 80);
+    if ((etape.id === "neb-nourrir" || etape.id === "neb-ameliorer" || etape.id === "fusion-aller") && premiere) setTimeout(() => signaler("voir-creature", { id: premiere.id }), 80);
     if (etape.id === "deco-poser") setTimeout(() => signaler("amenager", { quoi: "decorer" }), 80);
     if (etape.id === "collection" || etape.id === "cadeau-cometes" || etape.id === "neb-coeur") setTimeout(() => signaler("amenager", { quoi: "fin" }), 10);
     // eslint-disable-next-line react-hooks/exhaustive-deps

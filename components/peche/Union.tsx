@@ -4,7 +4,7 @@
 // un œuf apparaît et rejoint la couveuse ; il éclot (5 min à 1 h selon sa rareté) en une créature hybride.
 
 import { useEffect, useRef, useState } from "react";
-import { appel, COULEUR_RARETE, NOMS_RARETE, nombre, type Catalogue, type Creature, type Etat } from "./api";
+import { appel, signaler, COULEUR_RARETE, NOMS_RARETE, nombre, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature } from "./moteur";
 import { musique } from "./musique";
 import { Element } from "./NomCreature";
@@ -40,7 +40,6 @@ function useSecondes(etat: Etat) {
 export default function Union({ etat, cat, majEtat, toast, aller }: P) {
   const [choix, setChoix] = useState<number[]>([]);
   const [occupe, setOccupe] = useState(false);
-  const [ne, setNe] = useState<{ e: string; nom: string } | null>(null);
   const reste = useSecondes(etat);
   const adultes = etat.creatures.filter((c) => c.s === 3 && !cat.especes[c.e]?.special);
   const union = etat.union;
@@ -68,7 +67,7 @@ export default function Union({ etat, cat, majEtat, toast, aller }: P) {
       const n = await appel("eclore", { id });
       majEtat(n);
       musique.eclosion();
-      setNe({ e: String(n.resultat?.e), nom: String(n.resultat?.nom) });
+      signaler("eclosion", { e: n.resultat?.e, nom: n.resultat?.nom, rarete: n.resultat?.rarete, nouvelle: !!n.resultat?.nouvelle });
     } catch (e) { toast((e as Error).message, "erreur"); }
     setOccupe(false);
   };
@@ -97,19 +96,6 @@ export default function Union({ etat, cat, majEtat, toast, aller }: P) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      {ne && (
-        <div className={`${carte} pe-pop relative overflow-hidden text-center`}>
-          <span className="pe-rayons absolute left-1/2 top-[30%] aspect-square w-[120%] max-w-xl" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={srcCreature(ne.e, 1)} alt="" className="pe-flotte relative mx-auto h-32 w-32 object-contain" />
-          <p className="relative mt-1 text-sm text-ink-soft">L&apos;œuf a éclos !</p>
-          <h3 className="relative font-display text-2xl font-bold text-ink">{ne.nom}</h3>
-          <div className="relative mt-3 flex justify-center gap-2">
-            <button type="button" onClick={() => { setNe(null); aller("nebularium"); }} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">Voir au Nébularium</button>
-            <button type="button" onClick={() => setNe(null)} className="pe-bouton pe-violet rounded-full px-5 py-2 text-sm font-bold">Continuer</button>
-          </div>
-        </div>
-      )}
 
       <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
         {/* eslint-disable-next-line @next/next/no-img-element */}

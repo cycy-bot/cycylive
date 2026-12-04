@@ -471,6 +471,15 @@ function Bulle({ texte }: { texte: string }) {
 
 function CartePrise({ carte, cat, reste, onFermer, aller, etat, majEtat, toast }: { carte: Carte; cat: Catalogue; reste: number; onFermer: () => void; aller: (o: string) => void; etat: Etat; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void }) {
   const couleur = carte.type === "creature" ? COULEUR_RARETE[carte.rarete] : carte.type === "tresor" ? "#ffd36b" : "#c9b8ff";
+  const [relache, setRelache] = useState<"" | "confirme" | "fait">("");
+  // déjà dans le Nébularium : combien de cette espèce (toutes formes), sans la nouvelle
+  const meme = carte.type === "creature" ? etat.creatures.filter((c) => c.e === carte.e && c.id !== carte.id) : [];
+  const relacher = async () => {
+    if (carte.type !== "creature") return;
+    if (relache !== "confirme") { setRelache("confirme"); return; }
+    try { const n = await appel("relacher", { id: carte.id }); majEtat(n); setRelache("fait"); toast(`${carte.nom} est retournée dans la mer de nébuleuses (+${nombre(Number(n.resultat?.gain) || 0)} ✦)`, "ok"); onFermer(); }
+    catch (e) { toast((e as Error).message, "erreur"); setRelache(""); }
+  };
   return (
     <div className="pe-carte relative max-h-full w-full max-w-xs overflow-y-auto rounded-3xl border border-white/15 bg-gradient-to-b from-[#2a1659]/95 to-[#140b2c]/95 p-4 text-center shadow-2xl sm:p-5" style={{ boxShadow: `0 0 60px ${couleur}55` }}>
       {carte.type === "creature" && (
@@ -488,6 +497,11 @@ function CartePrise({ carte, cat, reste, onFermer, aller, etat, majEtat, toast }
               : carte.nom}
           </h3>
           <p className="mt-1 text-sm font-semibold" style={{ color: couleur }}>{NOMS_RARETE[carte.rarete]}{carte.parfait ? " · Ferrage parfait : niveau 2 !" : ""}</p>
+          {!carte.nouvelleEspece && (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] text-ink-soft">
+              {meme.length ? <>Tu en as déjà <strong className="text-ink">{meme.length}</strong>{(() => { const ev = meme.filter((c) => c.s > 1).length; return ev ? ` (dont ${ev} évoluée${ev > 1 ? "s" : ""})` : ""; })()}</> : "Déjà dans ta collection"}
+            </p>
+          )}
         </>
       )}
       {carte.type === "tresor" && (
@@ -520,6 +534,11 @@ function CartePrise({ carte, cat, reste, onFermer, aller, etat, majEtat, toast }
           {reste > 0 ? "Pêcher encore" : "Continuer"}
         </button>
       </div>
+      {carte.type === "creature" && etat.tuto.fini && etat.creatures.some((c) => c.id === carte.id) && (
+        <button type="button" onClick={relacher} className={`mt-3 text-xs underline-offset-2 hover:underline ${relache === "confirme" ? "font-bold text-[#ffb3c0]" : "text-ink-soft/70"}`}>
+          {relache === "confirme" ? "Confirmer : la relâcher dans la mer ?" : "La relâcher dans la mer"}
+        </button>
+      )}
     </div>
   );
 }

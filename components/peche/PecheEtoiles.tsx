@@ -11,12 +11,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotInjoignable, BoutonDiscord, useCompteDiscord } from "@/components/arcade/compteDiscord";
-import { appel, ConnexionRequise, ICONE_CANNE, ICONE_OBJET, nombre, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
+import { appel, ConnexionRequise, COULEUR_RARETE, NOMS_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import ScenePeche from "./ScenePeche";
 import Nebularium from "./Nebularium";
 import { Boutique, BoutonMissions, Collection, Missions } from "./Onglets";
 import Gestion from "./Gestion";
-import { precharger, srcDeco } from "./moteur";
+import { precharger, srcCreature, srcDeco } from "./moteur";
 import Tutoriel from "./Tutoriel";
 import Fusion from "./Fusion";
 import { BoutonNoel } from "./Noel";
@@ -79,6 +79,13 @@ export default function PecheEtoiles() {
     else for (const n of e.nouveauxNiveaux || []) { toast(`Ton Nébularium passe au niveau ${n} ! +2 places pour tes créatures`, "ok"); musique.tinte(); }
   }, [toast]);
   const [niveauGagne, setNiveauGagne] = useState<NonNullable<Etat["recompNiveaux"]> | null>(null);
+  // éclosion d'un œuf : une fenêtre qui présente la créature (et dit si elle est nouvelle)
+  const [eclosion, setEclosion] = useState<{ e: string; nom: string; rarete: string; nouvelle: boolean } | null>(null);
+  useEffect(() => {
+    const f = (ev: Event) => { const d = (ev as CustomEvent).detail; if (d?.type === "eclosion") setEclosion({ e: String(d.e), nom: String(d.nom), rarete: String(d.rarete || "commune"), nouvelle: !!d.nouvelle }); };
+    window.addEventListener("pe-evenement", f);
+    return () => window.removeEventListener("pe-evenement", f);
+  }, []);
 
   // fin d'une union : on redemande l'état pour voir l'œuf apparaître dans la couveuse
   const finUnion = etat?.union?.dans;
@@ -426,7 +433,7 @@ export default function PecheEtoiles() {
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
                   {vue === "fusion" && <Fusion {...jeu} />}
                   {vue === "union" && <Collection {...jeu} debut="union" />}
-                  {vue === "boutique" && <Boutique {...jeu} focus={focus} nouveaux={nouveauxBoutique} />}
+                  {vue === "boutique" && <Boutique {...jeu} focus={focus} nouveaux={nouveauxBoutique} poussiere={poussiere} />}
                   {vue === "missions" && <Missions {...jeu} focus={focus} />}
                   {vue === "collection" && <Collection {...jeu} nouveau={nouveau} />}
                   {vue === "gestion" && <Gestion {...jeu} renommer={() => setRenommer(true)} section={focus} choisir={(k) => setFocus(k)} />}
@@ -468,6 +475,7 @@ export default function PecheEtoiles() {
 
           {inviter && <Inviter fermer={() => setInviter(false)} />}
           {renommer && <Renommer nom={jeu.etat.nom} fermer={() => setRenommer(false)} valider={async (nom) => { try { majEtat(await appel("nommer", { nom })); setRenommer(false); toast(`Ton Nébularium s'appelle maintenant « ${nom} »`, "ok"); } catch (err) { toast((err as Error).message, "erreur"); } }} />}
+          {eclosion && jeu && <FenetreEclosion info={eclosion} etat={jeu.etat} cat={jeu.cat} fermer={() => setEclosion(null)} voir={() => { setEclosion(null); aller("nebularium"); }} />}
           {niveauGagne && jeu && <FenetreNiveau rec={niveauGagne} etat={jeu.etat} cat={jeu.cat} fermer={() => setNiveauGagne(null)} />}
           {tuto.actif && <Tutoriel key={tuto.n} etat={jeu.etat} majEtat={majEtat} vue={vue} aller={aller} onFin={finTuto} revoir={tuto.revoir} />}
         </div>
@@ -692,6 +700,33 @@ function FenetreNiveau({ rec, etat, cat, fermer }: { rec: NonNullable<Etat["reco
           </>
         )}
         <button type="button" onClick={fermer} className="pe-bouton pe-or relative mt-5 w-full rounded-full py-2 text-sm font-bold">Super !</button>
+      </div>
+    </div>
+  );
+}
+
+/** Fenêtre « L'œuf a éclos ! » : la créature, sa rareté, et si elle est nouvelle (ou combien on en a déjà). */
+function FenetreEclosion({ info, etat, cat, fermer, voir }: { info: { e: string; nom: string; rarete: string; nouvelle: boolean }; etat: Etat; cat: Catalogue; fermer: () => void; voir: () => void }) {
+  const couleur = COULEUR_RARETE[info.rarete] || "#ffe7a3";
+  const nb = etat.creatures.filter((c) => c.e === info.e).length;
+  const sp = cat.especes[info.e];
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#07031a]/70 p-4 backdrop-blur-[3px]" onClick={fermer} role="dialog" aria-label={`${info.nom} a éclos`}>
+      <div className="pe-pop relative w-full max-w-xs overflow-hidden rounded-[28px] border border-white/15 bg-gradient-to-b from-[#2b1660] to-[#140b2e] p-5 text-center" style={{ boxShadow: `0 20px 60px rgba(0,0,0,.6), 0 0 60px ${couleur}44` }} onClick={(e) => e.stopPropagation()}>
+        {info.nouvelle && <p className="mb-1 inline-block rounded-full bg-[#ffd36b] px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-[#3b1a6e]">Nouvelle espèce !</p>}
+        <div className="relative mx-auto my-2 h-32 w-32">
+          <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, ${couleur}88, transparent 65%)` }} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={srcCreature(info.e, 1)} alt="" className="pe-flotte relative h-full w-full object-contain" />
+        </div>
+        <p className="text-sm text-ink-soft">L&apos;œuf a éclos !</p>
+        <h3 className="font-display text-2xl font-bold text-ink">{info.nom}</h3>
+        <p className="mt-1 text-sm font-semibold" style={{ color: couleur }}>{NOMS_RARETE[info.rarete]}{sp?.hybride ? " · Hybride" : ""}</p>
+        {!info.nouvelle && <p className="mt-1.5 text-[11px] text-ink-soft">Tu en as maintenant <strong className="text-ink">{nb}</strong> dans ton Nébularium</p>}
+        <div className="mt-4 flex justify-center gap-2">
+          <button type="button" onClick={voir} className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-ink hover:bg-white/20">Voir au Nébularium</button>
+          <button type="button" onClick={fermer} className="pe-bouton pe-violet rounded-full px-5 py-2 text-sm font-bold">Super !</button>
+        </div>
       </div>
     </div>
   );

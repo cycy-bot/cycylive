@@ -112,14 +112,14 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
     <div className="mx-auto max-w-5xl">
       <div className="mb-5 flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/peche/decos/autel-fusion.webp" alt="" className="h-24 w-24 object-contain" />
+        <img src="/peche/icones/fusion.webp" alt="" className="h-20 w-20 object-contain" />
         <p className="text-sm text-ink-soft">
           Réunis <strong className="text-ink">3 créatures identiques au même stade</strong> : elles fusionnent en une seule, qui passe au stade suivant et change d&apos;apparence.
           {niv > 1 && <> Chacune doit avoir atteint le <strong className="text-ink">niveau {niv}</strong> (améliore-les depuis le Nébularium). La créature évoluée garde une partie de leurs niveaux.</>}
         </p>
       </div>
 
-      {etat.autel && groupe && membres.filter(prete).length >= 3 && (
+      {groupe && membres.filter(prete).length >= 3 && (
         <div className="mb-5 rounded-3xl border border-white/10 bg-card/80 p-4 text-center">
           <p className="mb-3 text-sm text-ink-soft">Les 3 créatures qui vont fusionner :</p>
           <div className="flex flex-wrap justify-center gap-2">
@@ -137,12 +137,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
           </button>
         </div>
       )}
-      {!etat.autel ? (
-        <div className="rounded-3xl border border-white/10 bg-card/70 p-6 text-center">
-          <p className="text-ink-soft">Pour faire évoluer tes créatures, il te faut l&apos;<strong className="text-ink">Autel de l&apos;Union</strong>. Il s&apos;achète une seule fois à la boutique.</p>
-          <button type="button" onClick={() => aller("boutique")} className="pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-5 py-2 text-sm font-bold text-white">Aller à la boutique</button>
-        </div>
-      ) : groupes.length === 0 ? (
+      {groupes.length === 0 ? (
         <p className="rounded-3xl border border-white/10 bg-card/70 p-6 text-center text-ink-soft">
           Aucune créature à fusionner pour l&apos;instant.{" "}
           <button type="button" onClick={() => aller("peche")} className="font-semibold text-lilac underline">Va pêcher</button> pour en réunir trois pareilles !

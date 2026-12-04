@@ -40,7 +40,11 @@ function Bloque({ niv, givre }: { niv: number; givre?: number }) {
 
 // ── Boutique ────────────────────────────────────────────────
 
-export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [] }: P & { focus?: string; nouveaux?: string[] }) {
+export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [], poussiere }: P & { focus?: string; nouveaux?: string[]; poussiere?: number }) {
+  // Poussière affichée en direct (câlins, machines) : les boutons se dégrisent dès qu'on a assez
+  const pous = poussiere ?? etat.poussiere;
+  // un achat à la fois, sans griser les boutons pendant l'envoi (sinon ils clignotent)
+  const enCours = useRef(false);
   const neuf = (cle: string) => nouveaux.includes(cle);
   const surbrillance = (cle: string) => (neuf(cle) ? "!border-[#ffd36b] shadow-[0_0_24px_rgba(255,211,107,.35)]" : "");
   const pastilleNeuf = (cle: string) => (neuf(cle) ? <span className="absolute -right-1.5 -top-2 z-10 rounded-full bg-[#f4a93b] px-2 py-0.5 text-[10px] font-bold text-white shadow-[0_0_10px_#f4a93b]">Nouveau</span> : null);
@@ -68,8 +72,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
   };
   const [occupe, setOccupe] = useState(false);
   const acheter = async (type: string, cle: string, qte = 1) => {
-    if (occupe) return;
-    setOccupe(true);
+    if (enCours.current) return;
+    enCours.current = true;
     try {
       const n = await appel("acheter", { type, cle, qte });
       majEtat(n);
@@ -77,7 +81,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
       toast(`${String(n.resultat?.achat || "Acheté")}${qte > 1 ? ` × ${qte}` : ""} : c'est à toi !`, "ok");
       musique.tinte();
     } catch (e) { toast((e as Error).message, "erreur"); }
-    setOccupe(false);
+    enCours.current = false;
   };
   const rayons = [...(nouveaux.length ? [["nouveau", `Nouveau (${nouveaux.length})`]] as const : []), ["tout", "Tout"], ...(evenement ? [["evenement", "Noël"]] as const : []), ["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"], ["machines", "Machines"]] as const;
   const carte = "flex flex-col items-center rounded-3xl border border-white/10 bg-card/75 p-4 text-center";
@@ -157,12 +161,12 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
           {etat.autel ? (
             <div className="flex flex-col items-center gap-1.5">
               <p className="text-sm text-[#8ff0b5]">Débloqué ✓</p>
-              <button type="button" data-tuto="aller-autel" onClick={() => aller("fusion")} className="pe-bouton rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white">Faire évoluer</button>
+              <button type="button" onClick={() => aller("union")} className="pe-bouton rounded-full bg-gradient-to-b from-[#ff9fd2] to-[#c75bff] px-4 py-1.5 text-sm font-bold text-white">Unir des créatures</button>
             </div>
           ) : (
             <div className="flex flex-col items-center">
               <Prix n={etat.prix.autel} />
-              <button type="button" data-tuto="autel" className={bouton} disabled={occupe || etat.poussiere < etat.prix.autel} onClick={() => acheter("autel", "autel")}>Acheter</button>
+              <button type="button" data-tuto="autel" className={bouton} disabled={pous < etat.prix.autel} onClick={() => acheter("autel", "autel")}>Acheter</button>
             </div>
           )}
         </div>
@@ -177,15 +181,14 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
               <p className="mt-1 text-[11px] text-ink-soft">Tu en as : {etat.objets[k] || 0}</p>
               {/* lots ×1, ×5, ×10 : le prix de chaque lot, bien lisible */}
               {(() => {
-                const tickets = k === "ticket" ? etat.prix.tickets : undefined;
                 const unite = etat.prix.objets[k] ?? o.prix;
                 return (
                   <div className="mt-2.5 w-full space-y-1.5">
-                    {([1, 5, 10] as const).map((q, i) => {
-                      const cout = tickets ? tickets.couts[i] : unite * q;
-                      const ok = cout != null && etat.poussiere >= cout;
+                    {([1, 5, 10] as const).map((q) => {
+                      const cout: number | null = unite * q;
+                      const ok = cout != null && pous >= cout;
                       return (
-                        <button key={q} type="button" disabled={occupe || !ok} onClick={() => acheter("objet", k, q)} className="pe-bouton flex w-full items-center justify-between rounded-full border border-[#c79bff]/30 bg-gradient-to-r from-[#7b38ff]/35 to-[#c79bff]/25 py-1 pl-3 pr-2 text-xs font-bold text-white hover:from-[#7b38ff]/55 disabled:opacity-40">
+                        <button key={q} type="button" disabled={!ok} onClick={() => acheter("objet", k, q)} className="pe-bouton flex w-full items-center justify-between rounded-full border border-[#c79bff]/30 bg-gradient-to-r from-[#7b38ff]/35 to-[#c79bff]/25 py-1 pl-3 pr-2 text-xs font-bold text-white hover:from-[#7b38ff]/55 disabled:opacity-40">
                           <span>×{q}</span>
                           {cout == null ? <span className="text-[10px] font-semibold text-ink-soft">Indisponible</span> : (
                             <span className={`inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 tabular-nums ${ok ? "text-[#ffe7a3]" : "text-ink-soft"}`}>
@@ -196,7 +199,6 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
                         </button>
                       );
                     })}
-                    {tickets && <p className="pt-0.5 text-[10px] text-ink-soft/70">Encore {tickets.max - tickets.achetes} / {tickets.max} en vente aujourd&apos;hui · un peu plus cher à chaque ticket</p>}
                   </div>
                 );
               })()}
@@ -261,7 +263,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
                 ) : etat.prix.themes[k]?.bloque ? <Bloque niv={etat.prix.themes[k].niv} /> : (
                   <>
                     <div className="mt-2"><Prix n={etat.prix.themes[k]?.prix ?? th.prix} /></div>
-                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.themes[k]?.prix ?? th.prix)} onClick={() => acheter("theme", k)}>Acheter</button>
+                    <button type="button" className={bouton} disabled={pous < (etat.prix.themes[k]?.prix ?? th.prix)} onClick={() => acheter("theme", k)}>Acheter</button>
                   </>
                 )}
               </div>
@@ -292,7 +294,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
                   {e?.bloque ? <Bloque niv={e.niv} /> : n >= m.max ? <p className="mt-3 text-sm text-[#8ff0b5]">Niveau maximum ✓</p> : (
                     <>
                       <div className="mt-2"><Prix n={e?.prix ?? m.prix} /></div>
-                      <button type="button" className={bouton} disabled={occupe || etat.poussiere < (e?.prix ?? m.prix)} onClick={() => acheterMachine(k)}>{n ? "Améliorer" : "Installer"}</button>
+                      <button type="button" className={bouton} disabled={pous < (e?.prix ?? m.prix)} onClick={() => acheterMachine(k)}>{n ? "Améliorer" : "Installer"}</button>
                     </>
                   )}
                 </div>
@@ -317,7 +319,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
                 {a ? <p className="mt-3 text-sm text-[#8ff0b5]">{etat.canne === k ? "Dans ta barque" : "Achetée"}</p> : etat.prix.cannes[k]?.bloque ? <Bloque niv={etat.prix.cannes[k].niv} /> : (
                   <>
                     <div className="mt-2"><Prix n={etat.prix.cannes[k]?.prix ?? cn.prix} /></div>
-                    <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.cannes[k]?.prix ?? cn.prix)} onClick={() => acheter("canne", k)}>Acheter</button>
+                    <button type="button" className={bouton} disabled={pous < (etat.prix.cannes[k]?.prix ?? cn.prix)} onClick={() => acheter("canne", k)}>Acheter</button>
                   </>
                 )}
               </div>
@@ -342,7 +344,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
         {a ? <p className="mt-3 text-xs text-[#8ff0b5]">Dans ta collection</p> : px?.bloque ? <Bloque niv={px.niv} givre={px.givre && (etat.noel?.niveauGivrou || 0) < px.givre ? px.givre : 0} /> : (
           <>
             <div className="mt-2"><Prix n={px?.prix ?? d.prix} /></div>
-            <button type="button" className={bouton} disabled={occupe || etat.poussiere < (px?.prix ?? d.prix)} onClick={() => acheter("deco", k)}>Acheter</button>
+            <button type="button" className={bouton} disabled={pous < (px?.prix ?? d.prix)} onClick={() => acheter("deco", k)}>Acheter</button>
           </>
         )}
       </div>

@@ -54,7 +54,7 @@ export const modeDe = (e: string, s: number): Mode => MODES_STADE[`${e}-${s}`] |
 /** Taille d'une créature dans la scène (1536 × 1024).
  * On vise une taille VISIBLE (sans les bords transparents des images) : bébé ≈ 80, jeune ≈ 115, adulte ≈ 160,
  * multipliée par la carrure de l'espèce : la baleine domine, la tortue est massive, le crabe et Scintil restent menus. */
-const STADE_TAILLE = [80, 115, 160];
+const STADE_TAILLE = [68, 98, 136]; // un peu plus petites : le Cœur ressort mieux
 const CARRURE: Record<string, number> = {
   celestiale: 1.6, draconis: 1.38, givrou: 1.3, nyctopus: 1.3, orbitorte: 1.22, pieuvrastre: 1.15, pixidrake: 1.15,
   aurorae: 1.1, jardinorte: 1.1, lanterne: 1.05, vapeurine: 0.98, bulloto: 0.95, nenulotl: 0.92, hippocosme: 0.88,

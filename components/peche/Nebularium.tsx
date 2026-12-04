@@ -77,7 +77,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   const coeurGuide = useRef<HTMLDivElement>(null);
   const battement = useRef(0);
   const fusionPrete = useRef(false);
-  fusionPrete.current = etat.autel && Object.values(etat.creatures.reduce<Record<string, number>>((g, c) => { if (c.s < 3 && c.n >= (etat.fusionNiv ?? 1)) g[`${c.e}:${c.s}`] = (g[`${c.e}:${c.s}`] || 0) + 1; return g; }, {})).some((n) => n >= 3);
+  fusionPrete.current = Object.values(etat.creatures.reduce<Record<string, number>>((g, c) => { if (c.s < 3 && c.n >= (etat.fusionNiv ?? 1)) g[`${c.e}:${c.s}`] = (g[`${c.e}:${c.s}`] || 0) + 1; return g; }, {})).some((n) => n >= 3);
   // machines : le Cœur bat tout seul (Pulsar), les créatures scintillent en récoltant (Récolteur)
   const machines = useRef({ pulsar: 0, recolteur: 0, parTap: 0, prochain: 0 });
   machines.current.pulsar = etat.auto?.machines.pulsar?.n || 0;
@@ -318,15 +318,6 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             if (p.r) { c.translate(0, -dh / 2); c.rotate((p.r * Math.PI) / 180); c.translate(0, dh / 2); }
             if (p.f) c.scale(-1, 1);
             if (!air && p.cle === "mini-saturne") c.translate(0, Math.sin(t * 1.5) * 4);
-            // autel : lueur douce quand une fusion est possible
-            if (p.cle === "autel-fusion" && fusionPrete.current && !v.decorer) {
-              c.save();
-              c.globalCompositeOperation = "lighter";
-              const lg = c.createRadialGradient(0, -dh * 0.5, 4, 0, -dh * 0.5, dw * 0.75);
-              lg.addColorStop(0, `rgba(255,214,140,${0.35 + Math.sin(t * 2) * 0.12})`); lg.addColorStop(1, "rgba(255,214,140,0)");
-              c.fillStyle = lg; c.fillRect(-dw, -dh * 1.3, dw * 2, dh * 1.6);
-              c.restore();
-            }
             c.save();
             avantDeco(c, p.cle, dh, t, p.x * 13);
             c.drawImage(di, -dw / 2, -dh, dw, dh);
@@ -338,7 +329,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
             const ecoule2 = (Date.now() - nid.current.recu) / 1000;
             let pastille = "";
             if (p.cle === "autel-fusion" && nid.current.union) pastille = `♥ ${mmss(Math.max(0, nid.current.union.dans - ecoule2))}`;
-            else if (p.cle === "autel-fusion" && fusionPrete.current) pastille = "Évolution !";
+            
             if (p.cle === "couveuse-etoile" && nid.current.couvee.length) {
               const restes = nid.current.couvee.map((o) => o.dans - ecoule2);
               pastille = restes.some((r) => r <= 0) ? "Prêt à éclore !" : mmss(Math.min(...restes));
@@ -609,7 +600,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     const autel = places.current.find((p) => p.cle === "autel-fusion");
     if (autel) {
       const [dw, dh] = tailleDeco(autel.cle, autel.y);
-      if (x > autel.x * W - dw / 2 && x < autel.x * W + dw / 2 && y > autel.y * H - dh && y < autel.y * H) { musique.bloup(); aller(!nid.current.union && fusionPrete.current ? "fusion" : "union"); return; }
+      if (x > autel.x * W - dw / 2 && x < autel.x * W + dw / 2 && y > autel.y * H - dh && y < autel.y * H) { musique.bloup(); aller("union"); return; }
     }
     setChoisie(null);
   };
@@ -622,7 +613,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
       gerbe(ps.current, x, y, 50, ["#ffe7a3", "#ffffff", "#f3c8ff", "#ffb3dd"], { vitesse: 320, taille: 9 });
       popCoeurs(ps.current, x, y - 30, 5);
       majEtat(n);
-      toast(`${r.nouvelle ? "Nouvelle espèce découverte ! " : ""}L'œuf a éclos : voici ${String(r.nom)} !`, "ok");
+      signaler("eclosion", { e: r.e, nom: r.nom, rarete: r.rarete, nouvelle: !!r.nouvelle });
     } catch (e) { toast((e as Error).message, "erreur"); }
   };
   const activerBoost = async (cle: string) => {
@@ -853,7 +844,7 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
     );
   } else if (creature) {
     const jumelles = etat.creatures.filter((x) => x.e === creature.e && x.s === creature.s && x.n >= (etat.fusionNiv ?? 1)).length;
-    const evoluable = etat.autel && creature.s < 3 && creature.n >= (etat.fusionNiv ?? 1) && jumelles >= 3;
+    const evoluable = creature.s < 3 && creature.n >= (etat.fusionNiv ?? 1) && jumelles >= 3;
     const enUnion = !!etat.union && (etat.union.a === creature.id || etat.union.b === creature.id);
     console_ = <FicheCreature c={creature} cat={cat} objets={etat.objets} poussiere={etat.poussiere} occupe={occupe} agir={agir} fermer={() => setChoisie(null)} majEtat={majEtat} toast={toast} evoluer={evoluable ? () => aller("fusion") : undefined} enUnion={enUnion} />;
   } else if (etat.creatures.length > 0 && replie && etat.tuto.fini) {
@@ -938,7 +929,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
           </button>
         )}
         {evoluer && (
-          <button type="button" onClick={evoluer} className="pe-bouton flex h-10 flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-3 text-[11px] font-bold leading-tight text-white" title="Tu as 3 créatures identiques prêtes : elles peuvent grandir en une seule">
+          <button type="button" data-tuto="evoluer-fiche" onClick={evoluer} className="pe-bouton flex h-10 flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-3 text-[11px] font-bold leading-tight text-white" title="Tu as 3 créatures identiques prêtes : elles peuvent grandir en une seule">
             Faire<br />évoluer
           </button>
         )}
@@ -1016,18 +1007,33 @@ const bornes = (x: number, y: number): [number, number] => [Math.min(droite(), M
 // Où chaque créature se dirige : sert à les répartir dans tout le Nébularium plutôt qu'au centre
 const destinations = new Map<number, [number, number]>();
 function cible(e: string, s: number, depuis?: [number, number], id?: number): [number, number, number] {
-  // on tire plusieurs destinations possibles et on garde celle qui est la plus loin des autres créatures :
-  // elles peuvent se croiser, mais elles occupent tout l'espace
-  let meilleur: [number, number, number] | null = null, score = -Infinity;
-  for (let k = 0; k < 7; k++) {
-    const c = cible1(e, s, depuis);
-    let dmin = 600;
-    for (const [autre, [ox, oy]] of destinations) if (autre !== id) dmin = Math.min(dmin, Math.hypot((c[0] - ox) * 0.8, c[1] - oy));
-    const sc = dmin + (depuis ? Math.hypot(c[0] - depuis[0], c[1] - depuis[1]) * 0.15 : 0) + Math.random() * 60;
-    if (sc > score) { score = sc; meilleur = c; }
+  const st = styleDe(e, s);
+  if (st === "crabe" || st === "bulle") { const c = cible1(e, s, depuis); if (id != null) destinations.set(id, [c[0], c[1]]); return c; }
+  // le Nébularium est découpé en cases (5 × 3) ; chaque créature part vers une case peu fréquentée,
+  // de préférence assez loin de là où elle est : elles se croisent, mais occupent tout l'espace
+  const g = gauche(), d = droite(), NX = 5, NY = 3;
+  const lx = (d - g) / NX, ly = (BULLE.y1 - BULLE.y0) / NY;
+  const compte = Array.from({ length: NX * NY }, () => 0);
+  for (const [autre, [ox, oy]] of destinations) {
+    if (autre === id) continue;
+    const cx = Math.min(NX - 1, Math.max(0, Math.floor((ox - g) / lx))), cy = Math.min(NY - 1, Math.max(0, Math.floor((oy - BULLE.y0) / ly)));
+    compte[cy * NX + cx]++;
   }
-  if (id != null) destinations.set(id, [meilleur![0], meilleur![1]]);
-  return meilleur!;
+  let meilleur: [number, number, number] | null = null, score = Infinity;
+  for (let k = 0; k < 14; k++) {
+    const ci = Math.floor(Math.random() * NX * NY), cx = ci % NX, cy = Math.floor(ci / NX);
+    let x = g + (cx + 0.15 + Math.random() * 0.7) * lx, y = BULLE.y0 + (cy + 0.15 + Math.random() * 0.7) * ly;
+    [x, y] = bornes(x, y);
+    if (Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r + 70) continue; // pas de pause sur le Cœur
+    // peu de monde dans la case, pas trop près d'où elle est déjà (sinon elle tourne en rond)
+    const loin = depuis ? Math.hypot(x - depuis[0], y - depuis[1]) : 400;
+    // ni sur place, ni toujours d'un bout à l'autre (sinon tout le monde traverse le centre)
+    const sc = compte[ci] * 3 + (loin < 200 ? 2 : 0) + (loin > 650 ? 1.6 : 0) + Math.random();
+    if (sc < score) { score = sc; meilleur = [x, y, 0.15 + Math.random() * 0.85]; }
+  }
+  const c = meilleur || cible1(e, s, depuis);
+  if (id != null) destinations.set(id, [c[0], c[1]]);
+  return c;
 }
 function cible1(e: string, s: number, depuis?: [number, number]): [number, number, number] {
   const st = styleDe(e, s);
@@ -1082,7 +1088,7 @@ function bouger(a: Agent, dt: number, t: number, frein = 1) {
     if (a.attente <= 0) { const [x, y, z] = cible(a.e, a.s, [a.x, a.y], a.id); a.tx = x; a.ty = y; a.tz = z; }
   } else {
     const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 24) a.attente = crabe ? 2 + Math.random() * 4 : st === "bulle" ? 2 + Math.random() * 4 : st === "vertical" ? 0.8 + Math.random() * 2.2 : 0.4 + Math.random() * 2;
+    if (d < 24) a.attente = crabe ? 2 + Math.random() * 4 : st === "bulle" ? 2 + Math.random() * 4 : st === "vertical" ? 1.5 + Math.random() * 3 : 1.8 + Math.random() * 3.5; // elles flânent un peu à chaque étape
     // elle ralentit en approchant, sans s'arrêter net
     let v = vMax * Math.max(0.3, Math.min(1, d / 220));
     // méduse : poussées au rythme de l'ombrelle (même horloge que l'animation)
@@ -1178,7 +1184,7 @@ function dessinerOeufs(c: CanvasRenderingContext2D, di: HTMLImageElement, dw: nu
 // ── Le Cœur du Nébularium ──
 // Un cœur de cristal qui flotte au-dessus de l'îlot et bat doucement. On le tape sans fin :
 // il rapporte de la Poussière et fait grandir le Nébularium (qui multiplie tous les gains).
-const COEUR = { x: 768, y: 360, r: 92 };
+const COEUR = { x: 768, y: 350, r: 112 };
 function dessinerCoeur(c: CanvasRenderingContext2D, t: number, tape: number) {
   const { x, r } = COEUR;
   const y = COEUR.y + Math.sin(t * 0.9) * 6;
