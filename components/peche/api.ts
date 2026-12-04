@@ -44,6 +44,7 @@ export type Etat = {
   auto?: { parSec: number; absenceMax: number; machines: Record<string, { n: number; max: number; niv: number; bloque: boolean; prix: number }> };
   prix: {
     objets: Record<string, number>; autel: number;
+    tickets?: { achetes: number; max: number; couts: (number | null)[] };
     cannes: Record<string, { prix: number; niv: number; bloque: boolean }>;
     decos: Record<string, { prix: number; niv: number; bloque: boolean; givre?: number }>;
     themes: Record<string, { prix: number; niv: number; bloque: boolean }>;

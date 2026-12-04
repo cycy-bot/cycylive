@@ -175,11 +175,31 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
               <p className="mt-2 text-sm font-semibold text-ink">{o.nom}</p>
               <p className="mt-1 flex-1 text-[11px] leading-snug text-ink-soft/80">{o.texte}</p>
               <p className="mt-1 text-[11px] text-ink-soft">Tu en as : {etat.objets[k] || 0}</p>
-              <Prix n={etat.prix.objets[k] ?? o.prix} />
-              <div className="flex gap-1.5">
-                <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.objets[k] ?? o.prix)} onClick={() => acheter("objet", k)}>× 1</button>
-                {["biscuit", "festin", "appat_rare"].includes(k) && <button type="button" className={bouton} disabled={occupe || etat.poussiere < (etat.prix.objets[k] ?? o.prix) * 5} onClick={() => acheter("objet", k, 5)}>× 5</button>}
-              </div>
+              {/* lots ×1, ×5, ×10 : le prix de chaque lot, bien lisible */}
+              {(() => {
+                const tickets = k === "ticket" ? etat.prix.tickets : undefined;
+                const unite = etat.prix.objets[k] ?? o.prix;
+                return (
+                  <div className="mt-2.5 w-full space-y-1.5">
+                    {([1, 5, 10] as const).map((q, i) => {
+                      const cout = tickets ? tickets.couts[i] : unite * q;
+                      const ok = cout != null && etat.poussiere >= cout;
+                      return (
+                        <button key={q} type="button" disabled={occupe || !ok} onClick={() => acheter("objet", k, q)} className="pe-bouton flex w-full items-center justify-between rounded-full border border-[#c79bff]/30 bg-gradient-to-r from-[#7b38ff]/35 to-[#c79bff]/25 py-1 pl-3 pr-2 text-xs font-bold text-white hover:from-[#7b38ff]/55 disabled:opacity-40">
+                          <span>×{q}</span>
+                          {cout == null ? <span className="text-[10px] font-semibold text-ink-soft">Indisponible</span> : (
+                            <span className={`inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 tabular-nums ${ok ? "text-[#ffe7a3]" : "text-ink-soft"}`}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(cout)}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                    {tickets && <p className="pt-0.5 text-[10px] text-ink-soft/70">Encore {tickets.max - tickets.achetes} / {tickets.max} en vente aujourd&apos;hui · un peu plus cher à chaque ticket</p>}
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>
@@ -268,7 +288,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller, nouveaux = [
                   <p className="mt-2 font-display text-lg font-bold text-ink">{e?.bloque ? "???" : m.nom}</p>
                   <p className="mt-1 flex-1 text-xs text-ink-soft/80">{e?.bloque ? "Une machine mystérieuse…" : m.texte}</p>
                   <p className="mt-2 text-xs font-semibold text-[#ffe7a3]">{n ? `Niveau ${n} / ${m.max}` : "Pas encore installée"}</p>
-                  <p className="text-[11px] text-ink-soft/70">{k === "pulsar" ? `${n ? `${n} battement${n > 1 ? "s" : ""}` : "1 battement"} par seconde${n ? "" : " au niveau 1"} · +1 par niveau` : `Chaque créature : ${n ? `${(0.2 * n).toFixed(1).replace(".", ",")} câlin/s` : "0,2 câlin/s au niveau 1"} · +0,2 par niveau`}</p>
+                  <p className="text-[11px] text-ink-soft/70">{k === "pulsar" ? `${n ? `${String(0.5 * n).replace(".", ",")} battement${n > 1 ? "s" : ""}` : "0,5 battement"} par seconde${n ? "" : " au niveau 1"} · +0,5 par niveau` : `Chaque créature : ${n ? `${(0.1 * n).toFixed(1).replace(".", ",")} câlin/s` : "0,1 câlin/s au niveau 1"} · +0,1 par niveau`}</p>
                   {e?.bloque ? <Bloque niv={e.niv} /> : n >= m.max ? <p className="mt-3 text-sm text-[#8ff0b5]">Niveau maximum ✓</p> : (
                     <>
                       <div className="mt-2"><Prix n={e?.prix ?? m.prix} /></div>

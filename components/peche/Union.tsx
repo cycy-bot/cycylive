@@ -115,7 +115,7 @@ export default function Union({ etat, cat, majEtat, toast, aller }: P) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/peche/decos/autel-fusion.webp" alt="" className="h-20 w-20 object-contain" />
         <p className="text-sm text-ink-soft">
-          Réunis <strong className="text-ink">2 créatures adultes d&apos;éléments différents</strong> : elles s&apos;unissent 5 minutes à l&apos;Autel, puis un <strong className="text-ink">œuf</strong> apparaît. Il rejoint la couveuse et éclot en une <strong className="text-ink">créature hybride</strong> aux deux éléments. Une union à la fois.
+          Réunis <strong className="text-ink">2 créatures adultes au niveau {cat.niveauMax}, d&apos;éléments différents</strong> : elles s&apos;unissent 5 minutes à l&apos;Autel, puis un <strong className="text-ink">œuf</strong> apparaît. Il rejoint la couveuse et éclot en une <strong className="text-ink">créature hybride</strong> aux deux éléments. Une union à la fois.
         </p>
       </div>
 
@@ -139,10 +139,11 @@ export default function Union({ etat, cat, majEtat, toast, aller }: P) {
         </div>
       ) : (
         <div className={carte}>
-          <p className="mb-3 text-center text-sm text-ink-soft">{adultes.length < 2 ? "Il te faut au moins 2 créatures adultes (fais évoluer tes créatures)." : "Choisis 2 créatures adultes :"}</p>
+          <p className="mb-3 text-center text-sm text-ink-soft">{adultes.length < 2 ? "Il te faut au moins 2 créatures adultes (fais évoluer tes créatures)." : `Choisis 2 créatures adultes au niveau ${cat.niveauMax} :`}</p>
           <div className="flex flex-wrap justify-center gap-2">
             {adultes.map((c) => (
-              <button key={c.id} type="button" onClick={() => basculer(c.id)} className={`flex w-24 flex-col items-center rounded-2xl border-2 p-2 text-[11px] ${choix.includes(c.id) ? "border-[#ff9fd2] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
+              <button key={c.id} type="button" disabled={c.n < cat.niveauMax} onClick={() => basculer(c.id)} title={c.n < cat.niveauMax ? `Niveau ${cat.niveauMax} requis pour s'unir` : undefined} className={`relative flex w-24 flex-col items-center rounded-2xl border-2 p-2 text-[11px] disabled:opacity-45 ${choix.includes(c.id) ? "border-[#ff9fd2] bg-white/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
+                <span className={`absolute right-1 top-1 rounded-full px-1.5 text-[9px] font-bold ${c.n >= cat.niveauMax ? "bg-[#8ff0b5]/20 text-[#8ff0b5]" : "bg-white/10 text-ink-soft"}`}>Niv. {c.n}/{cat.niveauMax}</span>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={srcCreature(c.e, c.s)} alt="" className="h-14 w-14 object-contain" />
                 <span className="mt-1 max-w-full truncate font-semibold text-ink">{c.nom}</span>

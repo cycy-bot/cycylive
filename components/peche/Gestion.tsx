@@ -261,7 +261,7 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
           {Object.entries(cat.machines || {}).map(([k, m]) => {
             const e = etat.auto?.machines[k];
             const n = e?.n || 0;
-            const effet = (x: number) => (k === "pulsar" ? `${x} battement${x > 1 ? "s" : ""}/s` : `${(0.2 * x).toFixed(1).replace(".", ",")} câlin/s par créature`);
+            const effet = (x: number) => (k === "pulsar" ? `${String(0.5 * x).replace(".", ",")} battement${x > 1 ? "s" : ""}/s` : `${(0.1 * x).toFixed(1).replace(".", ",")} câlin/s par créature`);
             return (
               <div key={k} className={`${carte} flex flex-wrap items-center gap-3 sm:flex-nowrap`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
