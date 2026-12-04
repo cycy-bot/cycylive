@@ -1,0 +1,397 @@
+"use client";
+
+// Événement de Noël : bandeau, quêtes enchaînées, forge de l'Appât de givre, et le mini-jeu « Pluie de flocons ».
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { appel, ICONE_OBJET, nombre, POUSSIERE, type Catalogue, type Etat, type Noel } from "./api";
+import { srcCreature, srcDeco } from "./moteur";
+import { musique } from "./musique";
+
+type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
+
+const ECLAT = "/peche/noel/eclat-givre.webp";
+const GLACE = "#bfe6ff";
+const NOMS_OBJ: Record<string, string> = { festin: "Festin", biscuit: "Biscuits", elixir: "Élixir" };
+
+/** Décos d'hiver et niveau de Givrou qui les débloque. */
+export const DECOS_HIVER: [string, number][] = [["sapin-etoile", 5], ["bonhomme-neige", 10], ["traineau-nuage", 20], ["boule-neige", 25], ["lanterne-glace", 35], ["chateau-glace", 50]];
+
+function compteRebours(fin: number, maintenant: number) {
+  const s = Math.max(0, Math.floor((fin - maintenant) / 1000));
+  const j = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  if (j > 0) return `${j} j ${h} h ${String(m).padStart(2, "0")} min`;
+  return `${h} h ${String(m).padStart(2, "0")} min ${String(sec).padStart(2, "0")} s`;
+}
+
+function Eclats({ n, className = "" }: { n: number; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1 font-bold tabular-nums ${className}`} style={{ color: GLACE }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ECLAT} alt="" className="h-4 w-auto" />
+      {nombre(n)}
+    </span>
+  );
+}
+
+export function EvenementNoel({ etat, majEtat, toast, aller }: P) {
+  const N = etat.noel as Noel;
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  const [occupe, setOccupe] = useState(false);
+  const [jeu, setJeu] = useState(false);
+  useEffect(() => { const i = setInterval(() => setMaintenant(Date.now()), 1000); return () => clearInterval(i); }, []);
+
+  const agir = async (action: string, ok: (n: Etat) => string) => {
+    if (occupe) return;
+    setOccupe(true);
+    try { const n = await appel(action); majEtat(n); musique.tinte(); toast(ok(n), "ok"); } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe(false);
+  };
+
+  const givrou = etat.creatures.filter((c) => c.e === "givrou").sort((a, b) => b.n - a.n)[0];
+  const q = N.quetes[N.q];
+  const fini = N.q >= N.quetes.length;
+  const bouton = "pe-bouton rounded-full bg-gradient-to-b from-[#d8f1ff] to-[#6fb8f0] px-4 py-1.5 text-sm font-bold text-[#0f2a4a] disabled:opacity-40";
+
+  return (
+    <div className="space-y-4">
+      {/* bandeau : le cadre enneigé entoure le titre, le compte à rebours et les éclats juste dessous */}
+      <div className="rounded-3xl border border-[#bfe6ff]/25 bg-[radial-gradient(ellipse_at_top,#1d3a6b_0%,#0c1430_75%)] p-2 pb-3 text-center shadow-[0_0_40px_rgba(140,200,255,.15)]">
+        <div className="relative mx-auto aspect-[1200/260] w-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/peche/noel/cadre.webp" alt="" className="pointer-events-none absolute inset-0 h-full w-full" />
+          <p className="absolute inset-0 flex items-center justify-center font-display text-[clamp(1rem,4.6vw,1.75rem)] font-bold text-white drop-shadow-[0_2px_10px_rgba(120,190,255,.7)]">Noël au Nébularium</p>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+          <p className="text-sm" style={{ color: GLACE }}>{N.actif ? <>Fin dans <strong className="tabular-nums">{compteRebours(N.fin, maintenant)}</strong></> : "L’événement est terminé : merci d’avoir joué !"}</p>
+          <span className="inline-flex items-center gap-2 rounded-full bg-black/30 px-3 py-1 text-sm text-ink">Éclats de givre <Eclats n={N.eclats} className="text-base" /></span>
+        </div>
+      </div>
+
+      {/* mini-jeu */}
+      {N.actif && (
+        <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-card/75 p-3 sm:gap-4 sm:p-4">
+          <div className="relative h-14 w-14 shrink-0 sm:h-20 sm:w-20">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/peche/noel/flocon.webp" alt="" className="pe-flotte absolute left-0 top-0 h-10 w-auto sm:left-1 sm:top-1 sm:h-14" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/peche/noel/flocon-dore.webp" alt="" className="absolute bottom-0 right-0 h-7 w-auto sm:h-10" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg font-bold text-ink">Pluie de flocons</p>
+            <p className="hidden text-xs leading-snug text-ink-soft/85 sm:block">30 secondes pour attraper les flocons. Les dorés valent plus, et gare aux braises !</p>
+            <p className="mt-1 text-xs font-semibold" style={{ color: GLACE }}>{N.restantes > 0 ? `${N.restantes} / ${N.parJour} parties aujourd’hui` : "Plus de parties aujourd’hui : reviens demain !"}</p>
+          </div>
+          <button type="button" className={bouton} disabled={N.restantes <= 0} onClick={() => setJeu(true)}>Jouer</button>
+        </div>
+      )}
+
+      {/* quêtes */}
+      <div className="rounded-3xl border border-white/10 bg-card/75 p-4">
+        <div className="mb-3 flex items-baseline justify-between">
+          <p className="font-display text-lg font-bold text-ink">Quêtes de Noël</p>
+          <p className="text-xs text-ink-soft">{Math.min(N.q, N.quetes.length)} / {N.quetes.length}</p>
+        </div>
+        <ol className="space-y-2">
+          {N.quetes.map((x, i) => {
+            const pret = x.etat === "courante" && x.fait >= x.but;
+            return (
+              <li key={i} className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${x.etat === "recue" ? "border-[#8ff0b5]/25 bg-[#8ff0b5]/5" : x.etat === "courante" ? "border-[#bfe6ff]/40 bg-[#bfe6ff]/5" : "border-white/5 opacity-50"}`}>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${x.etat === "recue" ? "bg-[#8ff0b5]/20 text-[#8ff0b5]" : "bg-white/10 text-ink"}`}>{x.etat === "recue" ? "✓" : i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-sm font-semibold ${x.etat === "recue" ? "text-[#8ff0b5]" : "text-ink"}`}>{x.texte}</p>
+                  {x.etat === "courante" && x.but > 1 && (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#9fd8ff] to-[#ffffff]" style={{ width: `${(x.fait / x.but) * 100}%` }} /></div>
+                      <span className="text-[11px] tabular-nums text-ink-soft">{x.fait} / {x.but}</span>
+                    </div>
+                  )}
+                  {x.etat !== "recue" && (
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ink-soft/80">
+                      {!!x.gain.eclats && <Eclats n={x.gain.eclats} />}
+                      {!!x.gain.poussiere && <span className="inline-flex items-center gap-1 font-bold text-[#ffe7a3]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(x.gain.poussiere)}</span>}
+                      {Object.entries(x.gain.objets || {}).map(([o, n]) => <span key={o} className="font-semibold text-ink">{n} {NOMS_OBJ[o] || o}</span>)}
+                    </p>
+                  )}
+                </div>
+                {x.etat === "courante" && (
+                  x.forge && !N.forge ? (
+                    <button type="button" className={bouton} disabled={occupe || N.eclats < N.forgeCout} onClick={() => agir("noel-forger", () => "Appât de givre forgé ! Il t’attend dans ta barque.")}>
+                      Forger · {N.forgeCout}
+                    </button>
+                  ) : pret ? (
+                    <button type="button" className={bouton} disabled={occupe} onClick={() => agir("noel-quete", () => "Quête terminée !")}>Réclamer</button>
+                  ) : x.texte.startsWith("Pêcher Givrou") ? (
+                    <button type="button" onClick={() => aller("peche")} className="text-xs underline" style={{ color: GLACE }}>Y aller</button>
+                  ) : null
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {fini && <p className="mt-3 text-center text-sm text-[#8ff0b5]">Toutes les quêtes sont terminées. Joyeux Noël !</p>}
+        {q?.forge && !N.forge && N.eclats < N.forgeCout && <p className="mt-3 text-center text-xs text-ink-soft">Encore {N.forgeCout - N.eclats} Éclats de givre pour forger l’appât.</p>}
+      </div>
+
+      {/* Appât de givre prêt */}
+      {(etat.objets.appat_givre || 0) > 0 && (
+        <div className="flex items-center gap-4 rounded-3xl border border-[#bfe6ff]/50 bg-[#bfe6ff]/10 p-4 shadow-[0_0_30px_rgba(140,200,255,.25)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ICONE_OBJET.appat_givre} alt="" className="pe-flotte h-16 w-16 object-contain" />
+          <div className="flex-1">
+            <p className="font-display text-lg font-bold text-ink">Appât de givre</p>
+            <p className="text-xs text-ink-soft/85">Choisis-le dans ta barque : la créature de glace mordra à coup sûr.</p>
+          </div>
+          <button type="button" className={bouton} onClick={() => aller("peche")}>Pêcher</button>
+        </div>
+      )}
+
+      {/* Givrou et ses décorations */}
+      <div className="rounded-3xl border border-white/10 bg-card/75 p-4">
+        <div className="flex items-center gap-4">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-[radial-gradient(circle,#24406e_0%,transparent_70%)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={srcCreature("givrou", givrou?.s || 1)} alt="" className={`max-h-20 max-w-20 object-contain ${givrou ? "pe-flotte" : "brightness-0 opacity-60"}`} />
+          </div>
+          <div className="min-w-0 flex-1">
+            {givrou ? (
+              <>
+                <p className="font-display text-lg font-bold text-ink">{givrou.nom} <span className="text-sm font-normal text-ink-soft">· niveau {givrou.n} / {givrou.nmax || 50}</span></p>
+                <p className="text-xs text-ink-soft/85">Elle grandit avec l’amour : câlins et repas remplissent sa jauge. Jeune au niveau 25, adulte au niveau 50.</p>
+                {givrou.amour && givrou.amour.besoin > 0 && (
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#ffb3e6] to-[#bfe6ff]" style={{ width: `${(givrou.amour.pts / givrou.amour.besoin) * 100}%` }} /></div>
+                    <span className="text-[11px] tabular-nums text-ink-soft">{givrou.amour.pts} / {givrou.amour.besoin}</span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="font-display text-lg font-bold text-ink">Une créature de glace…</p>
+                <p className="text-xs text-ink-soft/85">Termine les quêtes et forge l’Appât de givre pour la pêcher. Elle t’offrira le thème « Lune de glace ».</p>
+              </>
+            )}
+          </div>
+        </div>
+        <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wider text-ink-soft/70">Décorations d’hiver</p>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {DECOS_HIVER.map(([k, niv]) => {
+            const ouvert = (givrou?.n || 0) >= niv;
+            return (
+              <button key={k} type="button" onClick={() => aller("boutique:decos")} className={`flex flex-col items-center rounded-2xl border p-2 ${ouvert ? "border-[#bfe6ff]/40 bg-[#bfe6ff]/5" : "border-white/5 bg-white/[.03]"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={srcDeco(k)} alt="" className={`h-12 w-12 object-contain ${ouvert ? "" : "brightness-0 opacity-40"}`} />
+                <span className="mt-1 text-[10px] font-semibold" style={{ color: ouvert ? GLACE : undefined }}>{ouvert ? "Débloquée" : `Niveau ${niv}`}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {jeu && <PluieFlocons restantes={N.restantes} fermer={() => setJeu(false)} majEtat={majEtat} toast={toast} />}
+    </div>
+  );
+}
+
+// ── Mini-jeu « Pluie de flocons » ───────────────────────────
+
+type Chute = { k: "flocon" | "dore" | "braise"; x: number; y: number; v: number; r: number; rot: number; vr: number; ph: number; taille: number };
+type Eclat = { x: number; y: number; t0: number; txt: string; coul: string; ps: { dx: number; dy: number }[] };
+const DUREE = 30;
+const SPRITES = { flocon: "/peche/noel/flocon.webp", dore: "/peche/noel/flocon-dore.webp", braise: "/peche/noel/braise.webp" };
+const POINTS = { flocon: 3, dore: 10, braise: -8 };
+
+function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number; fermer: () => void; majEtat: (e: Etat) => void; toast: P["toast"] }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [phase, setPhase] = useState<"intro" | "jeu" | "envoi" | "fin">("intro");
+  const [hud, setHud] = useState({ score: 0, combo: 0, mult: 1, reste: DUREE });
+  const [gain, setGain] = useState(0);
+  const S = useRef({ chutes: [] as Chute[], eclats: [] as Eclat[], t0: 0, dernier: 0, prochain: 0, score: 0, combo: 0, flash: 0, fini: false, w: 1, h: 1, unite: 1 });
+  const imgs = useRef<Record<string, HTMLImageElement>>({});
+
+  useEffect(() => {
+    for (const [k, src] of Object.entries(SPRITES)) { const i = new Image(); i.src = src; imgs.current[k] = i; }
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = avant; };
+  }, []);
+
+  const mult = (c: number) => Math.min(4, 1 + Math.floor(c / 6));
+
+  const terminer = useCallback(async () => {
+    const s = S.current;
+    if (s.fini) return;
+    s.fini = true;
+    setPhase("envoi");
+    // le serveur vérifie la durée : on attend la toute fin des 30 s
+    try {
+      const n = await appel("noel-fin", { score: Math.round(s.score) });
+      majEtat(n);
+      setGain(Number(n.resultat?.eclats || 0));
+      musique.tinte();
+    } catch (e) { toast((e as Error).message, "erreur"); }
+    setPhase("fin");
+  }, [majEtat, toast]);
+
+  const commencer = async () => {
+    try { await appel("noel-debut"); } catch (e) { toast((e as Error).message, "erreur"); fermer(); return; }
+    const s = S.current;
+    Object.assign(s, { chutes: [], eclats: [], t0: performance.now(), dernier: performance.now(), prochain: 0, score: 0, combo: 0, flash: 0, fini: false });
+    setHud({ score: 0, combo: 0, mult: 1, reste: DUREE });
+    setPhase("jeu");
+  };
+
+  // boucle de jeu
+  useEffect(() => {
+    if (phase !== "jeu") return;
+    const c = cv.current; if (!c) return;
+    const ctx = c.getContext("2d")!;
+    let raf = 0;
+    const taille = () => {
+      const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      c.width = r.width * dpr; c.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      Object.assign(S.current, { w: r.width, h: r.height, unite: Math.min(r.width, r.height * 0.75) / 420 });
+    };
+    taille();
+    window.addEventListener("resize", taille);
+    const boucle = (now: number) => {
+      const s = S.current;
+      const dt = Math.min(0.05, (now - s.dernier) / 1000); s.dernier = now;
+      const t = (now - s.t0) / 1000;
+      const reste = Math.max(0, DUREE - t);
+      // apparition : de plus en plus serrée au fil de la partie
+      s.prochain -= dt;
+      if (s.prochain <= 0 && reste > 0.6) {
+        const p = t / DUREE;
+        s.prochain = 0.55 - 0.3 * p + Math.random() * 0.2;
+        const tirage = Math.random();
+        const k: Chute["k"] = tirage < 0.12 ? "dore" : tirage < 0.12 + 0.16 + 0.12 * p ? "braise" : "flocon";
+        const taille = (k === "dore" ? 46 : k === "braise" ? 42 : 52 + Math.random() * 14) * s.unite;
+        s.chutes.push({ k, x: taille + Math.random() * (s.w - 2 * taille), y: -taille, v: (k === "dore" ? 150 : 95 + Math.random() * 50) * s.unite * (1 + 0.7 * p), r: taille / 2, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 1.6, ph: Math.random() * 6, taille });
+      }
+      ctx.clearRect(0, 0, s.w, s.h);
+      for (const f of s.chutes) {
+        f.y += f.v * dt; f.rot += f.vr * dt; f.x += Math.sin(t * 1.6 + f.ph) * 22 * s.unite * dt;
+        const im = imgs.current[f.k];
+        if (!im?.complete) continue;
+        const hgt = f.taille, lg = hgt * (im.naturalWidth / im.naturalHeight);
+        ctx.save(); ctx.translate(f.x, f.y);
+        if (f.k !== "braise") ctx.rotate(f.rot); else ctx.rotate(Math.sin(t * 6 + f.ph) * 0.12);
+        if (f.k === "dore") { ctx.shadowColor = "rgba(255,215,120,.9)"; ctx.shadowBlur = 18; }
+        if (f.k === "braise") { ctx.shadowColor = "rgba(255,120,60,.8)"; ctx.shadowBlur = 14; }
+        ctx.drawImage(im, -lg / 2, -hgt / 2, lg, hgt);
+        ctx.restore();
+      }
+      // un flocon manqué (qui fond en bas) casse la série ; les braises qui tombent, c'est très bien
+      if (s.chutes.some((f) => f.k !== "braise" && f.y - f.r >= s.h)) s.combo = 0;
+      s.chutes = s.chutes.filter((f) => f.y - f.r < s.h);
+      // petites gerbes et points qui s'envolent
+      s.eclats = s.eclats.filter((e) => now - e.t0 < 700);
+      for (const e of s.eclats) {
+        const k = (now - e.t0) / 700;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = e.coul;
+        for (const p of e.ps) { ctx.beginPath(); ctx.arc(e.x + p.dx * k * 60 * s.unite, e.y + p.dy * k * 60 * s.unite, 3 * s.unite * (1 - k) + 1, 0, 7); ctx.fill(); }
+        ctx.font = `700 ${Math.round(22 * s.unite)}px system-ui, sans-serif`; ctx.textAlign = "center";
+        ctx.fillText(e.txt, e.x, e.y - k * 40 * s.unite);
+        ctx.globalAlpha = 1;
+      }
+      if (s.flash > 0) { ctx.fillStyle = `rgba(255,90,60,${s.flash * 0.25})`; ctx.fillRect(0, 0, s.w, s.h); s.flash = Math.max(0, s.flash - dt * 3); }
+      setHud((h) => (Math.ceil(reste) !== h.reste || h.score !== Math.round(s.score) || h.combo !== s.combo ? { score: Math.round(s.score), combo: s.combo, mult: mult(s.combo), reste: Math.ceil(reste) } : h));
+      if (reste <= 0) { terminer(); return; }
+      raf = requestAnimationFrame(boucle);
+    };
+    raf = requestAnimationFrame(boucle);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", taille); };
+  }, [phase, terminer]);
+
+  const toucher = (ev: React.PointerEvent<HTMLCanvasElement>) => {
+    const s = S.current;
+    if (phase !== "jeu" || s.fini) return;
+    const r = ev.currentTarget.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    // le plus proche sous le doigt, avec une marge généreuse pour les petits écrans
+    let best = -1, d = Infinity;
+    s.chutes.forEach((f, i) => { const dd = Math.hypot(f.x - x, f.y - y); if (dd < f.r * 1.35 + 10 && dd < d) { d = dd; best = i; } });
+    if (best < 0) return;
+    const f = s.chutes[best];
+    s.chutes.splice(best, 1);
+    let txt: string, coul: string;
+    if (f.k === "braise") {
+      s.score = Math.max(0, s.score + POINTS.braise); s.combo = 0; s.flash = 1;
+      txt = String(POINTS.braise); coul = "#ff8a5c";
+      musique.plouf();
+    } else {
+      s.combo++;
+      const pts = POINTS[f.k] * mult(s.combo);
+      s.score += pts;
+      txt = `+${pts}`; coul = f.k === "dore" ? "#ffe7a3" : "#e6f6ff";
+      if (f.k === "dore") musique.scintillement(); else musique.bloup();
+    }
+    s.eclats.push({ x: f.x, y: f.y, t0: performance.now(), txt, coul, ps: Array.from({ length: 8 }, (_, i) => ({ dx: Math.cos((i / 8) * 6.28), dy: Math.sin((i / 8) * 6.28) })) });
+  };
+
+  const contenu = (
+    <div className="fixed inset-0 z-[200] flex flex-col bg-[radial-gradient(ellipse_at_top,#1d3a6b_0%,#0a1028_65%,#05060f_100%)]" role="dialog" aria-label="Pluie de flocons">
+      {/* flocons d'ambiance */}
+      <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(2px_2px_at_20%_30%,#fff,transparent),radial-gradient(1.5px_1.5px_at_70%_20%,#fff,transparent),radial-gradient(2px_2px_at_40%_70%,#fff,transparent),radial-gradient(1.5px_1.5px_at_85%_60%,#fff,transparent),radial-gradient(1px_1px_at_10%_85%,#fff,transparent)]" />
+      <div className="relative z-10 mx-auto flex w-full max-w-[640px] items-center justify-between gap-2 px-4 pb-2 pt-[max(.75rem,env(safe-area-inset-top))]">
+        <div className="rounded-2xl bg-black/30 px-3 py-1.5 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-ink-soft/70">Score</p>
+          <p className="font-display text-xl font-bold tabular-nums text-white">{hud.score}</p>
+        </div>
+        <div className="text-center">
+          <p className={`font-display text-3xl font-bold tabular-nums ${hud.reste <= 5 && phase === "jeu" ? "text-[#ff9a7a]" : "text-white"}`}>{hud.reste}</p>
+          <div className="mx-auto mt-1 h-1 w-28 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#bfe6ff] transition-[width] duration-300" style={{ width: `${(hud.reste / DUREE) * 100}%` }} /></div>
+        </div>
+        <div className="rounded-2xl bg-black/30 px-3 py-1.5 text-center">
+          <p className="text-[10px] uppercase tracking-wider text-ink-soft/70">Combo</p>
+          <p className={`font-display text-xl font-bold tabular-nums ${hud.mult > 1 ? "text-[#ffe7a3]" : "text-white"}`}>×{hud.mult}</p>
+        </div>
+      </div>
+      <canvas ref={cv} onPointerDown={toucher} className="relative z-10 mx-auto min-h-0 w-full max-w-[640px] flex-1 touch-none select-none sm:rounded-t-[32px] sm:border-x sm:border-t sm:border-[#bfe6ff]/10 sm:bg-white/[.02]" />
+
+      {phase !== "jeu" && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-5 backdrop-blur-[2px]">
+          <div className="w-full max-w-sm rounded-3xl border border-[#bfe6ff]/30 bg-[#0e1a36]/95 p-5 text-center shadow-[0_0_50px_rgba(140,200,255,.25)]">
+            {phase === "intro" && (
+              <>
+                <p className="font-display text-2xl font-bold text-white">Pluie de flocons</p>
+                <p className="mt-1 text-sm text-ink-soft">Touche les flocons avant qu&apos;ils ne fondent !</p>
+                <ul className="mt-4 space-y-2 text-left text-sm text-ink">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <li className="flex items-center gap-3"><img src={SPRITES.flocon} alt="" className="h-8 w-8 object-contain" />Flocon : <strong>+3</strong></li>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <li className="flex items-center gap-3"><img src={SPRITES.dore} alt="" className="h-8 w-8 object-contain" />Flocon doré : <strong className="text-[#ffe7a3]">+10</strong></li>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <li className="flex items-center gap-3"><img src={SPRITES.braise} alt="" className="h-8 w-8 object-contain" />Braise : <strong className="text-[#ff9a7a]">−8</strong> et la série s&apos;arrête</li>
+                </ul>
+                <p className="mt-3 text-xs text-ink-soft/80">Enchaîne les flocons pour multiplier tes points (jusqu&apos;à ×4).</p>
+                <div className="mt-5 flex justify-center gap-2">
+                  <button type="button" onClick={fermer} className="rounded-full bg-white/10 px-4 py-2 text-sm text-ink hover:bg-white/20">Plus tard</button>
+                  <button type="button" onClick={commencer} className="pe-bouton rounded-full bg-gradient-to-b from-[#d8f1ff] to-[#6fb8f0] px-6 py-2 text-sm font-bold text-[#0f2a4a]">C&apos;est parti !</button>
+                </div>
+                <p className="mt-3 text-[11px] text-ink-soft/60">{restantes} partie{restantes > 1 ? "s" : ""} restante{restantes > 1 ? "s" : ""} aujourd&apos;hui</p>
+              </>
+            )}
+            {phase === "envoi" && <p className="py-6 text-ink">Le givre se dépose…</p>}
+            {phase === "fin" && (
+              <>
+                <p className="font-display text-2xl font-bold text-white">Bravo !</p>
+                <p className="mt-1 text-sm text-ink-soft">Score : <strong className="text-white">{hud.score}</strong></p>
+                <div className="mt-4 flex items-center justify-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ECLAT} alt="" className="pe-flotte h-14 w-auto" />
+                  <span className="font-display text-3xl font-bold" style={{ color: GLACE }}>+{gain}</span>
+                </div>
+                <p className="text-xs text-ink-soft">Éclats de givre</p>
+                <button type="button" onClick={fermer} className="pe-bouton mt-5 rounded-full bg-gradient-to-b from-[#d8f1ff] to-[#6fb8f0] px-6 py-2 text-sm font-bold text-[#0f2a4a]">Continuer</button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  return typeof document === "undefined" ? null : createPortal(contenu, document.body);
+}

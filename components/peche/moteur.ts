@@ -33,7 +33,7 @@ export function precharger(srcs: string[]) {
 export const srcCreature = (e: string, s: number, dodo = false) => `/peche/creatures/${e}${dodo ? "-dodo" : ""}-${s}.webp`;
 export const srcDeco = (cle: string) => `/peche/decos/${cle}.webp`;
 // toutes les espèces ont maintenant leur version « yeux fermés » (bonheur, clignement)
-export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis", "vapeurine", "nenulotl", "volcrabe", "jardinorte", "pixidrake", "nyctopus"]);
+export const AVEC_DODO = new Set(["meduzaline", "comete", "scintil", "meteocrabe", "bulloto", "hippocosme", "lanterne", "aurorae", "pieuvrastre", "orbitorte", "celestiale", "draconis", "vapeurine", "nenulotl", "volcrabe", "jardinorte", "pixidrake", "nyctopus", "givrou"]);
 
 export type Mode = "queue" | "meduse" | "pieuvre" | "ailes" | "serpent" | "vertical" | "flotte" | "crabe" | "axolotl" | "bulle" | "souple" | "etoile";
 export const MODES: Record<string, Mode> = {
@@ -42,6 +42,8 @@ export const MODES: Record<string, Mode> = {
   meteocrabe: "crabe", scintil: "etoile",
   // hybrides
   vapeurine: "souple", nenulotl: "axolotl", volcrabe: "crabe", jardinorte: "flotte", pixidrake: "flotte", nyctopus: "pieuvre",
+  // événement de Noël
+  givrou: "souple",
 };
 // Un stade peut bouger autrement que les autres (le bébé Bulloto vit dans une bulle)
 const MODES_STADE: Record<string, Mode> = { "bulloto-1": "bulle" };
@@ -56,6 +58,7 @@ const TAILLE_ESPECE: Record<string, number> = {
   bulloto: 0.95, hippocosme: 0.95, meduzaline: 0.92, comete: 0.88, meteocrabe: 0.82, scintil: 0.8,
   // hybrides (planches plus larges : on les ramène à une carrure cohérente)
   vapeurine: 0.8, nenulotl: 0.78, volcrabe: 0.82, jardinorte: 0.95, pixidrake: 0.95, nyctopus: 1.05,
+  givrou: 0.95,
 };
 export function tailleCreature(e: string, s: number, rarete: string): [number, number] {
   const d = IMG_CREATURES[`${e}-${s}`] || [300, 300, 300];
@@ -71,6 +74,8 @@ const TAILLE_DECO: Record<string, number> = {
   "champignons-etoiles": 120, "cristaux": 135, "boite-musique": 130, "couveuse-etoile": 195, "mini-trou-noir": 150, "lanterne-lune": 175,
   "banc-nuage": 180, "fougere-aurore": 200, "telescope": 210, "mini-saturne": 190, "satellite": 200, "neon-cycy": 180, "fontaine-poussiere": 215, "horloge-celeste": 215,
   "mini-fusee": 290, "chateau-lunaire": 280, "arche-constellation": 320, "phare-lunaire": 340, "autel-fusion": 250,
+  // hiver
+  "sapin-etoile": 230, "bonhomme-neige": 170, "traineau-nuage": 200, "boule-neige": 170, "lanterne-glace": 160, "chateau-glace": 320,
 };
 /** Taille d'une décoration posée à la profondeur y (0,66 au fond de l'îlot → 0,97 devant). */
 export function tailleDeco(cle: string, y: number): [number, number] {

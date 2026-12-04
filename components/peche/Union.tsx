@@ -42,7 +42,7 @@ export default function Union({ etat, cat, majEtat, toast, aller }: P) {
   const [occupe, setOccupe] = useState(false);
   const [ne, setNe] = useState<{ e: string; nom: string } | null>(null);
   const reste = useSecondes(etat);
-  const adultes = etat.creatures.filter((c) => c.s === 3);
+  const adultes = etat.creatures.filter((c) => c.s === 3 && !cat.especes[c.e]?.special);
   const union = etat.union;
   const parent = (id: number) => etat.creatures.find((c) => c.id === id);
   const [a, b] = choix.map((id) => etat.creatures.find((c) => c.id === id)).filter(Boolean) as Creature[];

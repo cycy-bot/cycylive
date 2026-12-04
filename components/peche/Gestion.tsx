@@ -80,7 +80,7 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
   }
   const parId = new Map(etat.creatures.map((c) => [c.id, c]));
   const creatures = ordre.current.ids.map((id) => parId.get(id)!).filter(Boolean).filter((c) =>
-    filtre === "toutes" ? true : filtre === "ameliorables" ? c.n < cat.niveauMax && c.cout <= etat.poussiere : c.rarete === filtre);
+    filtre === "toutes" ? true : filtre === "ameliorables" ? !c.amour && c.n < cat.niveauMax && c.cout <= etat.poussiere : c.rarete === filtre);
   const [flash, setFlash] = useState<number | null>(null);
   const ameliorer = async (id: number) => {
     try {
@@ -182,7 +182,8 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
           {creatures.length === 0 ? <p className={`${carte} text-center text-sm text-ink-soft`}>{etat.creatures.length ? "Aucune créature ne correspond à ce filtre." : "Pas encore de créature : va pêcher !"}</p> : (
           <div className="space-y-2">
             {creatures.map((c) => {
-              const max = c.n >= cat.niveauMax;
+              const nmax = c.nmax || cat.niveauMax;
+              const max = c.n >= nmax;
               const assez = etat.poussiere >= c.cout;
               return (
               <div key={c.id} className={`${carte} flex flex-wrap items-center gap-3 !py-2.5 transition ${flash === c.id ? "border-[#ffe7a3]/70 shadow-[0_0_20px_rgba(255,211,107,.3)]" : ""}`}>
@@ -197,7 +198,7 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
                     <Elements e={c.e} cat={cat} />
                     <span className="text-[10px]" style={{ color: COULEUR_RARETE[c.rarete] }}>{NOMS_RARETE[c.rarete]} · {["Bébé", "Jeune", "Adulte"][c.s - 1]}</span>
                   </div>
-                  <p className="mt-0.5"><Gain avant={`+${petit(c.parCalin)}`} apres={c.parCalinSuivant ? `+${petit(c.parCalinSuivant)}` : null} unite="par câlin" /></p>
+                  <p className="mt-0.5"><Gain avant={`+${petit(c.parCalin)}`} apres={c.parCalinSuivant && petit(c.parCalinSuivant) !== petit(c.parCalin) ? `+${petit(c.parCalinSuivant)}` : null} unite="par câlin" /></p>
                   {c.parCalinEvol && <p className="text-[11px] text-ink-soft/80">Une fois évoluée : <strong className="text-[#c79bff]">+{petit(c.parCalinEvol)}</strong> par câlin</p>}
                 </div>
                 {/* niveau bien visible, au-dessus du bouton */}
@@ -208,8 +209,15 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
                   <div className="flex w-[8.5rem] flex-col items-stretch gap-1">
                     <div className="flex items-baseline justify-between px-0.5">
                       <span className="text-[10px] uppercase tracking-wider text-ink-soft/70">Niveau</span>
-                      <span className="text-sm font-bold tabular-nums text-[#ffe7a3]">{c.n}<span className="text-[11px] font-semibold text-ink-soft/60"> / {cat.niveauMax}</span></span>
+                      <span className="text-sm font-bold tabular-nums text-[#ffe7a3]">{c.n}<span className="text-[11px] font-semibold text-ink-soft/60"> / {nmax}</span></span>
                     </div>
+                    {c.amour ? (
+                      // Givrou : pas de Poussière, une jauge d'amour qui se remplit avec les câlins et les repas
+                      <>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#ffb3e6] to-[#bfe6ff]" style={{ width: `${max ? 100 : (c.amour.pts / Math.max(1, c.amour.besoin)) * 100}%` }} /></div>
+                        <span className="rounded-full bg-[#bfe6ff]/10 py-1.5 text-center text-[11px] font-bold text-[#bfe6ff]">{max ? "Amour au maximum ✓" : `Amour ${c.amour.pts} / ${c.amour.besoin}`}</span>
+                      </>
+                    ) : (<>
                     <div className="flex gap-0.5">
                       {Array.from({ length: cat.niveauMax }, (_, k) => (
                         <span key={k} className={`h-1.5 flex-1 rounded-full ${k < c.n ? "bg-gradient-to-r from-[#ffd36b] to-[#ff9fd2]" : "bg-white/10"}`} />
@@ -220,6 +228,7 @@ export default function Gestion({ etat, cat, majEtat, toast, aller, renommer, se
                         +1 niveau <Prix n={c.cout} ok={assez} />
                       </button>
                     )}
+                    </>)}
                   </div>
                 </div>
               </div>

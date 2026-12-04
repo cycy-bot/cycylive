@@ -17,7 +17,7 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
 
   const groupes = useMemo(() => {
     const g = new Map<string, Creature[]>();
-    for (const c of etat.creatures) if (c.s < 3) { const k = `${c.e}:${c.s}`; g.set(k, [...(g.get(k) || []), c]); }
+    for (const c of etat.creatures) if (c.s < 3 && !c.amour) { const k = `${c.e}:${c.s}`; g.set(k, [...(g.get(k) || []), c]); }
     return [...g.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [etat.creatures]);
   // niveau minimum pour fusionner (1 pendant le tutoriel)

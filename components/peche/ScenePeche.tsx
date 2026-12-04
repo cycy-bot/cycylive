@@ -34,7 +34,9 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
   const cv = useRef<HTMLCanvasElement>(null);
   const curseur = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("repos");
-  const [appat, setAppat] = useState<"commun" | "rare" | "legendaire">("commun");
+  const [appat, setAppat] = useState<"commun" | "rare" | "legendaire" | "givre">(() => ((etat.objets.appat_givre || 0) > 0 ? "givre" : "commun"));
+  // appât épuisé (ou Appât de givre utilisé) : retour à l'appât ordinaire
+  useEffect(() => { if (appat !== "commun" && !(etat.objets["appat_" + appat] > 0) && !etat.prise) setAppat("commun"); }, [appat, etat.objets, etat.prise]);
   const [occupe, setOccupe] = useState(false);
   const [carte, setCarte] = useState<Carte | null>(null);
   const [zone, setZone] = useState({ c: 0.5, l: 0.24 });
@@ -424,7 +426,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
   const console_ = (
     <div className="pe-verre flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[20px] px-2 py-1.5">
       <span className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-soft/70">Appât</span>
-      {(["commun", "rare", "legendaire"] as const).map((a) => {
+      {(["commun", "rare", "legendaire", ...((etat.objets.appat_givre || 0) > 0 ? ["givre"] as const : [])] as const).map((a) => {
         const nb = a === "commun" ? Infinity : etat.objets["appat_" + a] || 0;
         return (
           <button key={a} type="button" disabled={enPeche || nb <= 0} onClick={() => setAppat(a)} className={`pe-puce ${appat === a ? "pe-puce-on" : ""}`} title={`${cat.appats[a]?.nom} : ${cat.appats[a]?.texte}`}>

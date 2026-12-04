@@ -2,13 +2,14 @@
 
 // Boutique, missions du jour et collection de la Pêche aux étoiles.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { appel, COULEUR_RARETE, ICONE_CANNE, ICONE_OBJET, nombre, NOMS_RARETE, petit, POUSSIERE, signaler, type Catalogue, type Etat } from "./api";
 import { srcCreature, srcDeco } from "./moteur";
 import { musique } from "./musique";
 import { Elements, NomCreature } from "./NomCreature";
 import Fusion from "./Fusion";
 import Union from "./Union";
+import { EvenementNoel } from "./Noel";
 
 type P = { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void };
 
@@ -33,8 +34,8 @@ function Verrouille({ src, className }: { src: string; className: string }) {
     </span>
   );
 }
-function Bloque({ niv }: { niv: number }) {
-  return <p className="mt-3 rounded-full bg-white/5 px-3 py-1 text-[11px] font-semibold text-ink-soft">Nébularium niveau {niv}</p>;
+function Bloque({ niv, givre }: { niv: number; givre?: number }) {
+  return <p className={`mt-3 rounded-full px-3 py-1 text-[11px] font-semibold ${givre ? "bg-[#9fd8ff]/10 text-[#bfe6ff]" : "bg-white/5 text-ink-soft"}`}>{givre ? `Givrou niveau ${givre}` : `Nébularium niveau ${niv}`}</p>;
 }
 
 // ── Boutique ────────────────────────────────────────────────
@@ -123,12 +124,21 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations à bonus</h3>
           <p className="mb-4 text-center text-xs text-ink-soft/80">Leur bonus marche quand elles sont posées dans le Nébularium.</p>
           <div className="mb-8 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-            {Object.entries(cat.decos).filter(([, d]) => d.bonus && !d.special).map(([k, d]) => carteDeco(k, d))}
+            {Object.entries(cat.decos).filter(([, d]) => d.bonus && !d.special && !d.hiver).map(([k, d]) => carteDeco(k, d))}
           </div>
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations</h3>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-            {Object.entries(cat.decos).filter(([, d]) => !d.bonus && !d.special).map(([k, d]) => carteDeco(k, d))}
+            {Object.entries(cat.decos).filter(([, d]) => !d.bonus && !d.special && !d.hiver).map(([k, d]) => carteDeco(k, d))}
           </div>
+          {(etat.noel || etat.creatures.some((c) => c.e === "givrou")) && (
+            <>
+              <h3 className="mb-1 mt-8 text-center font-display text-lg font-bold text-[#bfe6ff]">Hiver</h3>
+              <p className="mb-4 text-center text-xs text-ink-soft/80">Elles se débloquent quand Givrou grandit.</p>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+                {Object.entries(cat.decos).filter(([, d]) => d.hiver).map(([k, d]) => carteDeco(k, d))}
+              </div>
+            </>
+          )}
         </>
       )}
 
@@ -154,6 +164,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
                   etat.theme === k ? <p className="mt-3 text-sm text-[#8ff0b5]">Thème actuel</p> : (
                     <button type="button" className="mt-3 rounded-full bg-white/10 px-4 py-1.5 text-sm text-ink hover:bg-white/20" onClick={async () => { try { majEtat(await appel("theme", { cle: k })); } catch (e) { toast((e as Error).message, "erreur"); } }}>Utiliser</button>
                   )
+                ) : th.evenement ? (
+                  <p className="mt-3 text-xs text-[#bfe6ff]">À gagner pendant l&apos;événement de Noël</p>
                 ) : s && !s.dispo ? (
                   <p className="mt-3 text-xs text-ink-soft/70">Revient pendant sa saison</p>
                 ) : etat.prix.themes[k]?.bloque ? <Bloque niv={etat.prix.themes[k].niv} /> : (
@@ -232,7 +244,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
         {px?.bloque && !a ? <Verrouille src={srcDeco(k)} className="h-20 w-20" /> : <img src={srcDeco(k)} alt="" className="h-20 w-20 object-contain" />}
         <p className="mt-2 text-sm font-semibold text-ink">{px?.bloque && !a ? "???" : d.nom}</p>
         {d.bonus && <p className="mt-1 flex-1 text-[11px] leading-snug text-[#ffe7a3]/90">{px?.bloque && !a ? "Un pouvoir mystérieux…" : d.bonus}</p>}
-        {a ? <p className="mt-3 text-xs text-[#8ff0b5]">Dans ta collection</p> : px?.bloque ? <Bloque niv={px.niv} /> : (
+        {a ? <p className="mt-3 text-xs text-[#8ff0b5]">Dans ta collection</p> : px?.bloque ? <Bloque niv={px.niv} givre={px.givre && (etat.noel?.niveauGivrou || 0) < px.givre ? px.givre : 0} /> : (
           <>
             <div className="mt-2"><Prix n={px?.prix ?? d.prix} /></div>
             <button type="button" className={bouton} disabled={occupe || etat.poussiere < (px?.prix ?? d.prix)} onClick={() => acheter("deco", k)}>Acheter</button>
@@ -245,23 +257,29 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
 
 // ── Missions ────────────────────────────────────────────────
 
-const NOMS_OBJETS: Record<string, string> = { biscuit: "Biscuit", festin: "Festin", elixir: "Élixir", ticket: "Ticket de pêche", appat_rare: "Bonbon-planète", appat_legendaire: "Éclat de comète" };
+const NOMS_OBJETS: Record<string, string> = { biscuit: "Biscuit", festin: "Festin", elixir: "Élixir", ticket: "Ticket de pêche", appat_rare: "Bonbon-planète", appat_legendaire: "Éclat de comète", appat_givre: "Appât de givre" };
 
-export function Missions(p: P) {
+export function Missions(p: P & { focus?: string }) {
   const { etat } = p;
-  const [onglet, setOnglet] = useState<"histoire" | "jour">(etat.histoire.pret || etat.missions.every((m) => m.faite) ? "histoire" : "jour");
+  const noel = etat.noel;
+  const [onglet, setOnglet] = useState<"histoire" | "jour" | "noel">(p.focus === "noel" && noel ? "noel" : etat.histoire.pret || etat.missions.every((m) => m.faite) ? "histoire" : "jour");
+  useEffect(() => { if (p.focus === "noel" && noel) setOnglet("noel"); }, [p.focus, noel]);
   const jourRestant = etat.missions.filter((m) => !m.faite).length;
+  const qn = noel?.quetes[noel.q];
+  const noelBadge = noel?.actif ? (qn && (qn.fait >= qn.but || (qn.forge && !noel.forge && noel.eclats >= noel.forgeCout)) ? "!" : noel.restantes ? String(noel.restantes) : "") : "";
+  const onglets = [["histoire", "Histoire", etat.histoire.pret ? "!" : ""], ["jour", "Du jour", jourRestant ? String(jourRestant) : ""], ...(noel ? [["noel", "Noël", noelBadge]] : [])] as [typeof onglet, string, string][];
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-white/5 p-1">
-        {([["histoire", "Histoire", etat.histoire.pret ? "!" : ""], ["jour", "Missions du jour", jourRestant ? String(jourRestant) : ""]] as const).map(([k, nom, b]) => (
-          <button key={k} type="button" onClick={() => setOnglet(k)} className={`relative rounded-full py-1.5 text-sm font-semibold ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:text-ink"}`}>
+      <div className={`mb-4 grid gap-1 rounded-full bg-white/5 p-1 ${noel ? "grid-cols-3" : "grid-cols-2"}`}>
+        {onglets.map(([k, nom, b]) => (
+          <button key={k} type="button" onClick={() => setOnglet(k)} className={`relative whitespace-nowrap rounded-full py-1.5 text-sm font-semibold ${onglet === k ? (k === "noel" ? "bg-[#bfe6ff] text-[#0f2a4a]" : "bg-[#ffe7a3] text-[#3b1a6e]") : "text-ink-soft hover:text-ink"}`}>
+            {k === "noel" && <img src="/peche/noel/flocon.webp" alt="" className="-mt-0.5 mr-1 inline h-4 w-auto" />}
             {nom}
-            {b && <span className={`ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${k === "histoire" ? "bg-[#f4a93b]" : "bg-[#ff7ec0]"}`}>{b}</span>}
+            {b && <span className={`ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${k === "histoire" ? "bg-[#f4a93b]" : k === "noel" ? "bg-[#3d8fd6]" : "bg-[#ff7ec0]"}`}>{b}</span>}
           </button>
         ))}
       </div>
-      {onglet === "histoire" ? <Histoire {...p} /> : <MissionsJour {...p} />}
+      {onglet === "noel" && noel ? <EvenementNoel {...p} /> : onglet === "histoire" ? <Histoire {...p} /> : <MissionsJour {...p} />}
     </div>
   );
 }

@@ -6,12 +6,13 @@ const BOT = process.env.NEXT_PUBLIC_CYCYBOT_URL || "https://bot.cycylive.fr";
 export type Rarete = "commune" | "rare" | "epique" | "legendaire";
 export type Creature = {
   id: number; e: string; s: number; nom: string; espece?: string; perso?: boolean; rarete: Rarete; n: number; bon: number; res: number; prod: number; parCalin: number; cout: number; parCalinSuivant?: number | null; parCalinEvol?: number | null;
+  nmax?: number; amour?: { pts: number; besoin: number; prochainStade: number } | null;
 };
 export type Placement = { cle: string; x: number; y: number; f: number; r?: number };
 export type Mission = { cle: string; texte: string; but: number; gain: number; icone: string; n: number; faite: boolean };
 export type Prise = { type: "creature" | "tresor"; e: string | null; rarete: Rarete | null; tresor: string | null; essais: number; zone: number; vitesse: number; sure?: boolean };
 export type Catalogue = {
-  especes: Record<string, { rarete: Rarete; noms: string[]; element?: string; elements?: string[]; hybride?: boolean }>;
+  especes: Record<string, { rarete: Rarete; noms: string[]; element?: string; elements?: string[]; hybride?: boolean; special?: boolean; amour?: boolean }>;
   couveeMin?: Record<string, number>;
   elements?: Record<string, string>;
   raretes: Record<string, string>;
@@ -19,8 +20,8 @@ export type Catalogue = {
   cannes: Record<string, { nom: string; prix: number; zone: number; chance: number; texte: string }>;
   appats: Record<string, { nom: string; prix: number; texte: string }>;
   objets: Record<string, { nom: string; prix: number; texte: string }>;
-  decos: Record<string, { nom: string; prix: number; bonus?: string; special?: boolean }>;
-  themes: Record<string, { nom: string; prix: number; saison?: string; edition?: string }>;
+  decos: Record<string, { nom: string; prix: number; bonus?: string; special?: boolean; givre?: number; hiver?: boolean }>;
+  themes: Record<string, { nom: string; prix: number; saison?: string; edition?: string; evenement?: string }>;
   machines?: Record<string, { nom: string; niv: number; prix: number; max: number; texte: string }>;
   boosts?: Record<string, { duree: number; recharge: number; texte: string }>;
   decosAir?: string[];
@@ -32,6 +33,7 @@ export type Etat = {
   creatures: Creature[]; maxCreatures: number;
   coeur: { parTap: number; mult: number; parTapSuivant?: number; multSuivant?: number; capaciteSuivante?: number };
   coffre: { dans: number };
+  noel?: Noel | null;
   union?: { a: number; b: number; e: string; dans: number } | null;
   couvee?: { id: number; e: string; rarete: Rarete; dans: number }[];
   oeufsAttente?: number;
@@ -43,7 +45,7 @@ export type Etat = {
   prix: {
     objets: Record<string, number>; autel: number;
     cannes: Record<string, { prix: number; niv: number; bloque: boolean }>;
-    decos: Record<string, { prix: number; niv: number; bloque: boolean }>;
+    decos: Record<string, { prix: number; niv: number; bloque: boolean; givre?: number }>;
     themes: Record<string, { prix: number; niv: number; bloque: boolean }>;
   }; decos: { possedees: string[]; placees: Placement[] };
   themes: string[]; theme: string; vus: Record<string, number>;
@@ -56,6 +58,12 @@ export type Etat = {
   catalogue?: Catalogue;
   resultat?: Record<string, unknown> & { niveaux?: number[]; gain?: number; given?: string[] };
   missionsFinies?: { cle: string; texte: string; gain: number }[];
+};
+
+export type QueteNoel = { texte: string; but: number; fait: number; gain: { eclats?: number; poussiere?: number; objets?: Record<string, number> }; etat: "recue" | "courante" | "avenir"; forge: boolean };
+export type Noel = {
+  actif: boolean; fin: number; dans: number; eclats: number; gagnes: number; parties: number; restantes: number; parJour: number; duree: number;
+  forge: boolean; forgeCout: number; givrou: boolean; q: number; quetes: QueteNoel[]; niveauGivrou: number;
 };
 
 export class ConnexionRequise extends Error {}
@@ -87,7 +95,7 @@ export const NOMS_RARETE: Record<string, string> = { commune: "Commune", rare: "
 export const COULEUR_RARETE: Record<string, string> = { commune: "#c9b8ff", rare: "#7fd8ff", epique: "#f0a6ff", legendaire: "#ffd36b" };
 export const ICONE_OBJET: Record<string, string> = {
   biscuit: "/peche/objets/biscuit-etoile.webp", festin: "/peche/objets/gateau-planete.webp", elixir: "/peche/objets/potion-galaxie.webp",
-  ticket: "/peche/objets/ticket-peche.webp", appat_rare: "/peche/scene/appat-bonbon-planete.webp", appat_legendaire: "/peche/scene/appat-eclat-comete.webp",
+  ticket: "/peche/objets/ticket-peche.webp", appat_rare: "/peche/scene/appat-bonbon-planete.webp", appat_legendaire: "/peche/scene/appat-eclat-comete.webp", appat_givre: "/peche/noel/appat-givre.webp",
   appat_commun: "/peche/scene/appat-biscuit.webp",
 };
 export const ICONE_CANNE: Record<string, string> = { lune: "/peche/scene/canne-1.webp", cristal: "/peche/scene/canne-2.webp", comete: "/peche/scene/canne-3.webp" };

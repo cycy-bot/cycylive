@@ -870,7 +870,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
   useEffect(() => { if (!confirme) return; const t = setTimeout(() => setConfirme(null), 3500); return () => clearTimeout(t); }, [confirme]);
   const precieux = (cle: string, faire: () => void) => { if (confirme === cle) { setConfirme(null); faire(); } else setConfirme(cle); };
   const coul = COULEUR_RARETE[c.rarete];
-  const max = c.n >= cat.niveauMax;
+  const max = c.n >= (c.nmax || cat.niveauMax);
   const btnPetit = "pe-bouton flex h-10 items-center gap-1 rounded-2xl border border-white/10 bg-white/5 px-2 text-xs font-semibold text-ink hover:bg-white/10 disabled:opacity-40";
   const humeur = c.bon >= 70 ? "Heureuse" : c.bon >= 50 ? "Contente" : c.bon >= 20 ? "Un peu triste" : "Triste";
   return (
@@ -894,7 +894,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
         </div>
       </div>
       <div className="flex w-full flex-wrap items-center justify-center gap-1.5 sm:w-auto sm:shrink-0 sm:flex-nowrap">
-        <button type="button" data-tuto="nourrir" className={btnPetit} disabled={occupe || !(objets.biscuit > 0) || c.bon >= 98} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Biscuit stellaire : +35 de bonheur (elle donne plus de Poussière quand elle est heureuse)">
+        <button type="button" data-tuto="nourrir" className={btnPetit} disabled={occupe || !(objets.biscuit > 0) || (c.bon >= 98 && !c.amour)} onClick={() => agir("nourrir", { objet: "biscuit" })} title="Biscuit stellaire : +35 de bonheur (elle donne plus de Poussière quand elle est heureuse)">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ICONE_OBJET.biscuit} alt="Biscuit" className="h-7 w-7 object-contain" />×{objets.biscuit || 0}
         </button>
@@ -904,7 +904,7 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
             <img src={ICONE_OBJET.festin} alt="Festin" className="h-7 w-7 object-contain" />{confirme === "festin" ? <span className="text-[10px] leading-tight text-[#ffe7a3]">Donner<br />le festin ?</span> : `×${objets.festin}`}
           </button>
         )}
-        {objets.elixir > 0 && !max && (
+        {objets.elixir > 0 && !max && !c.amour && (
           <button type="button" className={`${btnPetit} ${confirme === "elixir" ? "!border-[#ffe7a3] !bg-[#ffe7a3]/15" : ""}`} disabled={occupe} onClick={() => precieux("elixir", () => agir("elixir"))} title="Élixir de nébuleuse : un niveau gratuit pour cette créature">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={ICONE_OBJET.elixir} alt="Élixir" className="h-7 w-7 object-contain" />{confirme === "elixir" ? <span className="text-[10px] leading-tight text-[#ffe7a3]">Utiliser<br />l&apos;élixir ?</span> : `×${objets.elixir}`}
@@ -915,6 +915,13 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
             Faire<br />évoluer
           </button>
         )}
+        {c.amour ? (
+          // Givrou grandit avec l'amour : câlins et repas remplissent sa jauge
+          <div className="flex h-10 w-32 flex-col justify-center rounded-2xl border border-[#bfe6ff]/30 bg-[#bfe6ff]/10 px-2.5" title="Câlins et repas remplissent sa jauge d'amour : jeune au niveau 25, adulte au niveau 50">
+            <span className="flex items-baseline justify-between text-[10px] font-bold text-[#bfe6ff]"><span>{max ? "Amour max ✓" : "Amour"}</span>{!max && <span className="tabular-nums">{c.amour.pts}/{c.amour.besoin}</span>}</span>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#ffb3e6] to-[#bfe6ff] transition-all duration-500" style={{ width: `${max ? 100 : (c.amour.pts / Math.max(1, c.amour.besoin)) * 100}%` }} /></div>
+          </div>
+        ) : (
         <button type="button" data-tuto="ameliorer" disabled={occupe || max || poussiere < c.cout} onClick={() => agir("ameliorer")} className="pe-bouton pe-or flex h-10 flex-col items-center justify-center rounded-2xl px-3 leading-tight disabled:opacity-50" title="Améliorer : +1 niveau, plus de Poussière par câlin">
           <span className="text-[11px] font-bold">{max ? "Niveau max" : "Améliorer"}</span>
           {!max && <span className="flex items-center gap-0.5 text-xs font-bold">
@@ -922,13 +929,14 @@ function FicheCreature({ c, cat, objets, poussiere, occupe, agir, fermer, majEta
             <img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(c.cout)}
           </span>}
         </button>
+        )}
         {/* sur téléphone, « ⋯ » et la croix se placent en haut à droite de la fiche */}
         <div className="absolute right-1 top-1 flex items-center sm:static">
         <div className="relative">
           <button type="button" onClick={() => setPlus((p) => !p)} className="flex h-8 w-7 sm:h-10 items-center justify-center rounded-xl text-ink-soft hover:bg-white/10" aria-label="Plus d'options">⋯</button>
           {plus && (
             <div className="pe-pop absolute right-0 top-9 z-10 w-48 sm:bottom-12 sm:top-auto rounded-2xl border border-white/10 bg-[#1a0f38]/95 p-1.5 text-xs shadow-2xl">
-              <button type="button" className="pe-menu text-[#ffc2d0]" onClick={() => { setPlus(false); agir("relacher"); }}>La relâcher dans la mer</button>
+              {c.amour ? <p className="px-2 py-1.5 text-ink-soft">Givrou reste toujours avec toi.</p> : <button type="button" className="pe-menu text-[#ffc2d0]" onClick={() => { setPlus(false); agir("relacher"); }}>La relâcher dans la mer</button>}
             </div>
           )}
         </div>
@@ -970,6 +978,7 @@ const ALLURE: Record<string, [number, number]> = {
   pieuvrastre: [62, 1.6], celestiale: [52, 0.6], orbitorte: [42, 0.7], scintil: [40, 0.9],
   hippocosme: [38, 0.9], meduzaline: [34, 0.8], meteocrabe: [26, 2],
   vapeurine: [95, 1.1], nenulotl: [62, 1], volcrabe: [24, 2], jardinorte: [38, 0.7], pixidrake: [78, 1], nyctopus: [58, 1.6],
+  givrou: [55, 0.8],
 };
 // à droite, on garde de la marge : le menu du jeu est posé en haut à droite de la scène
 const gauche = () => Math.max(BULLE.x0 - 60, VUE.x0 + 70), droite = () => Math.min(BULLE.x1 - 20, VUE.x1 - VUE.marge - 70);

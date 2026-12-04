@@ -80,6 +80,16 @@ export function BoutonSon({ className = "" }: { className?: string }) {
   const [, maj] = useState(0);
   const [ouvert, setOuvert] = useState(false);
   useEffect(() => { musique.charger(); maj((x) => x + 1); return musique.ecouter(() => maj((x) => x + 1)); }, []);
+  // le petit encadré se referme dès qu'on touche ailleurs sur l'écran
+  const boite = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ouvert) return;
+    const ailleurs = (e: PointerEvent) => { if (boite.current && !boite.current.contains(e.target as Node)) setOuvert(false); };
+    const echap = (e: KeyboardEvent) => { if (e.key === "Escape") setOuvert(false); };
+    document.addEventListener("pointerdown", ailleurs, true);
+    document.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("pointerdown", ailleurs, true); document.removeEventListener("keydown", echap); };
+  }, [ouvert]);
   const r = musique.reglages;
   const toutCoupe = (r.muet || r.volume === 0) && (r.effetsMuets || r.effets === 0);
   const ligne = (titre: string, icone: "musique" | "effets", vol: number, muet: boolean, regler: (v: number) => void, basculer: () => void) => (
@@ -95,7 +105,7 @@ export function BoutonSon({ className = "" }: { className?: string }) {
     </div>
   );
   return (
-    <div className={`relative ${className}`}>
+    <div ref={boite} className={`relative ${className}`}>
       <button type="button" onClick={() => { musique.demarrer(); setOuvert((o) => !o); }} className="pe-rond relative" aria-label="Son" aria-expanded={ouvert}>
         <IconeJeu nom="son" className={`h-6 w-6 ${toutCoupe || !musique.pret ? "opacity-45 grayscale-[.4]" : ""}`} />
         {(toutCoupe || !musique.pret) && <span className="absolute h-[2px] w-7 rotate-45 rounded-full bg-[#ff9fb5] shadow" aria-hidden />}

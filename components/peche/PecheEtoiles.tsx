@@ -30,7 +30,7 @@ const DOCK: { cle: Vue | "amenager"; nom: string }[] = [
   { cle: "amenager", nom: "Aménager" },
 ];
 // la fusion se trouve dans la Collection (et en touchant l'autel posé dans le Nébularium)
-const PANNEAUX: Partial<Record<Vue, string>> = { gestion: "Mon Nébularium", fusion: "Collection", union: "Collection", boutique: "Boutique", missions: "Missions du jour", collection: "Collection" };
+const PANNEAUX: Partial<Record<Vue, string>> = { gestion: "Mon Nébularium", fusion: "Collection", union: "Collection", boutique: "Boutique", missions: "Missions", collection: "Collection" };
 type Toast = { id: number; texte: string; type: "erreur" | "ok" };
 
 export type Jeu = {
@@ -161,6 +161,14 @@ export default function PecheEtoiles() {
     try {
       const e = await appel("taper", { taps, coeur });
       majEtat(e);
+      // Givrou grandit avec les câlins
+      const amour = e.resultat?.amour as { id: number; n: number; s: number }[] | null | undefined;
+      if (amour?.length) {
+        const d = amour[amour.length - 1];
+        const c = e.creatures.find((x) => x.id === d.id);
+        musique.tinte();
+        toast(d.n === 25 || d.n === 50 ? `${c?.nom || "Givrou"} a grandi ! Niveau ${d.n}` : `${c?.nom || "Givrou"} se sent aimée : niveau ${d.n}`, "ok");
+      }
     } catch (err) {
       toast((err as Error).message, "erreur");
     }
@@ -294,6 +302,13 @@ export default function PecheEtoiles() {
                 </span>
               )}
             </button>
+            {jeu.etat.noel?.actif && jeu.etat.tuto.fini && (
+              <button type="button" data-tuto="hud-noel" onClick={() => aller("missions:noel")} className="pe-rond relative" aria-label="Événement de Noël">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/peche/noel/eclat-givre.webp" alt="" className="h-7 w-auto object-contain drop-shadow-[0_0_6px_rgba(160,215,255,.8)]" />
+                {jeu.etat.noel.restantes > 0 && <span className="absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#3d8fd6] px-1 text-[10px] font-bold text-white">{jeu.etat.noel.restantes}</span>}
+              </button>
+            )}
             <BoutonSon />
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className={`pe-rond ${menu ? "pe-rond-on" : ""}`} aria-label="Réglages" aria-expanded={menu}><IconeJeu nom="reglages" className="h-6 w-6" /></button>
@@ -375,7 +390,7 @@ export default function PecheEtoiles() {
                   {vue === "fusion" && <Collection {...jeu} debut="fusion" />}
                   {vue === "union" && <Collection {...jeu} debut="union" />}
                   {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
-                  {vue === "missions" && <Missions {...jeu} />}
+                  {vue === "missions" && <Missions {...jeu} focus={focus} />}
                   {vue === "collection" && <Collection {...jeu} />}
                   {vue === "gestion" && <Gestion {...jeu} renommer={() => setRenommer(true)} section={focus} choisir={(k) => setFocus(k)} />}
                 </div>
