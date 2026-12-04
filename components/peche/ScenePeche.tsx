@@ -138,7 +138,7 @@ export default function ScenePeche({ etat, cat, majEtat, toast, aller }: Jeu) {
         gerbe(s.ps, s.hook.x, SURFACE, 60, [coul, "#ffffff", "#ffe7a3"], { vitesse: 440, taille: 10 });
         changer("remonte");
         setTimeout(() => {
-          musique.prise(String(r.rarete)); // un son différent selon la rareté
+          if (e === "givrou") musique.priseGlace(); else musique.prise(String(r.rarete)); // un son différent selon la rareté (et un son à part pour la créature de glace)
           setCarte({ type: "creature", id: Number(r.creature), e, nom: String(r.nom), rarete: String(r.rarete), gain: Number(r.gain) || 0, parfait: !!r.parfait, nouvelleEspece: !!r.nouvelleEspece });
           changer("carte");
         }, 1400);

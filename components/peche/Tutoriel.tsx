@@ -340,6 +340,8 @@ const PLANS: Plan[] = [
 
 export function Cinematique({ fin }: { fin: () => void }) {
   const [n, setN] = useState(0);
+  // sa propre musique, plus ample ; celle du jeu revient en fondu à la fin
+  useEffect(() => { musique.jouer("cinema"); return () => musique.jouer("jeu"); }, []);
   const titre = n >= PLANS.length;
   useEffect(() => {
     if (titre) return;

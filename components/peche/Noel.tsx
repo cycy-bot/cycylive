@@ -373,7 +373,9 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
     for (const [k, src] of Object.entries(SPRITES)) { const i = new Image(); i.src = src; imgs.current[k] = i; }
     const avant = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = avant; };
+    // petite musique de Noël pendant le mini-jeu, puis retour à la musique du jeu
+    musique.jouer("noel");
+    return () => { document.body.style.overflow = avant; musique.jouer("jeu"); };
   }, []);
 
   const mult = (c: number) => Math.min(4, 1 + Math.floor(c / 6));
@@ -394,6 +396,7 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
   }, [majEtat, toast]);
 
   const commencer = async () => {
+    musique.demarrer();
     try { await appel("noel-debut"); } catch (e) { toast((e as Error).message, "erreur"); fermer(); return; }
     const s = S.current;
     Object.assign(s, { chutes: [], eclats: [], t0: performance.now(), dernier: performance.now(), prochain: 0, score: 0, combo: 0, flash: 0, fini: false });
@@ -492,7 +495,11 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
   };
 
   const contenu = (
-    <div className="fixed inset-0 z-[200] flex flex-col bg-[radial-gradient(ellipse_at_top,#1d3a6b_0%,#0a1028_65%,#05060f_100%)]" role="dialog" aria-label="Pluie de flocons">
+    <div className="fixed inset-0 z-[200] flex flex-col bg-[#0a1028]" role="dialog" aria-label="Pluie de flocons">
+      {/* fond givré (assombri et adouci pour bien voir les flocons), avec un voile plus sombre sur les bords */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/peche/noel/fond-jeu.webp" alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(8,12,34,0)_0%,rgba(6,8,24,.5)_100%)]" />
       {/* flocons d'ambiance */}
       <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(2px_2px_at_20%_30%,#fff,transparent),radial-gradient(1.5px_1.5px_at_70%_20%,#fff,transparent),radial-gradient(2px_2px_at_40%_70%,#fff,transparent),radial-gradient(1.5px_1.5px_at_85%_60%,#fff,transparent),radial-gradient(1px_1px_at_10%_85%,#fff,transparent)]" />
       <div className="relative z-10 mx-auto flex w-full max-w-[640px] items-center justify-between gap-2 px-4 pb-2 pt-[max(.75rem,env(safe-area-inset-top))]">
@@ -509,7 +516,7 @@ function PluieFlocons({ restantes, fermer, majEtat, toast }: { restantes: number
           <p className={`font-display text-xl font-bold tabular-nums ${hud.mult > 1 ? "text-[#ffe7a3]" : "text-white"}`}>×{hud.mult}</p>
         </div>
       </div>
-      <canvas ref={cv} onPointerDown={toucher} className="relative z-10 mx-auto min-h-0 w-full max-w-[640px] flex-1 touch-none select-none sm:rounded-t-[32px] sm:border-x sm:border-t sm:border-[#bfe6ff]/10 sm:bg-white/[.02]" />
+      <canvas ref={cv} onPointerDown={toucher} className="relative z-10 mx-auto min-h-0 w-full max-w-[640px] flex-1 touch-none select-none sm:rounded-t-[32px] sm:border-x sm:border-t sm:border-[#bfe6ff]/10" />
 
       {phase !== "jeu" && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-5 backdrop-blur-[2px]">
