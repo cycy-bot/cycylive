@@ -41,7 +41,17 @@ function Bloque({ niv, givre }: { niv: number; givre?: number }) {
 // ── Boutique ────────────────────────────────────────────────
 
 export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focus?: string }) {
-  const [rayon, setRayon] = useState<"objets" | "decos" | "themes" | "cannes" | "machines">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : focus === "machines" ? "machines" : "objets");
+  const evenement = !!etat.noel?.actif;
+  const [rayon, setRayon] = useState<"tout" | "evenement" | "objets" | "decos" | "themes" | "cannes" | "machines">(focus === "decos" ? "decos" : focus === "themes" ? "themes" : focus === "machines" ? "machines" : focus === "evenement" ? "evenement" : (focus && focus in cat.objets) || !etat.tuto.fini ? "objets" : "tout");
+  const tout = rayon === "tout";
+  const voir = (r: string) => rayon === r || tout;
+  const titreRayon = (nom: string, sous?: string) => tout ? (
+    <div className="mb-3 mt-10 flex items-center gap-3 first:mt-2">
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent to-white/15" />
+      <h3 className="text-center font-display text-xl font-bold text-ink">{nom}{sous && <span className="block text-xs font-normal text-ink-soft/70">{sous}</span>}</h3>
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent to-white/15" />
+    </div>
+  ) : null;
   const acheterMachine = async (cle: string) => {
     if (occupe) return;
     setOccupe(true);
@@ -66,7 +76,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
     } catch (e) { toast((e as Error).message, "erreur"); }
     setOccupe(false);
   };
-  const rayons = [["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"], ["machines", "Machines"]] as const;
+  const rayons = [["tout", "Tout"], ...(evenement ? [["evenement", "Noël"]] as const : []), ["objets", "Objets & appâts"], ["decos", "Décorations"], ["themes", "Thèmes"], ["cannes", "Cannes"], ["machines", "Machines"]] as const;
   const carte = "flex flex-col items-center rounded-3xl border border-white/10 bg-card/75 p-4 text-center";
   const bouton = "pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#c79bff] to-[#7b38ff] px-4 py-1.5 text-sm font-bold text-white disabled:opacity-40";
 
@@ -74,11 +84,41 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
     <div className="mx-auto max-w-6xl">
       <div className="mb-5 flex flex-wrap justify-center gap-2">
         {rayons.map(([k, nom]) => (
-          <button key={k} type="button" onClick={() => setRayon(k)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${rayon === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "bg-white/5 text-ink-soft hover:bg-white/10"}`}>{nom}</button>
+          <button key={k} type="button" onClick={() => setRayon(k)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${rayon === k ? (k === "evenement" ? "bg-[#bfe6ff] text-[#0f2a4a]" : "bg-[#ffe7a3] text-[#3b1a6e]") : k === "evenement" ? "bg-[#bfe6ff]/10 text-[#bfe6ff] hover:bg-[#bfe6ff]/20" : "bg-white/5 text-ink-soft hover:bg-white/10"}`}>{k === "evenement" && <img src="/peche/noel/flocon.webp" alt="" className="-mt-0.5 mr-1 inline h-4 w-auto" />}{nom}</button>
         ))}
       </div>
 
-      {rayon === "objets" && (
+      {evenement && voir("evenement") && (
+        <>
+          {titreRayon("Noël", "Les objets de l'événement, jusqu'au 31 décembre")}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3">
+            <div className={`${carte} border-[#bfe6ff]/30`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={ICONE_OBJET.appat_givre} alt="" className="pe-flotte h-24 w-24 object-contain" />
+              <p className="mt-2 font-display text-lg font-bold text-ink">Appât de givre</p>
+              <p className="mt-1 flex-1 text-xs text-ink-soft/80">Unique : il attire à coup sûr Givrou, la créature de glace. Il se forge avec {etat.noel?.forgeCout || 200} Éclats de givre, dans les quêtes de Noël.</p>
+              <p className="mt-2 text-xs font-semibold text-[#bfe6ff]">{etat.noel?.forge ? ((etat.objets.appat_givre || 0) > 0 ? "Forgé : il t'attend dans ta barque" : "Déjà utilisé ✓") : `Tes éclats : ${etat.noel?.eclats || 0} / ${etat.noel?.forgeCout || 200}`}</p>
+              <button type="button" onClick={() => aller((etat.objets.appat_givre || 0) > 0 ? "peche" : "missions:noel")} className="pe-bouton mt-3 rounded-full bg-gradient-to-b from-[#d8f1ff] to-[#6fb8f0] px-4 py-1.5 text-sm font-bold text-[#0f2a4a]">{(etat.objets.appat_givre || 0) > 0 ? "Aller pêcher" : "Voir les quêtes"}</button>
+            </div>
+            <div className={`${carte} border-[#bfe6ff]/30`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/peche/themes/glace-mini.webp" alt="" className="aspect-[3/2] w-full rounded-2xl object-cover" />
+              <p className="mt-2 font-semibold text-ink">{cat.themes.glace?.nom || "Lune de glace"}</p>
+              <p className="text-[11px] font-semibold text-[#bfe6ff]">Thème de l&apos;événement</p>
+              <p className="mt-1 flex-1 text-xs text-ink-soft/80">Offert quand Givrou rejoint ton Nébularium.</p>
+              {etat.themes.includes("glace") ? (etat.theme === "glace" ? <p className="mt-3 text-sm text-[#8ff0b5]">Thème actuel</p> : <button type="button" className="mt-3 rounded-full bg-white/10 px-4 py-1.5 text-sm text-ink hover:bg-white/20" onClick={async () => { try { majEtat(await appel("theme", { cle: "glace" })); } catch (e) { toast((e as Error).message, "erreur"); } }}>Utiliser</button>) : <p className="mt-3 text-xs text-ink-soft/70">À gagner</p>}
+            </div>
+          </div>
+          <h4 className="mb-1 mt-6 text-center font-display text-base font-bold text-[#bfe6ff]">Décorations d&apos;hiver</h4>
+          <p className="mb-3 text-center text-xs text-ink-soft/80">Elles se débloquent quand Givrou grandit.</p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+            {Object.entries(cat.decos).filter(([, d]) => d.hiver).map(([k, d]) => carteDeco(k, d))}
+          </div>
+        </>
+      )}
+
+      {voir("objets") && titreRayon("Objets & appâts")}
+      {voir("objets") && (
         <>
         <div className={`mb-4 flex flex-col items-center gap-4 rounded-3xl border p-4 text-center sm:flex-row sm:text-left ${etat.autel ? "border-white/10 bg-card/60" : "border-[#ffe7a3]/40 bg-[#ffe7a3]/5 shadow-glow"}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -119,7 +159,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
         </>
       )}
 
-      {rayon === "decos" && (
+      {voir("decos") && titreRayon("Décorations")}
+      {voir("decos") && (
         <>
           <h3 className="mb-3 text-center font-display text-lg font-bold text-ink">Décorations à bonus</h3>
           <p className="mb-4 text-center text-xs text-ink-soft/80">Leur bonus marche quand elles sont posées dans le Nébularium.</p>
@@ -130,7 +171,7 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
           <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
             {Object.entries(cat.decos).filter(([, d]) => !d.bonus && !d.special && !d.hiver).map(([k, d]) => carteDeco(k, d))}
           </div>
-          {(etat.noel || etat.creatures.some((c) => c.e === "givrou")) && (
+          {!tout && (etat.noel || etat.creatures.some((c) => c.e === "givrou")) && (
             <>
               <h3 className="mb-1 mt-8 text-center font-display text-lg font-bold text-[#bfe6ff]">Hiver</h3>
               <p className="mb-4 text-center text-xs text-ink-soft/80">Elles se débloquent quand Givrou grandit.</p>
@@ -142,7 +183,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
         </>
       )}
 
-      {rayon === "themes" && (
+      {voir("themes") && titreRayon("Thèmes")}
+      {voir("themes") && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3">
           {Object.entries(cat.themes).map(([k, th]) => {
             const a = etat.themes.includes(k);
@@ -180,7 +222,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
         </div>
       )}
 
-      {rayon === "machines" && (
+      {voir("machines") && titreRayon("Machines")}
+      {voir("machines") && (
         <>
           <p className="mx-auto mb-4 max-w-xl text-center text-sm text-ink-soft">Au début, tout se récolte à la main. Les machines prennent le relais petit à petit : elles produisent de la Poussière toutes seules, même quand tu n&apos;es pas là (jusqu&apos;à 4 heures).</p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
@@ -210,7 +253,8 @@ export function Boutique({ etat, cat, majEtat, toast, focus, aller }: P & { focu
         </>
       )}
 
-      {rayon === "cannes" && (
+      {voir("cannes") && titreRayon("Cannes")}
+      {voir("cannes") && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
           {Object.entries(cat.cannes).map(([k, cn]) => {
             const a = etat.cannes.includes(k);
@@ -391,7 +435,8 @@ function MissionsJour({ etat, majEtat, toast, aller }: P) {
 
 // ── Collection ──────────────────────────────────────────────
 
-export function Collection(props: P & { debut?: "fusion" | "union" }) {
+export function Collection(props: P & { debut?: "fusion" | "union"; nouveau?: Record<string, number> }) {
+  const nouveau = props.nouveau || {};
   const { etat, cat, majEtat, toast, aller } = props;
   const [onglet, setOnglet] = useState<"especes" | "miennes" | "fusion" | "union">(props.debut || "especes");
   const [occupe, setOccupe] = useState(false);
@@ -414,8 +459,11 @@ export function Collection(props: P & { debut?: "fusion" | "union" }) {
               const complete = (etat.vus[k] || 0) >= 3;
               const recue = etat.collections?.includes(k);
               const r = etat.recompCollection?.[sp.rarete];
+              const neuf = k in nouveau; // découverte depuis la dernière visite de la collection
+              const premierNeuf = neuf && Object.keys(nouveau)[0] === k;
               return (
-                <div key={k} className={`flex flex-col rounded-3xl border bg-card/75 p-3 ${complete && !recue ? "border-[#ffe7a3]/60 shadow-[0_0_24px_rgba(255,211,107,.25)]" : "border-white/10"}`}>
+                <div key={k} ref={premierNeuf ? (el) => { if (el && !el.dataset.vu) { el.dataset.vu = "1"; setTimeout(() => defilerVers(el), 120); } } : undefined} className={`relative flex flex-col rounded-3xl border bg-card/75 p-3 ${neuf ? "pe-neuf border-[#ffd36b] shadow-[0_0_28px_rgba(255,211,107,.4)]" : complete && !recue ? "border-[#ffe7a3]/60 shadow-[0_0_24px_rgba(255,211,107,.25)]" : "border-white/10"}`}>
+                  {neuf && <span className="absolute -right-1.5 -top-2 z-10 rounded-full bg-[#f4a93b] px-2 py-0.5 text-[10px] font-bold text-white shadow-[0_0_10px_#f4a93b]">Nouveau !</span>}
                   <p className="mb-2 flex items-center justify-between px-1 text-xs">
                     <span className="flex items-center gap-1.5"><span className="font-semibold" style={{ color: COULEUR_RARETE[sp.rarete] }}>{NOMS_RARETE[sp.rarete]}</span>{(etat.vus[k] || 0) > 0 && <Elements e={k} cat={cat} />}</span>
                     <span className="text-ink-soft/70">{etat.vus[k] || 0} / 3</span>
@@ -423,9 +471,11 @@ export function Collection(props: P & { debut?: "fusion" | "union" }) {
                   <div className="grid grid-cols-3 gap-2">
                     {[1, 2, 3].map((st) => {
                       const vu = (etat.vus[k] || 0) >= st;
+                      const stadeNeuf = neuf && vu && st > (nouveau[k] || 0);
                       return (
                         <div key={st} className="flex flex-col items-center text-center">
-                          <div className="flex h-20 w-full items-center justify-center rounded-2xl bg-white/5">
+                          <div className={`relative flex h-20 w-full items-center justify-center rounded-2xl ${stadeNeuf ? "bg-[#ffd36b]/15 ring-1 ring-[#ffd36b]/60" : "bg-white/5"}`}>
+                            {stadeNeuf && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[#f4a93b] shadow-[0_0_8px_#f4a93b]" />}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={srcCreature(k, st)} alt={vu ? sp.noms[st - 1] : "Créature inconnue"} className="max-h-16 max-w-[80%] object-contain" style={vu ? undefined : { filter: "brightness(0) opacity(.35)" }} />
                           </div>
@@ -451,9 +501,10 @@ export function Collection(props: P & { debut?: "fusion" | "union" }) {
   const miennes = [...etat.creatures].sort((a, b) => b.s - a.s || b.n - a.n);
   return (
     <div className="mx-auto max-w-6xl">
+      <style>{`.pe-neuf{animation:pe-neuf 1.6s ease-in-out 3}@keyframes pe-neuf{50%{box-shadow:0 0 40px rgba(255,211,107,.7)}}`}</style>
       <div className="mx-auto mb-4 grid max-w-xl grid-cols-4 gap-1 rounded-full bg-white/5 p-1">
         {([["especes", "Encyclopédie"], ["miennes", "Mes créatures"], ["fusion", "Évolution"], ["union", "Union"]] as const).map(([k, nom]) => (
-          <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-full px-1.5 py-1.5 text-[11px] font-semibold leading-tight whitespace-nowrap sm:px-3 sm:text-sm ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}</button>
+          <button key={k} type="button" onClick={() => setOnglet(k)} className={`relative rounded-full px-1.5 py-1.5 text-[11px] font-semibold leading-tight whitespace-nowrap sm:px-3 sm:text-sm ${onglet === k ? "bg-[#ffe7a3] text-[#3b1a6e]" : "text-ink-soft hover:bg-white/10"}`}>{nom}{k === "especes" && Object.keys(nouveau).length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#f4a93b] shadow-[0_0_8px_#f4a93b]" />}</button>
         ))}
       </div>
 

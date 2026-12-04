@@ -15,6 +15,12 @@ const GLACE = "#bfe6ff";
 const NOMS_OBJ: Record<string, string> = { festin: "Festin", biscuit: "Biscuits", elixir: "Élixir" };
 
 /** Décos d'hiver et niveau de Givrou qui les débloque. */
+/** Une quête est accomplie (même pas encore réclamée) ? */
+export const queteFaite = (N: Noel, i: number) => N.quetes[i].etat === "recue" || (N.quetes[i].forge ? N.forge : N.quetes[i].fait >= N.quetes[i].but);
+/** Avancement des quêtes en pourcentage (quêtes accomplies, réclamées ou non). */
+export const avancement = (N: Noel) => Math.round((N.quetes.filter((_, i) => queteFaite(N, i)).length / N.quetes.length) * 100);
+export const reclamable = (N: Noel) => { const q = N.quetes[N.q]; return !!N.ouvert && !!q && (q.forge && !N.forge ? N.eclats >= N.forgeCout : q.fait >= q.but); };
+
 export const DECOS_HIVER: [string, number][] = [["sapin-etoile", 5], ["bonhomme-neige", 10], ["traineau-nuage", 20], ["boule-neige", 25], ["lanterne-glace", 35], ["chateau-glace", 50]];
 
 function compteRebours(fin: number, maintenant: number) {
@@ -49,8 +55,6 @@ export function EvenementNoel({ etat, majEtat, toast, aller }: P) {
   };
 
   const givrou = etat.creatures.filter((c) => c.e === "givrou").sort((a, b) => b.n - a.n)[0];
-  const q = N.quetes[N.q];
-  const fini = N.q >= N.quetes.length;
   const bouton = "pe-bouton rounded-full bg-gradient-to-b from-[#d8f1ff] to-[#6fb8f0] px-4 py-1.5 text-sm font-bold text-[#0f2a4a] disabled:opacity-40";
 
   return (
@@ -68,8 +72,10 @@ export function EvenementNoel({ etat, majEtat, toast, aller }: P) {
         </div>
       </div>
 
+      {N.actif && !N.ouvert && <Verrou N={N} />}
+
       {/* mini-jeu */}
-      {N.actif && (
+      {N.actif && N.ouvert && (
         <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-card/75 p-3 sm:gap-4 sm:p-4">
           <div className="relative h-14 w-14 shrink-0 sm:h-20 sm:w-20">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -88,49 +94,7 @@ export function EvenementNoel({ etat, majEtat, toast, aller }: P) {
 
       {/* quêtes */}
       <div className="rounded-3xl border border-white/10 bg-card/75 p-4">
-        <div className="mb-3 flex items-baseline justify-between">
-          <p className="font-display text-lg font-bold text-ink">Quêtes de Noël</p>
-          <p className="text-xs text-ink-soft">{Math.min(N.q, N.quetes.length)} / {N.quetes.length}</p>
-        </div>
-        <ol className="space-y-2">
-          {N.quetes.map((x, i) => {
-            const pret = x.etat === "courante" && x.fait >= x.but;
-            return (
-              <li key={i} className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${x.etat === "recue" ? "border-[#8ff0b5]/25 bg-[#8ff0b5]/5" : x.etat === "courante" ? "border-[#bfe6ff]/40 bg-[#bfe6ff]/5" : "border-white/5 opacity-50"}`}>
-                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${x.etat === "recue" ? "bg-[#8ff0b5]/20 text-[#8ff0b5]" : "bg-white/10 text-ink"}`}>{x.etat === "recue" ? "✓" : i + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className={`text-sm font-semibold ${x.etat === "recue" ? "text-[#8ff0b5]" : "text-ink"}`}>{x.texte}</p>
-                  {x.etat === "courante" && x.but > 1 && (
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#9fd8ff] to-[#ffffff]" style={{ width: `${(x.fait / x.but) * 100}%` }} /></div>
-                      <span className="text-[11px] tabular-nums text-ink-soft">{x.fait} / {x.but}</span>
-                    </div>
-                  )}
-                  {x.etat !== "recue" && (
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ink-soft/80">
-                      {!!x.gain.eclats && <Eclats n={x.gain.eclats} />}
-                      {!!x.gain.poussiere && <span className="inline-flex items-center gap-1 font-bold text-[#ffe7a3]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(x.gain.poussiere)}</span>}
-                      {Object.entries(x.gain.objets || {}).map(([o, n]) => <span key={o} className="font-semibold text-ink">{n} {NOMS_OBJ[o] || o}</span>)}
-                    </p>
-                  )}
-                </div>
-                {x.etat === "courante" && (
-                  x.forge && !N.forge ? (
-                    <button type="button" className={bouton} disabled={occupe || N.eclats < N.forgeCout} onClick={() => agir("noel-forger", () => "Appât de givre forgé ! Il t’attend dans ta barque.")}>
-                      Forger · {N.forgeCout}
-                    </button>
-                  ) : pret ? (
-                    <button type="button" className={bouton} disabled={occupe} onClick={() => agir("noel-quete", () => "Quête terminée !")}>Réclamer</button>
-                  ) : x.texte.startsWith("Pêcher Givrou") ? (
-                    <button type="button" onClick={() => aller("peche")} className="text-xs underline" style={{ color: GLACE }}>Y aller</button>
-                  ) : null
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        {fini && <p className="mt-3 text-center text-sm text-[#8ff0b5]">Toutes les quêtes sont terminées. Joyeux Noël !</p>}
-        {q?.forge && !N.forge && N.eclats < N.forgeCout && <p className="mt-3 text-center text-xs text-ink-soft">Encore {N.forgeCout - N.eclats} Éclats de givre pour forger l’appât.</p>}
+        <ListeQuetes N={N} occupe={occupe} agir={agir} aller={aller} />
       </div>
 
       {/* Appât de givre prêt */}
@@ -189,6 +153,193 @@ export function EvenementNoel({ etat, majEtat, toast, aller }: P) {
       </div>
 
       {jeu && <PluieFlocons restantes={N.restantes} fermer={() => setJeu(false)} majEtat={majEtat} toast={toast} />}
+    </div>
+  );
+}
+
+/** Avant l'ouverture : ce qu'il reste à faire pour débloquer l'événement. */
+function Verrou({ N }: { N: Noel }) {
+  const ch = N.chapitres || 3, fait = N.chapitre || 0;
+  return (
+    <div className="rounded-3xl border border-[#bfe6ff]/30 bg-[#bfe6ff]/5 p-4 text-center">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/peche/icones/cadenas.webp" alt="" className="mx-auto h-10 w-10 object-contain" />
+      <p className="mt-1 font-display text-base font-bold text-ink">L&apos;événement s&apos;ouvre bientôt pour toi</p>
+      <ul className="mx-auto mt-2 max-w-xs space-y-1 text-left text-sm">
+        <li className={N.tutoFini ? "text-[#8ff0b5]" : "text-ink-soft"}>{N.tutoFini ? "✓" : "○"} Terminer le tutoriel</li>
+        <li className={fait >= ch ? "text-[#8ff0b5]" : "text-ink-soft"}>{fait >= ch ? "✓" : "○"} Finir les {ch} premiers chapitres de l&apos;Histoire ({Math.min(fait, ch)}/{ch})</li>
+      </ul>
+      <p className="mt-2 text-[11px] text-ink-soft/70">Les quêtes commenceront à compter à ce moment-là.</p>
+    </div>
+  );
+}
+
+function Gains({ g }: { g: { eclats?: number; poussiere?: number; objets?: Record<string, number> } }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-ink-soft/80">
+      {!!g.eclats && <Eclats n={g.eclats} />}
+      {!!g.poussiere && <span className="inline-flex items-center gap-1 font-bold text-[#ffe7a3]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={POUSSIERE} alt="" className="h-3.5 w-3.5" />{nombre(g.poussiere)}</span>}
+      {Object.entries(g.objets || {}).map(([o, n]) => <span key={o} className="font-semibold text-ink">{n} {NOMS_OBJ[o] || o}</span>)}
+    </span>
+  );
+}
+
+/** Les quêtes : chacune compte dès l'ouverture de l'événement, même avant d'être la quête du moment. */
+function ListeQuetes({ N, occupe, agir, aller, petit = false }: { N: Noel; occupe: boolean; agir: (a: string, ok: (n: Etat) => string) => void; aller: (o: string) => void; petit?: boolean }) {
+  const pct = avancement(N);
+  const bouton = `pe-bouton shrink-0 rounded-full bg-gradient-to-b from-[#d8f1ff] to-[#6fb8f0] font-bold text-[#0f2a4a] disabled:opacity-40 ${petit ? "px-2.5 py-1 text-[11px]" : "px-4 py-1.5 text-sm"}`;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className={`font-display font-bold text-ink ${petit ? "text-sm" : "text-lg"}`}>Quêtes de Noël</p>
+        <p className="text-xs tabular-nums text-ink-soft">{Math.min(N.q, N.quetes.length)} / {N.quetes.length} · <strong style={{ color: GLACE }}>{pct} %</strong></p>
+      </div>
+      <div className="mb-3 mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#9fd8ff] to-white transition-[width] duration-700" style={{ width: `${pct}%` }} /></div>
+      <ol className={petit ? "space-y-1.5" : "space-y-2"}>
+        {N.quetes.map((x, i) => {
+          const faite = queteFaite(N, i);
+          const courante = x.etat === "courante";
+          const montrer = x.etat !== "recue" && x.but > 1;
+          return (
+            <li key={i} className={`flex items-center gap-2.5 rounded-2xl border ${petit ? "px-2 py-1.5" : "px-3 py-2.5"} ${x.etat === "recue" ? "border-[#8ff0b5]/20 bg-[#8ff0b5]/5" : courante ? "border-[#bfe6ff]/40 bg-[#bfe6ff]/5" : "border-white/5 bg-white/[.02]"}`}>
+              <span className={`flex shrink-0 items-center justify-center rounded-full font-bold ${petit ? "h-5 w-5 text-[10px]" : "h-7 w-7 text-xs"} ${x.etat === "recue" ? "bg-[#8ff0b5]/20 text-[#8ff0b5]" : faite ? "bg-[#bfe6ff]/25 text-[#bfe6ff]" : "bg-white/10 text-ink"}`}>{x.etat === "recue" ? "✓" : i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className={`font-semibold leading-snug ${petit ? "text-[12px]" : "text-sm"} ${x.etat === "recue" ? "text-[#8ff0b5]" : courante ? "text-ink" : "text-ink/75"}`}>{x.texte}</p>
+                {montrer && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${faite ? "bg-[#8ff0b5]" : "bg-gradient-to-r from-[#9fd8ff] to-white"}`} style={{ width: `${(x.fait / x.but) * 100}%` }} /></div>
+                    <span className="text-[11px] tabular-nums text-ink-soft">{x.fait} / {x.but}</span>
+                  </div>
+                )}
+                {x.etat !== "recue" && !petit && <div className="mt-1"><Gains g={x.gain} /></div>}
+                {x.etat === "avenir" && faite && <p className="mt-0.5 text-[10px] text-[#bfe6ff]/80">Déjà accomplie : à réclamer quand ce sera son tour</p>}
+              </div>
+              {courante && N.ouvert && (
+                x.forge && !N.forge ? (
+                  <button type="button" className={bouton} disabled={occupe || N.eclats < N.forgeCout} onClick={() => agir("noel-forger", () => "Appât de givre forgé ! Il t’attend dans ta barque.")}>Forger · {N.forgeCout}</button>
+                ) : x.fait >= x.but ? (
+                  <button type="button" className={bouton} disabled={occupe} onClick={() => agir("noel-quete", () => "Quête terminée !")}>Réclamer</button>
+                ) : x.texte.startsWith("Pêcher") ? (
+                  <button type="button" onClick={() => aller("peche")} className="shrink-0 text-xs underline" style={{ color: GLACE }}>Y aller</button>
+                ) : null
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {N.q >= N.quetes.length && <p className="mt-3 text-center text-sm text-[#8ff0b5]">Toutes les quêtes sont terminées. Joyeux Noël !</p>}
+      {N.quetes[N.q]?.forge && !N.forge && N.eclats < N.forgeCout && <p className="mt-2 text-center text-xs text-ink-soft">Encore {N.forgeCout - N.eclats} Éclats de givre pour forger l’appât.</p>}
+    </div>
+  );
+}
+
+/**
+ * Icône de l'événement dans le haut de l'écran :
+ *  • touchée, elle déroule juste dessous un petit panneau (quêtes, mini-jeu), qui se replie si l'on touche ailleurs ;
+ *  • quand une quête vient d'être accomplie, un petit bandeau glisse depuis l'icône (« Mission accomplie » + avancement).
+ */
+export function BoutonNoel({ etat, majEtat, toast, aller }: P) {
+  const N = etat.noel as Noel;
+  const [ouvert, setOuvert] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const [jeu, setJeu] = useState(false);
+  const [annonce, setAnnonce] = useState<{ texte: string; pct: number; k: number } | null>(null);
+  const boite = useRef<HTMLDivElement>(null);
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => { if (!ouvert) return; setMaintenant(Date.now()); const i = setInterval(() => setMaintenant(Date.now()), 30000); return () => clearInterval(i); }, [ouvert]);
+
+  // se replie quand on touche ailleurs
+  useEffect(() => {
+    if (!ouvert) return;
+    const ailleurs = (e: PointerEvent) => { if (boite.current && !boite.current.contains(e.target as Node)) setOuvert(false); };
+    const echap = (e: KeyboardEvent) => { if (e.key === "Escape") setOuvert(false); };
+    document.addEventListener("pointerdown", ailleurs, true);
+    document.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("pointerdown", ailleurs, true); document.removeEventListener("keydown", echap); };
+  }, [ouvert]);
+
+  // quête qui vient d'être accomplie : petit bandeau
+  const avant = useRef<boolean[] | null>(null);
+  useEffect(() => {
+    if (!N?.ouvert) { avant.current = null; return; }
+    const maint = N.quetes.map((_, i) => queteFaite(N, i));
+    if (avant.current) {
+      const i = maint.findIndex((f, k) => f && !avant.current![k] && N.quetes[k].etat !== "recue");
+      if (i >= 0) { setAnnonce({ texte: N.quetes[i].texte, pct: avancement(N), k: Date.now() }); musique.tinte(); }
+    }
+    avant.current = maint;
+  }, [N]);
+  useEffect(() => { if (!annonce) return; const t = setTimeout(() => setAnnonce(null), 4500); return () => clearTimeout(t); }, [annonce]);
+
+  const agir = async (action: string, ok: (n: Etat) => string) => {
+    if (occupe) return;
+    setOccupe(true);
+    try { const n = await appel(action); majEtat(n); musique.tinte(); toast(ok(n), "ok"); } catch (e) { toast((e as Error).message, "erreur"); }
+    setOccupe(false);
+  };
+
+  if (!N) return null;
+  const pastille = !N.ouvert ? "" : reclamable(N) ? "!" : N.restantes > 0 ? String(N.restantes) : "";
+  return (
+    <div ref={boite} className="relative">
+      <button type="button" data-tuto="hud-noel" onClick={() => { setAnnonce(null); setOuvert((o) => !o); }} className={`pe-rond relative ${ouvert ? "pe-rond-on" : ""}`} aria-label="Événement de Noël" aria-expanded={ouvert}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ECLAT} alt="" className={`h-7 w-auto object-contain drop-shadow-[0_0_6px_rgba(160,215,255,.8)] ${N.ouvert ? "" : "opacity-60 grayscale-[.5]"}`} />
+        {!N.ouvert && <img src="/peche/icones/cadenas.webp" alt="" className="absolute -bottom-0.5 -right-0.5 h-4 w-4 object-contain" />}
+        {pastille && <span className={`absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${pastille === "!" ? "bg-[#f4a93b]" : "bg-[#3d8fd6]"}`}>{pastille}</span>}
+      </button>
+
+      {/* « Mission accomplie » : glisse depuis l'icône */}
+      {annonce && !ouvert && (
+        <button type="button" key={annonce.k} onClick={() => { setAnnonce(null); setOuvert(true); }} className="pe-annonce-noel absolute right-0 top-12 z-40 w-64 overflow-hidden rounded-2xl border border-[#bfe6ff]/45 bg-[#0e1a36]/95 p-2.5 text-left shadow-[0_10px_30px_rgba(0,0,0,.5),0_0_24px_rgba(140,200,255,.25)] backdrop-blur">
+          <span className="absolute -top-1.5 right-4 h-3 w-3 rotate-45 border-l border-t border-[#bfe6ff]/45 bg-[#0e1a36]" />
+          <span className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ECLAT} alt="" className="h-7 w-auto" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: GLACE }}>Mission accomplie !</span>
+              <span className="block truncate text-xs text-ink">{annonce.texte}</span>
+            </span>
+          </span>
+          <span className="mt-1.5 flex items-center gap-2">
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><span className="pe-annonce-barre block h-full rounded-full bg-gradient-to-r from-[#9fd8ff] to-white" style={{ width: `${annonce.pct}%` }} /></span>
+            <span className="text-[11px] font-bold tabular-nums" style={{ color: GLACE }}>{annonce.pct} %</span>
+          </span>
+        </button>
+      )}
+
+      {/* petit panneau sous l'icône */}
+      {ouvert && (
+        <div className="pe-pop absolute right-0 top-12 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-[#bfe6ff]/30 bg-[#0e1a36]/[.97] p-3 text-left shadow-2xl backdrop-blur">
+          <span className="absolute -top-1.5 right-4 h-3 w-3 rotate-45 border-l border-t border-[#bfe6ff]/30 bg-[#0e1a36]" />
+          <div className="mb-2 flex items-center gap-2">
+            <p className="flex-1 font-display text-base font-bold text-white">Noël au Nébularium</p>
+            <Eclats n={N.eclats} />
+          </div>
+          <p className="-mt-1 mb-2 text-[11px]" style={{ color: GLACE }}>{N.actif ? `Fin dans ${compteRebours(N.fin, maintenant).replace(/ \d+ s$/, "")}` : "Événement terminé"}</p>
+          {!N.ouvert ? <Verrou N={N} /> : (
+            <div className="max-h-[min(60vh,26rem)] overflow-y-auto pr-0.5">
+              {N.actif && (
+                <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-white/5 px-2.5 py-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/peche/noel/flocon.webp" alt="" className="h-7 w-auto" />
+                  <span className="flex-1 text-xs text-ink"><strong>Pluie de flocons</strong><br /><span className="text-ink-soft">{N.restantes} / {N.parJour} parties aujourd&apos;hui</span></span>
+                  <button type="button" disabled={N.restantes <= 0} onClick={() => setJeu(true)} className="pe-bouton rounded-full bg-gradient-to-b from-[#d8f1ff] to-[#6fb8f0] px-3 py-1 text-xs font-bold text-[#0f2a4a] disabled:opacity-40">Jouer</button>
+                </div>
+              )}
+              <ListeQuetes N={N} occupe={occupe} agir={agir} aller={(o) => { setOuvert(false); aller(o); }} petit />
+            </div>
+          )}
+          <button type="button" onClick={() => { setOuvert(false); aller("missions:noel"); }} className="mt-2.5 w-full rounded-full bg-white/5 py-1.5 text-xs font-semibold text-ink-soft hover:bg-white/10 hover:text-ink">Tout voir (Givrou, décorations d&apos;hiver…)</button>
+        </div>
+      )}
+      {jeu && <PluieFlocons restantes={N.restantes} fermer={() => setJeu(false)} majEtat={majEtat} toast={toast} />}
+      <style>{`
+        .pe-annonce-noel{transform-origin:top right;animation:pe-annonce-noel .45s cubic-bezier(.2,1.3,.4,1) both}
+        @keyframes pe-annonce-noel{from{opacity:0;transform:translateY(-14px) scaleY(.4)}to{opacity:1;transform:none}}
+        .pe-annonce-barre{animation:pe-annonce-barre 1s .35s ease-out both}
+        @keyframes pe-annonce-barre{from{width:0}}
+      `}</style>
     </div>
   );
 }

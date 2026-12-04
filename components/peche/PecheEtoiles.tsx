@@ -18,6 +18,7 @@ import { Boutique, Collection, Missions } from "./Onglets";
 import Gestion from "./Gestion";
 import { precharger } from "./moteur";
 import Tutoriel from "./Tutoriel";
+import { BoutonNoel } from "./Noel";
 import { BoutonSon, Icone, IconeJeu } from "./Ornements";
 import { musique } from "./musique";
 
@@ -209,6 +210,25 @@ export default function PecheEtoiles() {
   const [renommer, setRenommer] = useState(false);
   const [inviter, setInviter] = useState(false);
   const [amenager, setAmenager] = useState(false);
+  // Collection : ce que le joueur a déjà vu (gardé dans le navigateur) ; tout ce qui est plus récent est « nouveau »
+  const [connus, setConnus] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (!etat || connus) return;
+    try { const v = localStorage.getItem("pe-vus-collection"); setConnus(v ? JSON.parse(v) : { ...etat.vus }); if (!v) localStorage.setItem("pe-vus-collection", JSON.stringify(etat.vus)); } catch { setConnus({ ...etat.vus }); }
+  }, [etat, connus]);
+  const nouveau: Record<string, number> = {};
+  if (etat && connus) for (const [e, n] of Object.entries(etat.vus)) if (n > (connus[e] || 0)) nouveau[e] = connus[e] || 0;
+  const nouveautes = Object.keys(nouveau);
+  // en refermant la collection, les nouveautés deviennent connues : pastilles et mise en avant disparaissent
+  const dansCollection = vue === "collection";
+  const etaitCollection = useRef(false);
+  useEffect(() => {
+    if (etaitCollection.current && !dansCollection && etat) {
+      setConnus({ ...etat.vus });
+      try { localStorage.setItem("pe-vus-collection", JSON.stringify(etat.vus)); } catch { /* rien */ }
+    }
+    etaitCollection.current = dansCollection;
+  }, [dansCollection, etat]);
   useEffect(() => {
     const f = (ev: Event) => { const d = (ev as CustomEvent).detail; if (d?.type === "amenager-etat") setAmenager(!!d.ouvert); };
     window.addEventListener("pe-evenement", f);
@@ -306,13 +326,7 @@ export default function PecheEtoiles() {
                 </span>
               )}
             </button>
-            {jeu.etat.noel?.actif && jeu.etat.tuto.fini && (
-              <button type="button" data-tuto="hud-noel" onClick={() => aller("missions:noel")} className="pe-rond relative" aria-label="Événement de Noël">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/peche/noel/eclat-givre.webp" alt="" className="h-7 w-auto object-contain drop-shadow-[0_0_6px_rgba(160,215,255,.8)]" />
-                {jeu.etat.noel.restantes > 0 && <span className="absolute -right-1 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#3d8fd6] px-1 text-[10px] font-bold text-white">{jeu.etat.noel.restantes}</span>}
-              </button>
-            )}
+            {jeu.etat.noel?.actif && jeu.etat.tuto.fini && <BoutonNoel {...jeu} />}
             <BoutonSon />
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className={`pe-rond ${menu ? "pe-rond-on" : ""}`} aria-label="Réglages" aria-expanded={menu}><IconeJeu nom="reglages" className="h-6 w-6" /></button>
@@ -353,13 +367,14 @@ export default function PecheEtoiles() {
               <span className="my-0.5 h-px w-9 bg-white/10" />
               {navOuverte && DOCK.map((d) => {
                 const on = d.cle === "amenager" ? amenager : vue === d.cle && !amenager;
-                const badge = d.cle === "peche" ? jeu.etat.lancers.max - jeu.etat.lancers.faits : 0;
+                // Pêche : de quoi pêcher (lancers du jour qui restent + tickets de pêche) ; rien du tout = pas de pastille
+                const badge = d.cle === "peche" ? Math.max(0, jeu.etat.lancers.max - jeu.etat.lancers.faits) + (jeu.etat.objets.ticket || 0) : d.cle === "collection" ? nouveautes.length : 0;
                 return (
                   <button key={d.cle} type="button" data-tuto={d.cle === "amenager" ? "outils" : `dock-${d.cle}`} onClick={() => { if (d.cle === "amenager") { setAmenager(true); aller("nebularium"); setTimeout(() => signaler("amenager", { quoi: "decorer" }), 60); return; } if (amenager) signaler("amenager", { quoi: "fin" }); aller(d.cle); }} aria-current={on ? "page" : undefined} className={`pe-dock relative flex w-12 flex-col items-center rounded-2xl py-1 text-[9px] font-semibold leading-tight sm:w-14 sm:text-[10px] ${on ? "bg-white/10 text-ink" : "text-ink-soft/75 hover:bg-white/5 hover:text-ink"}`}>
                     <span className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={`/peche/icones/${d.cle}.webp`} alt="" className="h-7 w-7 object-contain sm:h-8 sm:w-8" />
-                      {badge > 0 && <span className="absolute -right-2 -top-1 rounded-full bg-[#ff7ec0] px-1 text-[9px] font-bold text-white">{badge}</span>}
+                      {badge > 0 && <span className={`absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white ${d.cle === "collection" ? "bg-[#f4a93b] shadow-[0_0_8px_#f4a93b]" : "bg-[#ff7ec0]"}`} title={d.cle === "peche" ? "Lancers et tickets de pêche disponibles" : "Nouveautés dans ta collection"}>{d.cle === "collection" ? "!" : badge}</span>}
                     </span>
                     {d.nom}
                     {on && <span className="absolute -left-1 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[#ffe7a3] shadow-[0_0_8px_#ffe7a3]" />}
@@ -397,7 +412,7 @@ export default function PecheEtoiles() {
                   {vue === "union" && <Collection {...jeu} debut="union" />}
                   {vue === "boutique" && <Boutique {...jeu} focus={focus} />}
                   {vue === "missions" && <Missions {...jeu} focus={focus} />}
-                  {vue === "collection" && <Collection {...jeu} />}
+                  {vue === "collection" && <Collection {...jeu} nouveau={nouveau} />}
                   {vue === "gestion" && <Gestion {...jeu} renommer={() => setRenommer(true)} section={focus} choisir={(k) => setFocus(k)} />}
                 </div>
               </div>

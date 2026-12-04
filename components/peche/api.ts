@@ -64,6 +64,7 @@ export type QueteNoel = { texte: string; but: number; fait: number; gain: { ecla
 export type Noel = {
   actif: boolean; fin: number; dans: number; eclats: number; gagnes: number; parties: number; restantes: number; parJour: number; duree: number;
   forge: boolean; forgeCout: number; givrou: boolean; q: number; quetes: QueteNoel[]; niveauGivrou: number;
+  ouvert?: boolean; chapitres?: number; chapitre?: number; tutoFini?: boolean; pct?: number;
 };
 
 export class ConnexionRequise extends Error {}

@@ -107,12 +107,12 @@ export default function Nebularium({ etat, cat, majEtat, toast, aller, taper, ta
   useEffect(() => {
     const m = agents.current;
     const ids = new Set(etat.creatures.map((c) => c.id));
-    for (const id of [...m.keys()]) if (!ids.has(id)) m.delete(id);
+    for (const id of [...m.keys()]) if (!ids.has(id)) { m.delete(id); destinations.delete(id); }
     for (const c of etat.creatures) {
       const [w, h] = tailleCreature(c.e, c.s, c.rarete);
       const a = m.get(c.id);
       if (a) { if (a.s !== c.s) { a.s = c.s; a.w = w; a.h = h; } continue; }
-      const p: [number, number, number] = naissance.current?.id === c.id ? [naissance.current.x, naissance.current.y, 0.9] : cible(c.e, c.s);
+      const p: [number, number, number] = naissance.current?.id === c.id ? [naissance.current.x, naissance.current.y, 0.9] : cible(c.e, c.s, undefined, c.id);
       const face = DE_FACE.has(c.e) ? -1 : Math.random() < 0.5 ? -1 : 1;
       m.set(c.id, { id: c.id, e: c.e, s: c.s, rarete: c.rarete, x: p[0], y: p[1], z: p[2], tx: p[0], ty: p[1], tz: p[2], vx: 0, vy: 0, face, faceCible: face, tourneP: -1, incl: 0, ph: Math.random() * 10, w, h, attente: Math.random() * 2, dodo: 0, cligne: 2 + Math.random() * 4, saut: 0, bonheur: 0, ech: 1, echX: 1, sombre: 0, force: 1, anim: Math.random() * 20 });
     }
@@ -1005,7 +1005,23 @@ const ALLURE: Record<string, [number, number]> = {
 const gauche = () => Math.max(BULLE.x0 - 60, VUE.x0 + 70), droite = () => Math.min(BULLE.x1 - 20, VUE.x1 - VUE.marge - 70);
 const bornes = (x: number, y: number): [number, number] => [Math.min(droite(), Math.max(gauche(), x)), Math.min(BULLE.y1, Math.max(BULLE.y0, y))];
 
-function cible(e: string, s: number, depuis?: [number, number]): [number, number, number] {
+// Où chaque créature se dirige : sert à les répartir dans tout le Nébularium plutôt qu'au centre
+const destinations = new Map<number, [number, number]>();
+function cible(e: string, s: number, depuis?: [number, number], id?: number): [number, number, number] {
+  // on tire plusieurs destinations possibles et on garde celle qui est la plus loin des autres créatures :
+  // elles peuvent se croiser, mais elles occupent tout l'espace
+  let meilleur: [number, number, number] | null = null, score = -Infinity;
+  for (let k = 0; k < 7; k++) {
+    const c = cible1(e, s, depuis);
+    let dmin = 600;
+    for (const [autre, [ox, oy]] of destinations) if (autre !== id) dmin = Math.min(dmin, Math.hypot((c[0] - ox) * 0.8, c[1] - oy));
+    const sc = dmin + (depuis ? Math.hypot(c[0] - depuis[0], c[1] - depuis[1]) * 0.15 : 0) + Math.random() * 60;
+    if (sc > score) { score = sc; meilleur = c; }
+  }
+  if (id != null) destinations.set(id, [meilleur![0], meilleur![1]]);
+  return meilleur!;
+}
+function cible1(e: string, s: number, depuis?: [number, number]): [number, number, number] {
   const st = styleDe(e, s);
   if (st === "crabe") {
     const x = 0.24 + Math.random() * 0.52;
@@ -1027,8 +1043,8 @@ function cible(e: string, s: number, depuis?: [number, number]): [number, number
       const autreCote = Math.random() < 0.75;
       const g = gauche(), d = droite(), m = (g + d) / 2, l = (d - g) / 2;
       x = autreCote ? (x0 < m ? m + l * (0.2 + Math.random() * 0.8) : g + l * Math.random() * 0.8) : x0 + (Math.random() - 0.5) * l * 1.2;
-      const pique = Math.random() < 0.3;
-      y = y0 + (Math.random() - 0.5) * (pique ? 600 : 220);
+      const pique = Math.random() < 0.4;
+      y = pique ? BULLE.y0 + Math.random() * (BULLE.y1 - BULLE.y0) : y0 + (Math.random() - 0.5) * 240;
     }
     [x, y] = bornes(x, y);
     if (Math.hypot(x - COEUR.x, y - COEUR.y) < COEUR.r + 60) continue; // pas de pause sur le Cœur
@@ -1055,7 +1071,7 @@ function bouger(a: Agent, dt: number, t: number, frein = 1) {
     const amort = Math.min(1, dt * (st === "nage" ? 0.9 : 1.4));
     a.vx += (Math.sin(t * 0.4 + a.ph) * 3 - a.vx) * amort;
     a.vy += (Math.cos(t * 0.35 + a.ph) * 2 - a.vy) * amort;
-    if (a.attente <= 0) { const [x, y, z] = cible(a.e, a.s, [a.x, a.y]); a.tx = x; a.ty = y; a.tz = z; }
+    if (a.attente <= 0) { const [x, y, z] = cible(a.e, a.s, [a.x, a.y], a.id); a.tx = x; a.ty = y; a.tz = z; }
   } else {
     const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy) || 1;
     if (d < 24) a.attente = crabe ? 2 + Math.random() * 4 : st === "bulle" ? 2 + Math.random() * 4 : st === "vertical" ? 0.8 + Math.random() * 2.2 : 0.4 + Math.random() * 2;
