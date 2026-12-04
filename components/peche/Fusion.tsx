@@ -1,14 +1,14 @@
 "use client";
 
 // La fusion : 3 créatures identiques au même stade sont aspirées dans le tourbillon de l'autel,
-// se mélangent dans un éclat de lumière, l'œuf d'évolution apparaît… et la créature évoluée en sort.
+// se mélangent dans un éclat de lumière, une silhouette lumineuse grandit par à-coups… et la créature évoluée se révèle.
 
 import { useEffect, useMemo, useState } from "react";
 import { appel, COULEUR_RARETE, nombre, NOMS_RARETE, POUSSIERE, signaler, type Catalogue, type Creature, type Etat } from "./api";
 import { srcCreature } from "./moteur";
 
 const STADES = ["Bébé", "Jeune", "Adulte"];
-type Anim = { etape: "tourbillon" | "oeuf" | "fin"; avant: Creature[]; apres?: { e: string; s: number; nom: string; gain: number; nouvelleEtape: boolean } };
+type Anim = { etape: "tourbillon" | "mue" | "fin"; avant: Creature[]; apres?: { e: string; s: number; nom: string; gain: number; nouvelleEtape: boolean } };
 
 export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Etat; cat: Catalogue; majEtat: (e: Etat) => void; toast: (m: string, type?: "erreur" | "ok") => void; aller: (o: string) => void }) {
   const [groupe, setGroupe] = useState<string | null>(null);
@@ -48,8 +48,8 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
       const n = await appel("fusionner", { ids: choix });
       const r = n.resultat as unknown as Anim["apres"];
       await attendre(Math.max(0, 1900 - (Date.now() - debut)));
-      setAnim({ etape: "oeuf", avant, apres: r });
-      await attendre(1700);
+      setAnim({ etape: "mue", avant, apres: r });
+      await attendre(2300);
       setAnim({ etape: "fin", avant, apres: r });
       majEtat(n);
       signaler("fusion");
@@ -71,11 +71,19 @@ export default function Fusion({ etat, cat, majEtat, toast, aller }: { etat: Eta
           <img key={c.id} src={srcCreature(c.e, c.s)} alt="" className="pe-aspire absolute left-1/2 top-[64%] w-[16%]" style={{ ["--a" as string]: `${i * 120}deg` }} />
         ))}
         {anim.etape === "tourbillon" && <span className="pe-vortex absolute left-1/2 top-[64%] aspect-square w-[40%]" />}
-        {anim.etape === "oeuf" && (
+        {anim.etape === "mue" && a && (
+          // la créature grandit : sa silhouette de lumière s'agrandit par poussées, entourée d'anneaux, puis ses couleurs apparaissent
           <>
             <span className="pe-flash absolute inset-0 bg-white" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/peche/decos/oeuf-evolution.webp" alt="" className="pe-oeuf absolute left-1/2 top-[44%] w-[26%]" />
+            <span className="pe-anneau absolute left-1/2 top-1/2 aspect-square w-[30%]" />
+            <span className="pe-anneau absolute left-1/2 top-1/2 aspect-square w-[30%] [animation-delay:.7s]" />
+            <span className="pe-anneau absolute left-1/2 top-1/2 aspect-square w-[30%] [animation-delay:1.4s]" />
+            <span className="pe-mue absolute left-1/2 top-1/2 w-[34%] sm:w-[26%]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={srcCreature(a.e, a.s)} alt="" className="w-full object-contain" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={srcCreature(a.e, a.s)} alt="" className="pe-mue-lumiere absolute inset-0 w-full object-contain" />
+            </span>
           </>
         )}
         {anim.etape === "fin" && a && (

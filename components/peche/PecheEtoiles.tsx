@@ -414,6 +414,12 @@ export default function PecheEtoiles() {
         @keyframes pe-vortex{0%{transform:rotate(0) scale(.3);opacity:0}30%{opacity:1}100%{transform:rotate(900deg) scale(1.1);opacity:.9}}
         .pe-flash{animation:pe-flash .7s ease-out both;mix-blend-mode:screen}
         @keyframes pe-flash{0%{opacity:.95}100%{opacity:0}}
+        .pe-mue{transform:translate(-50%,-50%) scale(.3);animation:pe-mue 2.3s cubic-bezier(.3,1.2,.5,1) both}
+        @keyframes pe-mue{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}12%{opacity:1}30%{transform:translate(-50%,-50%) scale(.55)}40%{transform:translate(-50%,-50%) scale(.5)}62%{transform:translate(-50%,-50%) scale(.8)}72%{transform:translate(-50%,-50%) scale(.76)}100%{transform:translate(-50%,-50%) scale(1)}}
+        .pe-mue-lumiere{filter:brightness(0) invert(1) drop-shadow(0 0 14px #ffe7a3) drop-shadow(0 0 34px #c79bff);animation:pe-mue-lumiere 2.3s ease-in both}
+        @keyframes pe-mue-lumiere{0%,70%{opacity:1}100%{opacity:0}}
+        .pe-anneau{border:2px solid rgba(255,231,163,.7);border-radius:9999px;box-shadow:0 0 24px rgba(199,155,255,.6),inset 0 0 18px rgba(255,231,163,.4);transform:translate(-50%,-50%) scale(.3);opacity:0;animation:pe-anneau 1.4s ease-out both}
+        @keyframes pe-anneau{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}20%{opacity:1}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
         .pe-oeuf{margin-left:-13%;margin-top:-13%;filter:drop-shadow(0 0 24px #ffd9f2);animation:pe-oeuf 1.7s ease-in-out both}
         @keyframes pe-oeuf{0%{transform:scale(.2);opacity:0}18%{transform:scale(1.05);opacity:1}30%,50%,70%{transform:rotate(-7deg) scale(1)}40%,60%,80%{transform:rotate(7deg) scale(1.04)}90%{transform:scale(1.1);opacity:1;filter:brightness(1.6) drop-shadow(0 0 30px #fff)}100%{transform:scale(1.35);opacity:0;filter:brightness(3)}}
         .pe-rayons{margin-left:-75%;margin-top:-75%;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(255,231,163,.22) 0 8deg,transparent 8deg 22deg);mask-image:radial-gradient(circle,#000 20%,transparent 65%);-webkit-mask-image:radial-gradient(circle,#000 20%,transparent 65%);animation:pe-tourne 14s linear infinite}

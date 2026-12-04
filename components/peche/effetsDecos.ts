@@ -124,7 +124,7 @@ export function effetsDeco(c: C, cle: string, im: HTMLImageElement, dw: number, 
       break;
     }
     case "fontaine-poussiere": {
-      // jets de poussière d'or : des gouttelettes qui suivent des arcs, puis le bassin qui miroite
+      // jets de poussière d'étoiles dorée : des paillettes qui suivent des arcs et retombent dans le bassin
       c.globalCompositeOperation = "lighter";
       const [bx, by] = p(0.5, 0.3);
       const jets = [-0.27, -0.14, 0.14, 0.27];
@@ -135,26 +135,20 @@ export function effetsDeco(c: C, cle: string, im: HTMLImageElement, dw: number, 
           const gx = bx + ex * u;
           const gy = by - 4 * haut * u * (1 - u) + dh * 0.17 * u * u;
           const a = Math.sin(u * Math.PI) * 0.85;
-          c.fillStyle = `rgba(255,226,140,${a})`;
+          c.fillStyle = i % 3 === 0 ? `rgba(255,246,200,${a})` : `rgba(255,196,80,${a})`;
           c.beginPath(); c.arc(gx, gy, dw * (0.007 + 0.005 * (1 - u)), 0, Math.PI * 2); c.fill();
         }
       }
       // jet central qui monte et retombe
       for (let i = 0; i < 6; i++) {
         const u = (t * 0.7 + i / 6) % 1;
-        c.fillStyle = `rgba(255,240,190,${Math.sin(u * Math.PI) * 0.8})`;
+        c.fillStyle = `rgba(255,${i % 2 ? 210 : 236},${i % 2 ? 100 : 170},${Math.sin(u * Math.PI) * 0.85})`;
         c.beginPath(); c.arc(bx + Math.sin(i * 2.3 + t) * dw * 0.012, by - dh * 0.24 * Math.sin(u * Math.PI), dw * 0.008, 0, Math.PI * 2); c.fill();
       }
-      halo(c, bx, by - dh * 0.06, dw * 0.22, "255,214,140", 0.18 + Math.sin(t * 1.7) * 0.05);
-      // surface du bassin : un reflet qui glisse
-      const [sx, sy] = p(0.5, 0.455);
-      c.save();
-      c.beginPath(); c.ellipse(sx, sy, dw * 0.27, dh * 0.035, 0, 0, Math.PI * 2); c.clip();
-      const lx = sx + Math.sin(t * 0.8 + ph) * dw * 0.2;
-      const g = c.createRadialGradient(lx, sy, 0, lx, sy, dw * 0.12);
-      g.addColorStop(0, "rgba(255,236,190,.45)"); g.addColorStop(1, "rgba(255,236,190,0)");
-      c.fillStyle = g; c.fillRect(sx - dw * 0.3, sy - dh * 0.05, dw * 0.6, dh * 0.1);
-      c.restore();
+      halo(c, bx, by - dh * 0.06, dw * 0.2, "255,196,90", 0.16 + Math.sin(t * 1.7) * 0.04);
+      // quelques éclats qui scintillent dans les jets
+      eclat(c, bx - dw * 0.15, by - dh * 0.12, dw * 0.03, 0.8 * scintille(t, ph, 1.6), "255,236,170");
+      eclat(c, bx + dw * 0.17, by - dh * 0.08, dw * 0.025, 0.8 * scintille(t, ph + 0.8, 1.9), "255,236,170");
       break;
     }
     case "lanterne-lune": {
